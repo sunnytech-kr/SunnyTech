@@ -14,7 +14,8 @@ public interface SettlementRunRequestMapper {
   record Settlement(
       long id, LocalDateTime startAt, LocalDateTime endAt, String status, LocalDateTime fixedAt) {}
 
-  record Run(long id, String status, String activeKey) {}
+  record Run(
+      long id, String status, String activeKey, Long jobExecutionId, LocalDateTime startedAt) {}
 
   record Coverage(
       long generationHours,

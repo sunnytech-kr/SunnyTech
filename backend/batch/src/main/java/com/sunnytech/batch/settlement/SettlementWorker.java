@@ -101,6 +101,27 @@ public class SettlementWorker {
             }));
   }
 
+  boolean requeueUnlaunchedRun(long runId) {
+    return Boolean.TRUE.equals(
+        transaction.execute(
+            tx ->
+                jdbc.update(
+                        """
+                  UPDATE operation_log
+                  SET status='QUEUED',started_at=NULL
+                  WHERE id=? AND operation_type='SETTLEMENT_RUN' AND status='PROCESSING'
+                    AND active_range_key IS NOT NULL AND job_execution_id IS NULL
+                    AND started_at <= TIMESTAMPADD(MINUTE,-5,UTC_TIMESTAMP(6))
+                    AND NOT EXISTS (
+                      SELECT 1 FROM BATCH_JOB_EXECUTION_PARAMS p
+                      WHERE p.PARAMETER_NAME='runId' AND p.PARAMETER_VALUE=?
+                    )
+                  """,
+                        runId,
+                        Long.toString(runId))
+                    == 1));
+  }
+
   void recordExecution(long runId, long execution) {
     jdbc.update(
         "UPDATE operation_log SET job_execution_id=? WHERE id=? AND status='PROCESSING'",

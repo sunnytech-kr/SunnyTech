@@ -1,6 +1,7 @@
 package com.sunnytech.batch.settlement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import java.math.BigDecimal;
@@ -47,7 +48,15 @@ class SettlementBatchTest {
 
     jdbc.update(
         "ALTER TABLE cash_entry ADD CONSTRAINT inject_failure CHECK (account_id<>4 OR delta_krw<=0)");
+    // Simulate an interrupted scheduler between claiming the row and creating a Batch execution.
+    worker.claim(worker.queued().get(0));
+    assertFalse(worker.requeueUnlaunchedRun(1));
     runner.run(args);
+    assertEquals("PROCESSING", status(jdbc, 1));
+    assertEquals(0L, count(jdbc, "SELECT COUNT(*) FROM BATCH_JOB_EXECUTION"));
+    jdbc.update(
+        "UPDATE operation_log SET started_at=TIMESTAMPADD(MINUTE,-6,UTC_TIMESTAMP(6)) WHERE id=1");
+    runner.run(new DefaultApplicationArguments("--settlement.run.recover-id=1"));
     assertEquals("PARTIAL_FAILED", status(jdbc, 1));
     assertEquals("FAILED", jdbc.queryForObject("SELECT status FROM settlement", String.class));
     assertEquals(100L, balance(jdbc, 3));
@@ -55,6 +64,16 @@ class SettlementBatchTest {
     assertEquals(200L, balance(jdbc, 2));
     assertEquals(1L, count(jdbc, "SELECT COUNT(*) FROM dividend WHERE status='PAID'"));
     assertEquals(1L, count(jdbc, "SELECT COUNT(*) FROM dividend WHERE status='FAILED'"));
+
+    // Even an unlinked row cannot be requeued if Spring Batch already created its execution.
+    long firstExecution = count(jdbc, "SELECT job_execution_id FROM operation_log WHERE id=1");
+    jdbc.update(
+        "UPDATE operation_log SET status='PROCESSING',active_range_key='SETTLEMENT:1',"
+            + "job_execution_id=NULL,started_at=TIMESTAMPADD(MINUTE,-6,UTC_TIMESTAMP(6)) WHERE id=1");
+    assertFalse(worker.requeueUnlaunchedRun(1));
+    jdbc.update(
+        "UPDATE operation_log SET status='PARTIAL_FAILED',active_range_key=NULL,job_execution_id=? WHERE id=1",
+        firstExecution);
 
     jdbc.update("ALTER TABLE cash_entry DROP CONSTRAINT inject_failure");
     // A newer observation must not replace the snapshot or amount on retry.

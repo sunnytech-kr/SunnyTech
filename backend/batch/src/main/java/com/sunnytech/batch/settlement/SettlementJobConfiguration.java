@@ -64,6 +64,16 @@ class SettlementJobConfiguration {
   ApplicationRunner settlementQueueRunner(
       JobLauncher launcher, Job monthlySettlementJob, SettlementWorker worker) {
     return args -> {
+      if (args.containsOption("settlement.run.recover-id")) {
+        var values = args.getOptionValues("settlement.run.recover-id");
+        if (values.size() != 1) {
+          throw new IllegalArgumentException("Specify exactly one settlement recovery run ID");
+        }
+        long runId = Long.parseLong(values.get(0));
+        if (runId <= 0 || !worker.requeueUnlaunchedRun(runId)) {
+          throw new IllegalStateException("Settlement run is not eligible for pre-launch recovery");
+        }
+      }
       for (var run : worker.queued()) {
         if (!worker.claim(run)) {
           continue;

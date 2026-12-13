@@ -87,7 +87,8 @@ public class SettlementRunRequestService {
 
     Run previous = mapper.latestRun(settlement.id());
     if (previous != null && previous.activeKey() != null) {
-      if (!List.of("QUEUED", "PROCESSING").contains(previous.status())) {
+      if (!List.of("QUEUED", "PROCESSING").contains(previous.status())
+          || needsRecovery(previous, now)) {
         throw new BusinessException(ErrorCode.SETTLEMENT_RECOVERY_REQUIRED);
       }
       return result(true, settlement, plantId, month, previous, settlement.status(), List.of());
@@ -120,7 +121,7 @@ public class SettlementRunRequestService {
         settlement,
         plantId,
         month,
-        new Run(run.getId(), "QUEUED", activeKey),
+        new Run(run.getId(), "QUEUED", activeKey, null, null),
         settlement.fixedAt() == null ? "PROCESSING" : settlement.status(),
         List.of());
   }
@@ -163,6 +164,13 @@ public class SettlementRunRequestService {
 
   private static boolean restartable(Run previous) {
     return previous == null || List.of("FAILED", "PARTIAL_FAILED").contains(previous.status());
+  }
+
+  private static boolean needsRecovery(Run run, LocalDateTime now) {
+    return "PROCESSING".equals(run.status())
+        && run.jobExecutionId() == null
+        && run.startedAt() != null
+        && !run.startedAt().isAfter(now.minusMinutes(5));
   }
 
   private static YearMonth parseMonth(String monthText) {
