@@ -23,6 +23,8 @@
       <idArg column="id" javaType="_long"/>
       <arg column="status" javaType="string"/>
       <arg column="active_range_key" javaType="string"/>
+      <arg column="job_execution_id" javaType="long"/>
+      <arg column="started_at" javaType="java.time.LocalDateTime"/>
     </constructor>
   </resultMap>
   <resultMap id="coverage" type="com.sunnytech.api.settlement.repository.SettlementRunRequestMapper$Coverage">
@@ -62,7 +64,7 @@
   </insert>
 
   <select id="latestRun" resultMap="run">
-    SELECT id, status, active_range_key FROM operation_log
+    SELECT id, status, active_range_key, job_execution_id, started_at FROM operation_log
     WHERE settlement_id = #{settlementId} AND operation_type = 'SETTLEMENT_RUN'
     ORDER BY id DESC LIMIT 1
   </select>

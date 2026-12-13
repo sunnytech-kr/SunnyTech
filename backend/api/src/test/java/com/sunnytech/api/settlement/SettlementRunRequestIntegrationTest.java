@@ -12,6 +12,7 @@ import java.time.YearMonth;
 import java.time.ZoneOffset;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -44,6 +45,7 @@ class SettlementRunRequestIntegrationTest {
   private static final String PATH = "/api/v1/admin/settlements/{plantId}/{month}/runs";
   @Autowired private JdbcTemplate db;
   @Autowired private MockMvc mvc;
+  @Autowired private SqlSessionTemplate sessions;
 
   @BeforeEach
   void seed() {
@@ -142,6 +144,26 @@ class SettlementRunRequestIntegrationTest {
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("SETTLEMENT_RECOVERY_REQUIRED"));
     assertThat(value("SELECT COUNT(*) FROM operation_log")).isEqualTo(1);
+  }
+
+  @Test
+  void reportsRecoveryForStaleUnlinkedClaimWithoutStartingAnotherRun() throws Exception {
+    addData();
+    mvc.perform(authorized(1, "2000-01", "ADMIN")).andExpect(status().isAccepted());
+    db.update("UPDATE operation_log SET status='PROCESSING', started_at=UTC_TIMESTAMP(6)");
+    mvc.perform(authorized(1, "2000-01", "ADMIN"))
+        .andExpect(status().isAccepted())
+        .andExpect(jsonPath("$.runStatus").value("PROCESSING"));
+    db.update("UPDATE operation_log SET started_at=TIMESTAMPADD(MINUTE,-6,UTC_TIMESTAMP(6))");
+    // Each HTTP request normally has a fresh session. This test shares a transaction.
+    sessions.clearCache();
+    mvc.perform(authorized(1, "2000-01", "ADMIN"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("SETTLEMENT_RECOVERY_REQUIRED"));
+    assertThat(value("SELECT COUNT(*) FROM operation_log")).isEqualTo(1);
+    db.update("UPDATE operation_log SET job_execution_id=1");
+    sessions.clearCache();
+    mvc.perform(authorized(1, "2000-01", "ADMIN")).andExpect(status().isAccepted());
   }
 
   @Test
