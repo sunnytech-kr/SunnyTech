@@ -9,9 +9,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -54,7 +57,12 @@ public class SettlementWorker {
       long remainder,
       String status) {}
 
-  private record Plant(String region, BigDecimal recWeight, Long monthlyCost, long issuedUnits) {}
+  private record Plant(
+      String region,
+      BigDecimal recWeight,
+      Long monthlyCost,
+      long issuedUnits,
+      LocalDateTime issuedAt) {}
 
   private record Account(long id, long balance, String kind) {}
 
@@ -246,51 +254,61 @@ public class SettlementWorker {
         runId);
   }
 
-  void prepare(long settlementId) {
-    transaction.executeWithoutResult(
-        tx -> {
-          Period period = lockPeriod(settlementId);
-          if (period.fixed) {
-            return;
-          }
-          Plant plant =
-              jdbc.queryForObject(
-                  """
-          SELECT market_region,rec_weight,monthly_cost_krw,total_issued_units
+  boolean prepare(long settlementId) {
+    return Boolean.TRUE.equals(
+        transaction.execute(
+            tx -> {
+              Period stored = lockPeriod(settlementId);
+              if (stored.fixed) {
+                return true;
+              }
+              Plant plant =
+                  jdbc.queryForObject(
+                      """
+          SELECT market_region,rec_weight,monthly_cost_krw,total_issued_units,issued_at
           FROM plant WHERE id=?
           """,
-                  (rs, row) ->
-                      new Plant(
-                          rs.getString(1),
-                          rs.getBigDecimal(2),
-                          rs.getObject(3, Long.class),
-                          rs.getLong(4)),
-                  period.plant);
-          if (plant == null
-              || plant.region == null
-              || plant.recWeight == null
-              || plant.recWeight.signum() < 0
-              || plant.monthlyCost == null
-              || plant.monthlyCost < 0) {
-            throw new IllegalStateException("Missing plant configuration");
-          }
-          long platform = accountFor(period.plant, "TRADING");
-          List<Long> issue =
-              jdbc.queryForList(
-                  """
+                      (rs, row) ->
+                          new Plant(
+                              rs.getString(1),
+                              rs.getBigDecimal(2),
+                              rs.getObject(3, Long.class),
+                              rs.getLong(4),
+                              rs.getObject(5, LocalDateTime.class)),
+                      stored.plant);
+              if (plant == null || plant.issuedAt == null) {
+                throw new SettlementInputsMissingException(List.of("PLANT_CONFIG"));
+              }
+              Period period = alignPendingPeriod(stored, plant.issuedAt);
+              if (period.start.equals(period.end)) {
+                return false;
+              }
+              if (plant.region == null
+                  || plant.region.isBlank()
+                  || plant.recWeight == null
+                  || plant.recWeight.signum() < 0
+                  || plant.monthlyCost == null
+                  || plant.monthlyCost < 0) {
+                throw new SettlementInputsMissingException(List.of("PLANT_CONFIG"));
+              }
+              long platform = accountFor(period.plant, "TRADING");
+              List<Long> issue =
+                  jdbc.queryForList(
+                      """
           SELECT u.delta_units FROM unit_entry u JOIN ledger_event e ON e.id=u.event_id
           WHERE e.kind='ISSUE' AND e.issued_plant_id=? AND u.plant_id=? AND u.account_id=?
           """,
-                  Long.class,
-                  period.plant,
-                  period.plant,
-                  platform);
-          if (!issue.equals(List.of(plant.issuedUnits))) {
-            throw new SettlementReconciliationException("Issuance ledger reconciliation failed");
-          }
-          var changes =
-              jdbc.query(
-                  """
+                      Long.class,
+                      period.plant,
+                      period.plant,
+                      platform);
+              if (!issue.equals(List.of(plant.issuedUnits))) {
+                throw new SettlementReconciliationException(
+                    "Issuance ledger reconciliation failed");
+              }
+              var changes =
+                  jdbc.query(
+                      """
           SELECT t.executed_at,t.trade_seq,u.account_id,u.delta_units
           FROM trade t JOIN ledger_event e ON e.trade_id=t.id
           JOIN unit_entry u ON u.event_id=e.id AND u.plant_id=t.plant_id
@@ -301,31 +319,32 @@ public class SettlementWorker {
                     OR (u.account_id=? AND u.delta_units=t.quantity))))
           ORDER BY t.trade_seq,u.account_id
           """,
-                  (rs, row) ->
-                      new SettlementCalculation.Change(
-                          rs.getObject(1, LocalDateTime.class).truncatedTo(ChronoUnit.SECONDS),
-                          rs.getLong(2),
-                          rs.getLong(3),
-                          rs.getLong(4)),
-                  period.plant,
-                  period.cutoff,
-                  platform,
-                  platform);
-          long count =
-              scalar(
-                  "SELECT COUNT(*) FROM trade WHERE plant_id=? AND trade_seq<=?",
-                  period.plant,
-                  period.cutoff);
-          if (count != period.cutoff || changes.size() != Math.multiplyExact(count, 2L)) {
-            throw new SettlementReconciliationException("Incomplete trade ledger");
-          }
-          LocalDateTime kstStart = period.start.plusHours(9);
-          LocalDateTime kstEnd = period.end.plusHours(9);
-          LocalDate firstDay = kstStart.toLocalDate();
-          LocalDate endDay = kstEnd.toLocalDate();
-          List<InputHour> inputs =
-              jdbc.query(
-                  """
+                      (rs, row) ->
+                          new SettlementCalculation.Change(
+                              rs.getObject(1, LocalDateTime.class),
+                              rs.getLong(2),
+                              rs.getLong(3),
+                              rs.getLong(4)),
+                      period.plant,
+                      period.cutoff,
+                      platform,
+                      platform);
+              long count =
+                  scalar(
+                      "SELECT COUNT(*) FROM trade WHERE plant_id=? AND trade_seq<=?",
+                      period.plant,
+                      period.cutoff);
+              if (count != period.cutoff || changes.size() != Math.multiplyExact(count, 2L)) {
+                throw new SettlementReconciliationException("Incomplete trade ledger");
+              }
+              LocalDateTime kstStart = period.start.plusHours(9);
+              LocalDateTime kstEnd = period.end.plusHours(9);
+              LocalDate firstDay = kstStart.toLocalDate();
+              LocalDate endDay = kstEnd.toLocalDate();
+              List<InputHour> inputs =
+                  jdbc
+                      .query(
+                          """
           SELECT g.hour_at,g.generation_kwh,p.price_krw_per_kwh,g.import_log_id,p.import_log_id
           FROM generation_hourly g JOIN smp_hourly p ON p.hour_at=g.hour_at AND p.market_region=?
           WHERE g.plant_id=? AND g.hour_at>=? AND g.hour_at<?
@@ -333,99 +352,96 @@ public class SettlementWorker {
             AND p.data_status='COMPLETE' AND p.price_krw_per_kwh IS NOT NULL
           ORDER BY g.hour_at
           """,
-                  (rs, row) ->
-                      new InputHour(
-                          rs.getObject(1, LocalDateTime.class),
-                          rs.getBigDecimal(2),
-                          rs.getBigDecimal(3),
-                          rs.getLong(4),
-                          rs.getLong(5)),
-                  plant.region,
-                  period.plant,
-                  kstStart.truncatedTo(ChronoUnit.HOURS),
-                  kstEnd);
-          List<MarketDay> days =
-              jdbc.query(
-                  """
+                          (rs, row) ->
+                              new InputHour(
+                                  rs.getObject(1, LocalDateTime.class),
+                                  rs.getBigDecimal(2),
+                                  rs.getBigDecimal(3),
+                                  rs.getLong(4),
+                                  rs.getLong(5)),
+                          plant.region,
+                          period.plant,
+                          kstStart,
+                          kstEnd)
+                      .stream()
+                      .filter(input -> input.hour.equals(input.hour.truncatedTo(ChronoUnit.HOURS)))
+                      .toList();
+              List<MarketDay> days =
+                  jdbc.query(
+                      """
           SELECT trade_date,average_price_krw,trade_volume,import_log_id
           FROM rec_daily WHERE market_region=? AND trade_date>=? AND trade_date<?
             AND data_status='COMPLETE' AND trade_volume IS NOT NULL AND trade_volume>=0
             AND (trade_volume=0 OR (average_price_krw IS NOT NULL AND average_price_krw>=0))
           ORDER BY trade_date
           """,
-                  (rs, row) ->
-                      new MarketDay(
-                          rs.getObject(1, LocalDate.class),
-                          rs.getBigDecimal(2),
-                          rs.getLong(3),
-                          rs.getLong(4)),
-                  plant.region,
-                  firstDay,
-                  endDay);
-          if (days.size() != ChronoUnit.DAYS.between(firstDay, endDay)) {
-            throw new IllegalStateException("Missing required REC");
-          }
-          Map<LocalDateTime, SettlementCalculation.Rate> rates = new TreeMap<>();
-          inputs.forEach(
-              input ->
-                  rates.put(
-                      input.hour.minusHours(9),
-                      new SettlementCalculation.Rate(input.generation, input.smp)));
-          BigDecimal turnover = BigDecimal.ZERO;
-          long volume = 0;
-          for (MarketDay day : days) {
-            volume = Math.addExact(volume, day.volume);
-            if (day.volume > 0) {
-              turnover = turnover.add(day.price.multiply(BigDecimal.valueOf(day.volume)));
-            }
-          }
-          if (volume == 0
-              && inputs.stream().anyMatch(input -> input.generation.signum() > 0)
-              && plant.recWeight.signum() > 0) {
-            throw new IllegalStateException("Missing calculable REC price");
-          }
-          BigDecimal recPrice =
-              volume == 0
-                  ? BigDecimal.ZERO
-                  : turnover.divide(BigDecimal.valueOf(volume), 24, RoundingMode.HALF_UP);
-          long fullMonthSeconds = YearMonth.from(period.month).lengthOfMonth() * 86400L;
-          var result =
-              calculation.calculate(
-                  period.start,
-                  period.end,
-                  fullMonthSeconds,
-                  platform,
-                  plant.issuedUnits,
-                  plant.monthlyCost,
-                  plant.recWeight,
-                  recPrice,
-                  rates,
-                  changes);
-          long duration = ChronoUnit.SECONDS.between(period.start, period.end);
-          BigDecimal smpRaw =
-              inputs.stream()
-                  .map(
-                      input -> {
-                        long coveredSeconds =
-                            input.hour.equals(kstStart.truncatedTo(ChronoUnit.HOURS))
-                                ? ChronoUnit.SECONDS.between(kstStart, input.hour.plusHours(1))
-                                : 3600;
-                        return input
-                            .generation
-                            .multiply(input.smp)
-                            .multiply(BigDecimal.valueOf(coveredSeconds))
-                            .divide(BigDecimal.valueOf(3600), 24, RoundingMode.HALF_UP);
-                      })
-                  .reduce(BigDecimal.ZERO, BigDecimal::add);
-          BigDecimal weightedSmp =
-              result.generation().signum() == 0
-                  ? null
-                  : smpRaw.divide(result.generation(), 9, RoundingMode.HALF_UP);
-          for (var allocation : result.users()) {
-            writeAllocation(period, allocation);
-          }
-          jdbc.update(
-              """
+                      (rs, row) ->
+                          new MarketDay(
+                              rs.getObject(1, LocalDate.class),
+                              rs.getBigDecimal(2),
+                              rs.getLong(3),
+                              rs.getLong(4)),
+                      plant.region,
+                      firstDay,
+                      endDay);
+              var missing =
+                  missingHourlyInputs(period.plant, plant.region, kstStart, kstEnd, inputs);
+              Map<LocalDateTime, SettlementCalculation.Rate> rates = new TreeMap<>();
+              inputs.forEach(
+                  input ->
+                      rates.put(
+                          input.hour.minusHours(9),
+                          new SettlementCalculation.Rate(input.generation, input.smp)));
+              BigDecimal turnover = BigDecimal.ZERO;
+              long volume = 0;
+              for (MarketDay day : days) {
+                volume = Math.addExact(volume, day.volume);
+                if (day.volume > 0) {
+                  turnover = turnover.add(day.price.multiply(BigDecimal.valueOf(day.volume)));
+                }
+              }
+              if (days.size() != ChronoUnit.DAYS.between(firstDay, endDay)
+                  || (volume == 0
+                      && plant.recWeight.signum() > 0
+                      && (inputs.stream().anyMatch(input -> input.generation.signum() > 0)
+                          || (missing.contains("SMP")
+                              && hasGeneration(period.plant, kstStart, kstEnd))))) {
+                missing.add("REC");
+              }
+              if (!missing.isEmpty()) {
+                throw new SettlementInputsMissingException(missing);
+              }
+              BigDecimal recPrice =
+                  volume == 0
+                      ? BigDecimal.ZERO
+                      : turnover.divide(BigDecimal.valueOf(volume), 24, RoundingMode.HALF_UP);
+              long fullMonthSeconds = YearMonth.from(period.month).lengthOfMonth() * 86400L;
+              var result =
+                  calculation.calculate(
+                      period.start,
+                      period.end,
+                      fullMonthSeconds,
+                      platform,
+                      plant.issuedUnits,
+                      plant.monthlyCost,
+                      plant.recWeight,
+                      recPrice,
+                      rates,
+                      changes);
+              long duration = ChronoUnit.SECONDS.between(period.start, period.end);
+              BigDecimal smpRaw =
+                  inputs.stream()
+                      .map(input -> input.generation.multiply(input.smp))
+                      .reduce(BigDecimal.ZERO, BigDecimal::add);
+              BigDecimal weightedSmp =
+                  result.generation().signum() == 0
+                      ? null
+                      : smpRaw.divide(result.generation(), 9, RoundingMode.HALF_UP);
+              for (var allocation : result.users()) {
+                writeAllocation(period, allocation);
+              }
+              jdbc.update(
+                  """
           UPDATE settlement SET settlement_duration_seconds=?,generation_kwh=?,weighted_smp_price=?,
             smp_revenue_krw=?,rec_quantity=?,rec_price_krw=?,rec_revenue_krw=?,total_revenue_krw=?,
             operating_cost_krw=?,operating_pnl_krw=?,distributable_income_krw=?,total_issued_units=?,
@@ -434,26 +450,126 @@ public class SettlementWorker {
             snapshot_fixed_at=UTC_TIMESTAMP(6),missing_sources_json=NULL,status='READY'
           WHERE id=? AND snapshot_fixed_at IS NULL
           """,
-              duration,
-              result.generation().setScale(9, RoundingMode.HALF_UP),
-              weightedSmp,
-              result.smp(),
-              result.recQuantity().setScale(9, RoundingMode.HALF_UP),
-              result.recPrice().setScale(9, RoundingMode.HALF_UP),
-              result.rec(),
-              Math.addExact(result.smp(), result.rec()),
-              result.cost(),
-              Math.subtractExact(Math.addExact(result.smp(), result.rec()), result.cost()),
-              result.income(),
-              plant.issuedUnits,
-              result.platform().unitSeconds(),
-              result.platform().pnl(),
-              result.factor(),
-              result.platformAmount(),
-              result.remainder(),
-              manifest(inputs, days, plant),
-              period.id);
-        });
+                  duration,
+                  result.generation().setScale(9, RoundingMode.HALF_UP),
+                  weightedSmp,
+                  result.smp(),
+                  result.recQuantity().setScale(9, RoundingMode.HALF_UP),
+                  result.recPrice().setScale(9, RoundingMode.HALF_UP),
+                  result.rec(),
+                  Math.addExact(result.smp(), result.rec()),
+                  result.cost(),
+                  Math.subtractExact(Math.addExact(result.smp(), result.rec()), result.cost()),
+                  result.income(),
+                  plant.issuedUnits,
+                  result.platform().unitSeconds(),
+                  result.platform().pnl(),
+                  result.factor(),
+                  result.platformAmount(),
+                  result.remainder(),
+                  manifest(inputs, days, plant),
+                  period.id);
+              return true;
+            }));
+  }
+
+  private Period alignPendingPeriod(Period period, LocalDateTime issuedAt) {
+    // The first-hour boundary is the same in UTC and KST, whose offset is a whole hour.
+    var issueHour = issuedAt.truncatedTo(ChronoUnit.HOURS);
+    var effectiveIssue = issuedAt.equals(issueHour) ? issueHour : issueHour.plusHours(1);
+    var monthStart = period.month.atStartOfDay().minusHours(9);
+    var start = effectiveIssue.isAfter(monthStart) ? effectiveIssue : monthStart;
+    if (start.isAfter(period.end)) {
+      throw new IllegalStateException("Issuance is outside the settlement period");
+    }
+    if (start.equals(period.end)) {
+      jdbc.update(
+          """
+          UPDATE settlement SET period_start_at=?,settlement_duration_seconds=0,status='NO_DIVIDEND',
+            completed_at=UTC_TIMESTAMP(6),missing_sources_json=NULL WHERE id=?
+          """,
+          start,
+          period.id);
+    } else if (!start.equals(period.start)) {
+      jdbc.update(
+          "UPDATE settlement SET period_start_at=?,settlement_duration_seconds=? WHERE id=?",
+          start,
+          ChronoUnit.SECONDS.between(start, period.end),
+          period.id);
+    }
+    return new Period(
+        period.id,
+        period.plant,
+        period.month,
+        start,
+        period.end,
+        period.cutoff,
+        period.fixed,
+        period.income,
+        period.platformAmount,
+        period.remainder,
+        period.status);
+  }
+
+  private List<String> missingHourlyInputs(
+      long plant, String region, LocalDateTime start, LocalDateTime end, List<InputHour> inputs) {
+    var missing = new ArrayList<String>();
+    var joinedHours = new HashSet<>(inputs.stream().map(InputHour::hour).toList());
+    if (coversHours(joinedHours, start, end)) {
+      return missing;
+    }
+    var generationHours =
+        jdbc.queryForList(
+            """
+        SELECT hour_at FROM generation_hourly WHERE plant_id=? AND hour_at>=? AND hour_at<?
+          AND data_status='COMPLETE' AND generation_kwh IS NOT NULL
+        """,
+            LocalDateTime.class,
+            plant,
+            start,
+            end);
+    if (!coversHours(new HashSet<>(generationHours), start, end)) {
+      missing.add("GENERATION");
+    }
+    var smpHours =
+        jdbc.queryForList(
+            """
+        SELECT hour_at FROM smp_hourly WHERE market_region=? AND hour_at>=? AND hour_at<?
+          AND data_status='COMPLETE' AND price_krw_per_kwh IS NOT NULL
+        """,
+            LocalDateTime.class,
+            region,
+            start,
+            end);
+    if (!coversHours(new HashSet<>(smpHours), start, end)) {
+      missing.add("SMP");
+    }
+    return missing;
+  }
+
+  private static boolean coversHours(
+      Set<LocalDateTime> hours, LocalDateTime start, LocalDateTime end) {
+    for (var hour = start; hour.isBefore(end); hour = hour.plusHours(1)) {
+      if (!hours.contains(hour)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private boolean hasGeneration(long plant, LocalDateTime start, LocalDateTime end) {
+    return jdbc
+        .queryForList(
+            """
+            SELECT hour_at FROM generation_hourly WHERE plant_id=? AND hour_at>=? AND hour_at<?
+              AND data_status='COMPLETE' AND generation_kwh>0
+            """,
+            LocalDateTime.class,
+            plant,
+            start,
+            end)
+        .stream()
+        .anyMatch(hour -> hour.equals(hour.truncatedTo(ChronoUnit.HOURS)));
   }
 
   void pay(long settlementId) {
@@ -514,6 +630,35 @@ public class SettlementWorker {
   void fail(Run run, String code) {
     transaction.executeWithoutResult(
         tx -> finishOperationFailure(run.id, lockPeriod(run.settlement), code));
+  }
+
+  void waitForInputs(Run run, List<String> missingSources) {
+    transaction.executeWithoutResult(
+        tx -> {
+          Period period = lockPeriod(run.settlement);
+          if (period.fixed) {
+            throw new IllegalStateException("Settlement inputs already fixed");
+          }
+          String missing;
+          try {
+            missing = json.writeValueAsString(missingSources);
+          } catch (JsonProcessingException failure) {
+            throw new IllegalStateException("Cannot serialize missing settlement sources", failure);
+          }
+          int finished =
+              jdbc.update(
+                  """
+          UPDATE operation_log SET status='FAILED',failure_code='SETTLEMENT_INPUT_MISSING',
+            completed_at=UTC_TIMESTAMP(6),active_range_key=NULL WHERE id=? AND status='PROCESSING'
+          """,
+                  run.id);
+          if (finished == 1) {
+            jdbc.update(
+                "UPDATE settlement SET status='WAITING_DATA',missing_sources_json=? WHERE id=?",
+                missing,
+                period.id);
+          }
+        });
   }
 
   private void finishOperationFailure(long runId, Period period, String code) {

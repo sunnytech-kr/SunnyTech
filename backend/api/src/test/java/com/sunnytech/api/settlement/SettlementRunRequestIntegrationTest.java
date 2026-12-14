@@ -122,6 +122,37 @@ class SettlementRunRequestIntegrationTest {
   }
 
   @Test
+  void retriesAnUnfixedRunThatWasReturnedToWaitingData() throws Exception {
+    addData();
+    mvc.perform(authorized(1, "2000-01", "ADMIN")).andExpect(status().isAccepted());
+    long settlementId = value("SELECT id FROM settlement");
+    long firstRun = value("SELECT id FROM operation_log");
+    db.update("UPDATE smp_hourly SET data_status='UNAVAILABLE'");
+    db.update("UPDATE settlement SET status='WAITING_DATA'");
+    db.update(
+        "UPDATE operation_log SET status='FAILED', active_range_key=NULL, failure_code='SETTLEMENT_INPUT_MISSING'");
+    sessions.clearCache();
+
+    mvc.perform(authorized(1, "2000-01", "ADMIN"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.settlementId").value(settlementId))
+        .andExpect(jsonPath("$.settlementStatus").value("WAITING_DATA"))
+        .andExpect(jsonPath("$.runId").isEmpty())
+        .andExpect(jsonPath("$.missingDataSources[0]").value("SMP"))
+        .andExpect(jsonPath("$.missingDataSources.length()").value(1));
+    assertThat(value("SELECT COUNT(*) FROM operation_log")).isEqualTo(1);
+
+    db.update("UPDATE smp_hourly SET data_status='COMPLETE'");
+    sessions.clearCache();
+    mvc.perform(authorized(1, "2000-01", "ADMIN"))
+        .andExpect(status().isAccepted())
+        .andExpect(jsonPath("$.settlementId").value(settlementId))
+        .andExpect(jsonPath("$.runStatus").value("QUEUED"));
+    assertThat(value("SELECT MAX(id) FROM operation_log")).isGreaterThan(firstRun);
+    assertThat(value("SELECT COUNT(*) FROM operation_log")).isEqualTo(2);
+  }
+
+  @Test
   void restartsFailedSettlementWithoutResettingItsFixedDataAndReturnsCompletedRun()
       throws Exception {
     addData();

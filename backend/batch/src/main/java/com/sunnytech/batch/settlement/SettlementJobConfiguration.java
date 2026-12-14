@@ -4,6 +4,7 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.BatchStatus;
+import org.springframework.batch.core.ExitStatus;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobExecutionListener;
@@ -23,6 +24,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 @ConditionalOnProperty(name = "settlement.run.enabled", havingValue = "true")
 class SettlementJobConfiguration {
   private static final Logger LOG = LoggerFactory.getLogger(SettlementJobConfiguration.class);
+  private static final String NO_DIVIDEND = "NO_DIVIDEND";
 
   @Bean
   Job monthlySettlementJob(
@@ -31,8 +33,15 @@ class SettlementJobConfiguration {
         new StepBuilder("freezeMonthlySettlement", jobs)
             .tasklet(
                 (contribution, context) -> {
-                  worker.prepare(
-                      contribution.getStepExecution().getJobParameters().getLong("settlementId"));
+                  boolean payable =
+                      worker.prepare(
+                          contribution
+                              .getStepExecution()
+                              .getJobParameters()
+                              .getLong("settlementId"));
+                  if (!payable) {
+                    contribution.setExitStatus(new ExitStatus(NO_DIVIDEND));
+                  }
                   return RepeatStatus.FINISHED;
                 },
                 transactions)
@@ -57,7 +66,15 @@ class SettlementJobConfiguration {
               }
             })
         .start(snapshot)
-        .next(payout)
+        .on(NO_DIVIDEND)
+        .end()
+        .from(snapshot)
+        .on(ExitStatus.COMPLETED.getExitCode())
+        .to(payout)
+        .from(snapshot)
+        .on("*")
+        .fail()
+        .end()
         .build();
   }
 
@@ -110,6 +127,15 @@ class SettlementJobConfiguration {
         if (execution.getStatus() == BatchStatus.COMPLETED) {
           worker.complete(run);
         } else {
+          var missing =
+              execution.getAllFailureExceptions().stream()
+                  .filter(SettlementInputsMissingException.class::isInstance)
+                  .map(SettlementInputsMissingException.class::cast)
+                  .findFirst();
+          if (missing.isPresent()) {
+            worker.waitForInputs(run, missing.get().sources());
+            continue;
+          }
           boolean reconciliation =
               execution.getAllFailureExceptions().stream()
                   .anyMatch(SettlementReconciliationException::matches);

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -13,6 +14,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.batch.core.launch.support.TaskExecutorJobLauncher;
 import org.springframework.batch.core.repository.support.JobRepositoryFactoryBean;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -21,8 +23,9 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
 class SettlementBatchTest {
-  @Test
-  void approvedJobInstanceRestartsAndOnlyPaysUnpaidRecipient() throws Exception {
+  private record Fixture(JdbcTemplate jdbc, SettlementWorker worker, ApplicationRunner runner) {}
+
+  private Fixture fixture() throws Exception {
     var db =
         new DriverManagerDataSource(
             "jdbc:h2:mem:" + UUID.randomUUID() + ";MODE=MySQL;DB_CLOSE_DELAY=-1", "sa", "");
@@ -45,6 +48,15 @@ class SettlementBatchTest {
     var configuration = new SettlementJobConfiguration();
     var job = configuration.monthlySettlementJob(jobs, manager, worker);
     var runner = configuration.settlementQueueRunner(launcher, job, worker);
+    return new Fixture(jdbc, worker, runner);
+  }
+
+  @Test
+  void approvedJobInstanceRestartsAndOnlyPaysUnpaidRecipient() throws Exception {
+    var fixture = fixture();
+    var jdbc = fixture.jdbc;
+    var worker = fixture.worker;
+    var runner = fixture.runner;
     var args = new DefaultApplicationArguments();
 
     jdbc.update(
@@ -147,6 +159,89 @@ class SettlementBatchTest {
   }
 
   @Test
+  void missingPricesAfterEnqueueWaitForDataAndRestartWhenPriceReturns() throws Exception {
+    var fixture = fixture();
+    var jdbc = fixture.jdbc;
+    jdbc.update("UPDATE plant SET rec_weight=1");
+    jdbc.update("UPDATE smp_hourly SET data_status='UNAVAILABLE'");
+
+    fixture.runner.run(new DefaultApplicationArguments());
+
+    assertEquals(
+        "WAITING_DATA", jdbc.queryForObject("SELECT status FROM settlement", String.class));
+    assertEquals("FAILED", status(jdbc, 1));
+    assertEquals(
+        0L, count(jdbc, "SELECT COUNT(*) FROM operation_log WHERE active_range_key IS NOT NULL"));
+    assertEquals(
+        "SETTLEMENT_INPUT_MISSING",
+        jdbc.queryForObject("SELECT failure_code FROM operation_log", String.class));
+    var sources =
+        jdbc.queryForObject(
+            "SELECT CAST(missing_sources_json AS VARCHAR) FROM settlement", String.class);
+    assertTrue(sources.contains("SMP"));
+    assertTrue(sources.contains("REC"));
+    assertFalse(sources.contains("GENERATION"));
+    assertEquals(
+        0L, count(jdbc, "SELECT COUNT(*) FROM settlement WHERE snapshot_fixed_at IS NOT NULL"));
+    assertEquals(0L, count(jdbc, "SELECT COUNT(*) FROM cash_entry"));
+
+    jdbc.update("UPDATE smp_hourly SET data_status='COMPLETE'");
+    jdbc.update("UPDATE rec_daily SET trade_volume=1,average_price_krw=1");
+    // The API sets PROCESSING and records the next run after checking that inputs are available.
+    jdbc.update("UPDATE settlement SET status='PROCESSING',missing_sources_json=NULL");
+    jdbc.update(
+        "INSERT INTO operation_log(id,settlement_id,operation_type,status,active_range_key) "
+            + "VALUES(2,1,'SETTLEMENT_RUN','QUEUED','SETTLEMENT:1')");
+    fixture.runner.run(new DefaultApplicationArguments());
+
+    assertEquals("COMPLETED", status(jdbc, 2));
+    assertEquals(1L, count(jdbc, "SELECT COUNT(*) FROM BATCH_JOB_INSTANCE"));
+    assertEquals(2L, count(jdbc, "SELECT COUNT(*) FROM BATCH_JOB_EXECUTION"));
+    assertEquals(2L, count(jdbc, "SELECT COUNT(*) FROM dividend WHERE status='PAID'"));
+  }
+
+  @Test
+  void skipsQueuedLegacyPeriodThatEndsAtNextWholeHour() throws Exception {
+    var fixture = fixture();
+    var jdbc = fixture.jdbc;
+    jdbc.update(
+        "UPDATE plant SET issued_at=TIMESTAMP '2026-11-30 14:00:00.000001',market_region=NULL");
+    jdbc.update("UPDATE settlement SET settlement_duration_seconds=3600");
+    jdbc.update("DELETE FROM generation_hourly");
+
+    fixture.runner.run(new DefaultApplicationArguments());
+
+    assertEquals("NO_DIVIDEND", jdbc.queryForObject("SELECT status FROM settlement", String.class));
+    assertEquals("COMPLETED", status(jdbc, 1));
+    assertEquals(
+        1L,
+        count(
+            jdbc,
+            "SELECT COUNT(*) FROM settlement WHERE settlement_duration_seconds=0 AND period_start_at=period_end_at"));
+    assertEquals(
+        0L,
+        count(
+            jdbc,
+            "SELECT COUNT(*) FROM BATCH_STEP_EXECUTION WHERE STEP_NAME='payMonthlySettlement'"));
+    assertEquals(0L, count(jdbc, "SELECT COUNT(*) FROM cash_entry"));
+  }
+
+  @Test
+  void movesLegacyPartialStartToNextHourBeforeFreezingInputs() throws Exception {
+    var fixture = fixture();
+    var jdbc = fixture.jdbc;
+    jdbc.update("UPDATE plant SET issued_at=TIMESTAMP '2026-11-30 13:30:00'");
+    jdbc.update(
+        "UPDATE settlement SET period_start_at=TIMESTAMP '2026-11-30 13:30:00',settlement_duration_seconds=5400");
+
+    fixture.runner.run(new DefaultApplicationArguments());
+
+    assertEquals("COMPLETED", status(jdbc, 1));
+    assertEquals(3600L, count(jdbc, "SELECT settlement_duration_seconds FROM settlement"));
+    assertEquals(2L, count(jdbc, "SELECT COUNT(*) FROM dividend WHERE status='PAID'"));
+  }
+
+  @Test
   void proratesFirstHourAndDoesNotAssignRoundingToAZeroGenerationHour() {
     var hour = LocalDateTime.of(2026, 11, 30, 13, 0);
     var rates =
@@ -174,7 +269,8 @@ class SettlementBatchTest {
     assertEquals(0, new BigDecimal("0.5").compareTo(result.generation()));
     assertEquals(1, result.smp());
     assertEquals(1800, result.platform().unitSeconds());
-    assertEquals(1, result.platformAmount());
+    assertEquals(0, result.platformAmount());
+    assertEquals(1, result.remainder());
     assertEquals(3600, result.users().get(0).unitSeconds());
     assertEquals(0, result.users().get(0).scheduled());
   }

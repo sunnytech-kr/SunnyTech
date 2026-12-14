@@ -13,6 +13,7 @@ import java.util.TreeMap;
 final class SettlementCalculation {
   private static final int SCALE = 12;
   private static final BigDecimal ZERO = BigDecimal.ZERO;
+  private static final BigInteger MICROS_PER_SECOND = BigInteger.valueOf(1_000_000);
 
   record Rate(BigDecimal generation, BigDecimal smp) {}
 
@@ -48,7 +49,7 @@ final class SettlementCalculation {
       long seconds,
       BigDecimal generationSeconds,
       BigDecimal smpSeconds,
-      Map<Long, Long> unitSeconds) {}
+      Map<Long, BigInteger> unitMicros) {}
 
   private record Amounts(BigDecimal smp, BigDecimal rec, BigDecimal cost) {
     private static final Amounts EMPTY = new Amounts(ZERO, ZERO, ZERO);
@@ -79,11 +80,12 @@ final class SettlementCalculation {
   }
 
   private static final class Totals {
-    long unitSeconds;
+    BigInteger unitMicros = BigInteger.ZERO;
     Amounts numerator = Amounts.EMPTY;
 
     Allocation allocation(
         long account,
+        long unitSeconds,
         Amounts display,
         BigDecimal denominator,
         BigDecimal pool,
@@ -136,19 +138,21 @@ final class SettlementCalculation {
       long hourSeconds = seconds(at, limit);
       BigDecimal hourlyGeneration = rate.generation.multiply(BigDecimal.valueOf(hourSeconds));
       BigDecimal hourlySmp = hourlyGeneration.multiply(rate.smp);
-      BigDecimal hoursTotal =
-          BigDecimal.valueOf(issuedUnits).multiply(BigDecimal.valueOf(hourSeconds));
-      var weights = new TreeMap<Long, Long>();
+      BigInteger hourWeight =
+          BigInteger.valueOf(issuedUnits)
+              .multiply(BigInteger.valueOf(hourSeconds))
+              .multiply(MICROS_PER_SECOND);
+      var weights = new TreeMap<Long, BigInteger>();
       LocalDateTime interval = at;
       while (next < ordered.size() && ordered.get(next).at().isBefore(limit)) {
         LocalDateTime changeAt = ordered.get(next).at();
-        addWeights(holdings, weights, seconds(interval, changeAt));
+        addWeights(holdings, weights, ChronoUnit.MICROS.between(interval, changeAt));
         next = applyTrade(ordered, next, holdings, platformAccount);
         interval = changeAt;
       }
-      addWeights(holdings, weights, seconds(interval, limit));
-      long totalWeight = weights.values().stream().reduce(0L, Math::addExact);
-      if (hoursTotal.compareTo(BigDecimal.valueOf(totalWeight)) != 0) {
+      addWeights(holdings, weights, ChronoUnit.MICROS.between(interval, limit));
+      BigInteger totalWeight = weights.values().stream().reduce(BigInteger.ZERO, BigInteger::add);
+      if (!hourWeight.equals(totalWeight)) {
         throw new SettlementReconciliationException("Share-second reconciliation failed");
       }
       hours.add(new Hour(hourSeconds, hourlyGeneration, hourlySmp, weights));
@@ -170,50 +174,45 @@ final class SettlementCalculation {
     var totals = new TreeMap<Long, Totals>();
     totals.put(platformAccount, new Totals());
     // Every account carries a numerator over the same denominator until the payout floor.
-    BigDecimal absoluteSmp =
-        hours.stream().map(hour -> hour.smpSeconds.abs()).reduce(ZERO, BigDecimal::add);
-    BigDecimal smpBase = absoluteSmp.signum() == 0 ? BigDecimal.ONE : absoluteSmp;
     BigDecimal recBase = generationSeconds.signum() == 0 ? BigDecimal.ONE : generationSeconds;
     BigDecimal durationBase = BigDecimal.valueOf(duration);
     BigDecimal smpScale = BigDecimal.valueOf(3600);
     BigDecimal hourBase = commonHourSeconds(hours);
-    BigDecimal denominator =
-        smpScale
-            .multiply(smpBase)
-            .multiply(recBase)
+    BigDecimal denominatorWithoutSmpScale =
+        recBase
             .multiply(durationBase)
             .multiply(hourBase)
+            .multiply(new BigDecimal(MICROS_PER_SECOND))
             .multiply(BigDecimal.valueOf(issuedUnits));
-    BigDecimal smpAdjustment = BigDecimal.valueOf(smp).multiply(smpScale).subtract(smpSeconds);
+    BigDecimal denominator = smpScale.multiply(denominatorWithoutSmpScale);
     BigDecimal smpMultiplier = recBase.multiply(durationBase);
-    BigDecimal recMultiplier =
-        smpScale.multiply(smpBase).multiply(durationBase).multiply(BigDecimal.valueOf(rec));
-    BigDecimal costMultiplier =
-        smpScale.multiply(smpBase).multiply(recBase).multiply(BigDecimal.valueOf(cost));
+    BigDecimal recMultiplier = smpScale.multiply(durationBase).multiply(BigDecimal.valueOf(rec));
+    BigDecimal costMultiplier = smpScale.multiply(recBase).multiply(BigDecimal.valueOf(cost));
     for (Hour hour : hours) {
       BigDecimal hourSeconds = BigDecimal.valueOf(hour.seconds);
       Amounts hourlyNumerator =
           new Amounts(
-                  hour.smpSeconds
-                      .multiply(smpBase)
-                      .add(smpAdjustment.multiply(hour.smpSeconds.abs()))
-                      .multiply(smpMultiplier),
+                  hour.smpSeconds.multiply(smpMultiplier),
                   hour.generationSeconds.multiply(recMultiplier),
                   hourSeconds.multiply(costMultiplier))
               .multiply(hourBase.divide(hourSeconds));
-      for (var entry : hour.unitSeconds.entrySet()) {
-        long weight = entry.getValue();
+      for (var entry : hour.unitMicros.entrySet()) {
+        BigInteger weight = entry.getValue();
         var account = totals.computeIfAbsent(entry.getKey(), ignored -> new Totals());
-        account.unitSeconds = Math.addExact(account.unitSeconds, weight);
-        account.numerator =
-            account.numerator.add(hourlyNumerator.multiply(BigDecimal.valueOf(weight)));
+        account.unitMicros = account.unitMicros.add(weight);
+        account.numerator = account.numerator.add(hourlyNumerator.multiply(new BigDecimal(weight)));
       }
     }
     Amounts monthly =
         new Amounts(BigDecimal.valueOf(smp), BigDecimal.valueOf(rec), BigDecimal.valueOf(cost));
     Amounts reconciled =
         totals.values().stream().map(t -> t.numerator).reduce(Amounts.EMPTY, Amounts::add);
-    Amounts discrepancy = reconciled.subtract(monthly.multiply(denominator));
+    Amounts discrepancy =
+        reconciled.subtract(
+            new Amounts(
+                smpSeconds.multiply(denominatorWithoutSmpScale),
+                monthly.rec.multiply(denominator),
+                monthly.cost.multiply(denominator)));
     if (discrepancy.smp.signum() != 0
         || discrepancy.rec.signum() != 0
         || discrepancy.cost.signum() != 0) {
@@ -232,26 +231,39 @@ final class SettlementCalculation {
                 ? BigDecimal.ONE
                 : poolNumerator.divide(positive, 24, RoundingMode.DOWN);
 
-    // The database stores scale-12 components. Settle their residual once per month without
-    // letting the rounded display values change the amount scheduled for any recipient.
+    // Reconcile persisted components with rounded monthly totals independently of entitlement.
     long residualAccount =
         totals.descendingMap().entrySet().stream()
-            .filter(entry -> entry.getValue().unitSeconds > 0)
+            .filter(entry -> entry.getValue().unitMicros.signum() > 0)
             .findFirst()
             .orElseThrow()
             .getKey();
     Amounts remaining = monthly;
+    BigInteger fractionalMicros = BigInteger.ZERO;
     var allocations = new TreeMap<Long, Allocation>();
     for (var entry : totals.entrySet()) {
       long account = entry.getKey();
       var total = entry.getValue();
       Amounts display =
           account == residualAccount ? remaining : total.numerator.display(denominator);
-      allocations.put(account, total.allocation(account, display, denominator, pool, positive));
+      // Holding weights are stored as integer share-seconds. Carry the remainder so their sum
+      // still equals the issued supply times the period, even for sub-second holdings.
+      var secondsAndRemainder =
+          total.unitMicros.add(fractionalMicros).divideAndRemainder(MICROS_PER_SECOND);
+      fractionalMicros = secondsAndRemainder[1];
+      allocations.put(
+          account,
+          total.allocation(
+              account,
+              secondsAndRemainder[0].longValueExact(),
+              display,
+              denominator,
+              pool,
+              positive));
       remaining = remaining.subtract(display);
     }
     Allocation platform = allocations.remove(platformAccount);
-    var users = allocations.values().stream().filter(a -> a.unitSeconds > 0).toList();
+    var users = List.copyOf(allocations.values());
     long scheduled = users.stream().map(Allocation::scheduled).reduce(0L, Math::addExact);
     long remainder = Math.subtractExact(income, Math.addExact(platform.scheduled, scheduled));
     if (remainder < 0) {
@@ -311,13 +323,16 @@ final class SettlementCalculation {
     return next;
   }
 
-  private static void addWeights(Map<Long, Long> holdings, Map<Long, Long> weights, long seconds) {
-    if (seconds == 0) {
+  private static void addWeights(
+      Map<Long, Long> holdings, Map<Long, BigInteger> weights, long micros) {
+    if (micros == 0) {
       return;
     }
+    BigInteger duration = BigInteger.valueOf(micros);
     holdings.forEach(
         (account, quantity) ->
-            weights.merge(account, Math.multiplyExact(quantity, seconds), Math::addExact));
+            weights.merge(
+                account, BigInteger.valueOf(quantity).multiply(duration), BigInteger::add));
   }
 
   private static long seconds(LocalDateTime start, LocalDateTime end) {

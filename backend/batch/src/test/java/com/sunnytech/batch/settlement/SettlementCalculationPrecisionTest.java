@@ -13,6 +13,64 @@ import org.junit.jupiter.api.Test;
 
 class SettlementCalculationPrecisionTest {
   @Test
+  void monthlySmpRoundingDoesNotIncreaseAnHourlyEntitlement() {
+    var start = LocalDateTime.of(2026, 11, 1, 0, 0);
+    var secondHour = start.plusHours(1);
+    var result =
+        new SettlementCalculation()
+            .calculate(
+                start,
+                secondHour.plusHours(1),
+                30 * 86_400L,
+                2,
+                1,
+                0,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                Map.of(
+                    start, new Rate(BigDecimal.ONE, new BigDecimal("0.99")),
+                    secondHour, new Rate(BigDecimal.ONE, new BigDecimal("0.52"))),
+                List.of(
+                    new Change(start, 1, 1, 1),
+                    new Change(start, 1, 2, -1),
+                    new Change(secondHour, 2, 1, -1),
+                    new Change(secondHour, 2, 2, 1)));
+
+    assertEquals(2, result.smp());
+    assertEquals(0, new BigDecimal("0.99").compareTo(result.users().get(0).smp()));
+    assertEquals(0, result.users().get(0).scheduled());
+    assertEquals(0, result.platformAmount());
+    assertEquals(2, result.remainder());
+    assertEquals(
+        0,
+        BigDecimal.valueOf(2).compareTo(result.users().get(0).smp().add(result.platform().smp())));
+  }
+
+  @Test
+  void tradeAfterTheHourDoesNotReceiveAWholeHoursWorthOfSmp() {
+    var start = LocalDateTime.of(2026, 11, 1, 0, 0);
+    var tradeTime = start.plusNanos(1_000);
+    var result =
+        new SettlementCalculation()
+            .calculate(
+                start,
+                start.plusHours(1),
+                30 * 86_400L,
+                2,
+                1,
+                0,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                Map.of(start, new Rate(BigDecimal.ONE, BigDecimal.ONE)),
+                List.of(new Change(tradeTime, 1, 1, 1), new Change(tradeTime, 1, 2, -1)));
+
+    assertEquals(0, result.users().get(0).scheduled());
+    assertEquals(0, result.platformAmount());
+    assertEquals(1, result.remainder());
+    assertEquals(3600, result.users().get(0).unitSeconds() + result.platform().unitSeconds());
+  }
+
+  @Test
   void threeOneThirdSharesPayOneWonAfterMonthlyAggregation() {
     var hour = LocalDateTime.of(2026, 11, 1, 0, 0);
     var start = hour.plusMinutes(40);

@@ -5,7 +5,7 @@ CREATE ALIAS UTC_TIMESTAMP AS '
 ';
 CREATE TABLE plant (
   id BIGINT PRIMARY KEY, market_region VARCHAR(32), rec_weight DECIMAL(12,6),
-  monthly_cost_krw BIGINT, total_issued_units BIGINT
+  monthly_cost_krw BIGINT, total_issued_units BIGINT, issued_at DATETIME(6)
 );
 CREATE TABLE settlement (
   id BIGINT PRIMARY KEY, plant_id BIGINT, settlement_month DATE, period_start_at DATETIME(6),
@@ -51,15 +51,15 @@ CREATE TABLE smp_hourly(market_region VARCHAR(32),hour_at DATETIME(6),price_krw_
 CREATE TABLE rec_daily(market_region VARCHAR(32),trade_date DATE,average_price_krw DECIMAL(24,9),
   trade_volume BIGINT,import_log_id BIGINT,data_status VARCHAR(32));
 
-INSERT INTO plant VALUES(1,'SEOUL',0,0,3);
+INSERT INTO plant VALUES(1,'SEOUL',0,0,3,'2026-11-30 14:00:00');
 INSERT INTO settlement(id,plant_id,settlement_month,period_start_at,period_end_at,cutoff_trade_seq,status)
   VALUES(1,1,'2026-11-01','2026-11-30 14:00:00','2026-11-30 15:00:00',2,'PROCESSING');
 INSERT INTO operation_log(id,settlement_id,operation_type,status,active_range_key)
   VALUES(1,1,'SETTLEMENT_RUN','QUEUED','SETTLEMENT:1');
 INSERT INTO account(id,plant_id,kind,balance_krw) VALUES
   (1,1,'TRADING',0),(2,1,'BUSINESS',0),(3,NULL,'USER',0),(4,NULL,'USER',0);
-INSERT INTO trade VALUES(1,1,1,'2026-11-30 14:00:00.000001',3,'BUY',1),
-  (2,1,2,'2026-11-30 14:00:00.000002',4,'BUY',1);
+INSERT INTO trade VALUES(1,1,1,'2026-11-30 14:00:00',3,'BUY',1),
+  (2,1,2,'2026-11-30 14:00:00',4,'BUY',1);
 INSERT INTO ledger_event(id,kind,issued_plant_id,trade_id) VALUES
   (10,'ISSUE',1,NULL),(11,'BUY',NULL,1),(12,'BUY',NULL,2);
 INSERT INTO unit_entry VALUES(1,10,1,1,3),(2,11,1,1,-1),(3,11,1,3,1),(4,12,1,1,-1),(5,12,1,4,1);
