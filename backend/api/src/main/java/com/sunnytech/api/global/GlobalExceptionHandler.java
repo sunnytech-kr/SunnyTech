@@ -32,7 +32,9 @@ class GlobalExceptionHandler {
     return switch (handler.getBeanType().getPackageName()) {
       case "com.sunnytech.api.generation.controller", "com.sunnytech.api.revenue.controller" ->
           response(ErrorCode.INVALID_PERIOD);
-      case "com.sunnytech.api.tradingstatus.controller" -> response(ErrorCode.INVALID_REQUEST);
+      case "com.sunnytech.api.tradingstatus.controller",
+              "com.sunnytech.api.settlement.controller" ->
+          response(ErrorCode.INVALID_REQUEST);
       default -> throw exception;
     };
   }
