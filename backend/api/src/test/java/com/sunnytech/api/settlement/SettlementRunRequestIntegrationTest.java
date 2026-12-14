@@ -56,12 +56,13 @@ class SettlementRunRequestIntegrationTest {
         """
         INSERT INTO plant (id,source_code,external_id,name,issued_at,operation_status,market_region,
                            rec_weight,monthly_cost_krw,total_issued_units)
-        VALUES (1,'test','1','Plant 1',TIMESTAMP '2000-01-31 14:30:00.500000','ACTIVE','R',1,0,10)
+        VALUES (1,'test','1','Plant 1',TIMESTAMP '2000-01-31 14:00:00','ACTIVE','R',1,0,10)
         """);
   }
 
   @Test
-  void fixesPartialHourAndCutoffWhenDataIsMissingThenQueuesOnlyOnce() throws Exception {
+  void roundsPastThePartialHourAndQueuesOnlyOnceWhenEligibleDataArrives() throws Exception {
+    db.update("UPDATE plant SET issued_at=TIMESTAMP '2000-01-31 13:00:00.000001'");
     mvc.perform(authorized(1, "2000-01", "ADMIN"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.runId").isEmpty())
@@ -70,7 +71,9 @@ class SettlementRunRequestIntegrationTest {
         .andExpect(jsonPath("$.missingDataSources.length()").value(3));
     long settlementId = value("SELECT id FROM settlement");
     assertThat(value("SELECT cutoff_trade_seq FROM settlement")).isZero();
-    assertThat(value("SELECT settlement_duration_seconds FROM settlement")).isEqualTo(1800);
+    assertThat(value("SELECT settlement_duration_seconds FROM settlement")).isEqualTo(3600);
+    assertThat(db.queryForObject("SELECT period_start_at FROM settlement", LocalDateTime.class))
+        .isEqualTo(LocalDateTime.of(2000, 1, 31, 14, 0));
     assertThat(value("SELECT COUNT(*) FROM operation_log")).isZero();
 
     addData();
@@ -92,6 +95,30 @@ class SettlementRunRequestIntegrationTest {
         .andExpect(jsonPath("$.runId").value(runId));
     assertThat(value("SELECT COUNT(*) FROM operation_log")).isEqualTo(1);
     assertThat(value("SELECT cutoff_trade_seq FROM settlement")).isZero();
+  }
+
+  @Test
+  void skipsFinalPartialHourWithoutRequiringDataOrCreatingARun() throws Exception {
+    db.update("UPDATE plant SET issued_at=TIMESTAMP '2000-01-31 14:30:00'");
+
+    mvc.perform(authorized(1, "2000-01", "ADMIN"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.runId").isEmpty())
+        .andExpect(jsonPath("$.runStatus").isEmpty())
+        .andExpect(jsonPath("$.settlementStatus").value("NO_DIVIDEND"))
+        .andExpect(jsonPath("$.missingDataSources").isEmpty());
+    long settlementId = value("SELECT id FROM settlement");
+    assertThat(value("SELECT settlement_duration_seconds FROM settlement")).isZero();
+    assertThat(value("SELECT COUNT(*) FROM settlement WHERE period_start_at=period_end_at"))
+        .isEqualTo(1);
+    assertThat(value("SELECT COUNT(*) FROM settlement WHERE completed_at IS NOT NULL"))
+        .isEqualTo(1);
+    mvc.perform(authorized(1, "2000-01", "ADMIN"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.settlementId").value(settlementId))
+        .andExpect(jsonPath("$.runId").isEmpty())
+        .andExpect(jsonPath("$.settlementStatus").value("NO_DIVIDEND"));
+    assertThat(value("SELECT COUNT(*) FROM operation_log")).isZero();
   }
 
   @Test
@@ -182,6 +209,7 @@ class SettlementRunRequestIntegrationTest {
     mvc.perform(authorized(1, "2000-01", "ADMIN"))
         .andExpect(status().isAccepted())
         .andExpect(jsonPath("$.runStatus").value("QUEUED"));
+    assertThat(value("SELECT settlement_duration_seconds FROM settlement")).isEqualTo(3600);
   }
 
   private long value(String sql) {

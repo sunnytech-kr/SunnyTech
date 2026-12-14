@@ -67,21 +67,17 @@ public class SettlementRunRequestService {
       throw new BusinessException(ErrorCode.PLANT_NOT_ISSUED_FOR_PERIOD);
     }
 
+    // UTC and KST share whole-hour boundaries because their offset is exactly nine hours.
+    var issueHour = plant.issuedAt().truncatedTo(ChronoUnit.HOURS);
+    var effectiveIssue = plant.issuedAt().equals(issueHour) ? issueHour : issueHour.plusHours(1);
+    var periodStart = effectiveIssue.isAfter(monthStart) ? effectiveIssue : monthStart;
+    var duration = ChronoUnit.SECONDS.between(periodStart, monthEnd);
     Settlement settlement = mapper.lockSettlement(plantId, month.atDay(1));
     if (settlement == null) {
-      var effectiveIssue = plant.issuedAt().truncatedTo(ChronoUnit.SECONDS);
-      var periodStart = effectiveIssue.isAfter(monthStart) ? effectiveIssue : monthStart;
       var cutoff = mapper.findCutoffSequence(plantId, monthEnd);
       var id = new GeneratedId();
       mapper.insertSettlement(
-          id,
-          plantId,
-          month.atDay(1),
-          periodStart,
-          monthEnd,
-          ChronoUnit.SECONDS.between(periodStart, monthEnd),
-          cutoff,
-          now);
+          id, plantId, month.atDay(1), periodStart, monthEnd, duration, cutoff, now);
       settlement = new Settlement(id.getId(), periodStart, monthEnd, "WAITING_DATA", null);
     }
 
@@ -103,6 +99,15 @@ public class SettlementRunRequestService {
     }
 
     if (settlement.fixedAt() == null) {
+      if (duration == 0) {
+        mapper.markNoDividend(settlement.id(), periodStart, now);
+        return result(false, settlement, plantId, month, previous, "NO_DIVIDEND", List.of());
+      }
+      if (!settlement.startAt().equals(periodStart)) {
+        mapper.updatePeriodStart(settlement.id(), periodStart, duration);
+        settlement =
+            new Settlement(settlement.id(), periodStart, monthEnd, settlement.status(), null);
+      }
       List<String> missing = missingData(plantId, plant, settlement);
       if (!missing.isEmpty()) {
         mapper.waitForData(settlement.id(), encode(missing));
@@ -134,7 +139,7 @@ public class SettlementRunRequestService {
         || plant.recWeight().signum() < 0) {
       return List.of("PLANT_CONFIG");
     }
-    var fromHour = settlement.startAt().plusHours(KST_OFFSET_HOURS).truncatedTo(ChronoUnit.HOURS);
+    var fromHour = settlement.startAt().plusHours(KST_OFFSET_HOURS);
     var toHour = settlement.endAt().plusHours(KST_OFFSET_HOURS);
     var fromDay = fromHour.toLocalDate();
     var toDay = toHour.toLocalDate();

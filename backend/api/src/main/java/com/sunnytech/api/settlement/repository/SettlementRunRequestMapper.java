@@ -54,6 +54,16 @@ public interface SettlementRunRequestMapper {
 
   void waitForData(@Param("settlementId") long settlementId, @Param("sources") String sources);
 
+  void updatePeriodStart(
+      @Param("settlementId") long settlementId,
+      @Param("startAt") LocalDateTime startAt,
+      @Param("seconds") long seconds);
+
+  void markNoDividend(
+      @Param("settlementId") long settlementId,
+      @Param("startAt") LocalDateTime startAt,
+      @Param("now") LocalDateTime now);
+
   void markProcessing(@Param("settlementId") long settlementId);
 
   void enqueue(

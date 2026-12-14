@@ -105,6 +105,18 @@
     WHERE id = #{settlementId}
   </update>
 
+  <update id="updatePeriodStart">
+    UPDATE settlement SET period_start_at = #{startAt}, settlement_duration_seconds = #{seconds}
+    WHERE id = #{settlementId}
+  </update>
+
+  <update id="markNoDividend">
+    UPDATE settlement
+    SET status = 'NO_DIVIDEND', period_start_at = #{startAt}, settlement_duration_seconds = 0,
+        missing_sources_json = NULL, completed_at = #{now}
+    WHERE id = #{settlementId}
+  </update>
+
   <insert id="enqueue" useGeneratedKeys="true" keyProperty="id.id" keyColumn="id">
     INSERT INTO operation_log (member_id, settlement_id, operation_type, active_range_key, status, requested_at)
     VALUES (#{memberId}, #{settlementId}, 'SETTLEMENT_RUN', #{activeKey}, 'QUEUED', #{now})
