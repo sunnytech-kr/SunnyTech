@@ -492,6 +492,230 @@
         }
       }
     },
+    "/api/v1/admin/reconciliation": {
+      "get": {
+        "operationId": "getFinancialReconciliation",
+        "summary": "API-ADM-11 금융 정합성 검증",
+        "description": "관리자가 동일한 읽기 스냅샷에서 원장과 금융 상태를 대사한다. 불일치 시 HTTP 200과 FAIL 및 불일치 건수를 반환한다. 전체 가상 자금 보존은 전역에서 확인한다.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plantId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "settlementMonth",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "조회 성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "checkedAt",
+                    "checks"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "PASS",
+                        "FAIL"
+                      ]
+                    },
+                    "checkedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "checks": {
+                      "type": "object",
+                      "required": [
+                        "negativeAccountCount",
+                        "accountLedgerMismatchCount",
+                        "unitLedgerMismatchCount",
+                        "eventMismatchCount",
+                        "cashConservationMismatchCount",
+                        "unitSecondsMismatchCount",
+                        "allocatedPnlMismatchCount",
+                        "shareSupplyMismatchCount",
+                        "duplicateTradeCount",
+                        "duplicateDividendCount",
+                        "dividendAmountMismatchCount",
+                        "completedSettlementUnpaidCount"
+                      ],
+                      "properties": {
+                        "negativeAccountCount": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 0
+                        },
+                        "accountLedgerMismatchCount": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 0
+                        },
+                        "unitLedgerMismatchCount": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 0
+                        },
+                        "eventMismatchCount": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 0
+                        },
+                        "cashConservationMismatchCount": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 0
+                        },
+                        "unitSecondsMismatchCount": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 0
+                        },
+                        "allocatedPnlMismatchCount": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 0
+                        },
+                        "shareSupplyMismatchCount": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 0
+                        },
+                        "duplicateTradeCount": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 0
+                        },
+                        "duplicateDividendCount": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 0
+                        },
+                        "dividendAmountMismatchCount": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 0
+                        },
+                        "completedSettlementUnpaidCount": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "status": "PASS",
+                  "checkedAt": "2026-12-02T11:00:00+09:00",
+                  "checks": {
+                    "negativeAccountCount": 0,
+                    "accountLedgerMismatchCount": 0,
+                    "unitLedgerMismatchCount": 0,
+                    "eventMismatchCount": 0,
+                    "cashConservationMismatchCount": 0,
+                    "unitSecondsMismatchCount": 0,
+                    "allocatedPnlMismatchCount": 0,
+                    "shareSupplyMismatchCount": 0,
+                    "duplicateTradeCount": 0,
+                    "duplicateDividendCount": 0,
+                    "dividendAmountMismatchCount": 0,
+                    "completedSettlementUnpaidCount": 0
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "code": "INVALID_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "code": "UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "code": "FORBIDDEN"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/plants/{plantId}/issuance": {
       "post": {
         "operationId": "issueInvestmentProduct",
