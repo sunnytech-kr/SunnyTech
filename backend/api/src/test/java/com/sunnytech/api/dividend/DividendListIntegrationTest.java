@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.sunnytech.api.member.dto.MemberLoginResult;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -116,6 +118,42 @@ class DividendListIntegrationTest {
       mvc.perform(get(PATH).session(user).param(pair[0], pair[1]))
           .andExpect(status().isBadRequest());
     }
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "id,dividendId",
+    "plant_id,plantId",
+    "scheduled_amount_krw,scheduledAmountKrw",
+    "paid_amount_krw,paidAmountKrw",
+    "holding_unit_seconds,holdingUnitSeconds"
+  })
+  void rejectsUnsafeHistoricalNumbersAndReturnsExactBoundary(String column, String field)
+      throws Exception {
+    long max = 9_007_199_254_740_991L;
+    db.update(
+        "INSERT INTO member(id,email,role,status) VALUES(1,'limit@example.test','USER','ACTIVE')");
+    db.update(
+        "INSERT INTO account(id,member_id,kind,initial_cash_krw,balance_krw) VALUES(1,1,'USER',0,0)");
+    db.update(
+        "INSERT INTO plant(id,source_code,external_id,name) VALUES(?,'TEST','1','A'),(?,'TEST','2','B')",
+        max,
+        max + 1);
+    for (int i = 0; i < 2; i++) {
+      long value = max + i;
+      long dividendId = column.equals("id") ? value : i + 1;
+      long plantId = column.equals("plant_id") ? value : max;
+      seed(dividendId, plantId, 1, i == 0 ? "2026-01-01" : "2026-02-01", "PAID", true);
+      if (!column.equals("id") && !column.equals("plant_id")) {
+        db.update("UPDATE dividend SET " + column + "=? WHERE id=?", value, dividendId);
+      }
+    }
+    mvc.perform(get(PATH).session(session(1, "USER")).param("toMonth", "2026-02"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[0]." + field).value(max));
+    mvc.perform(get(PATH).session(session(1, "USER")).param("fromMonth", "2026-02"))
+        .andExpect(status().isInternalServerError())
+        .andExpect(jsonPath("$.code").value("DIVIDEND_DATA_INTEGRITY_ERROR"));
   }
 
   private void seed(long id, long plant, long account, String month, String status, boolean fixed) {

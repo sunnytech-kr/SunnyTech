@@ -1416,7 +1416,7 @@
       "get": {
         "operationId": "listDividends",
         "summary": "API-DIV-01 개인 배당 내역",
-        "description": "본인 계좌의 확정된 배당을 조회한다. fromMonth는 포함하고 toMonth는 제외한다. 지급 전에는 지급액과 지급 시각이 null이다. 정산월·배당 ID 내림차순으로 정렬한다.",
+        "description": "본인 계좌의 확정된 배당을 조회한다. fromMonth는 포함하고 toMonth는 제외한다. 지급 전에는 지급액과 지급 시각이 null이다. 정산월·배당 ID 내림차순으로 정렬한다. 페이지별로 조회 시점의 스냅샷을 읽으며 배당 추가나 상태 변경은 이후 페이지에 반영될 수 있다.",
         "security": [
           {
             "sessionCookie": []
@@ -1524,11 +1524,15 @@
                         "properties": {
                           "dividendId": {
                             "type": "integer",
-                            "format": "int64"
+                            "format": "int64",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
                           },
                           "plantId": {
                             "type": "integer",
-                            "format": "int64"
+                            "format": "int64",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
                           },
                           "settlementMonth": {
                             "type": "string",
@@ -1536,12 +1540,16 @@
                           },
                           "scheduledAmountKrw": {
                             "type": "integer",
-                            "format": "int64"
+                            "format": "int64",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
                           },
                           "paidAmountKrw": {
                             "type": "integer",
                             "format": "int64",
-                            "nullable": true
+                            "nullable": true,
+                            "minimum": 0,
+                            "maximum": 9007199254740991
                           },
                           "status": {
                             "type": "string",
@@ -1559,7 +1567,9 @@
                           },
                           "holdingUnitSeconds": {
                             "type": "integer",
-                            "format": "int64"
+                            "format": "int64",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
                           },
                           "periodStartAt": {
                             "type": "string",
@@ -1583,10 +1593,14 @@
                     },
                     "totalElements": {
                       "type": "integer",
-                      "format": "int64"
+                      "format": "int64",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
                     },
                     "totalPages": {
-                      "type": "integer"
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
                     },
                     "hasNext": {
                       "type": "boolean"
@@ -1677,6 +1691,30 @@
                 },
                 "example": {
                   "code": "FORBIDDEN"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "저장된 배당 데이터가 API 정수 범위를 벗어남",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "DIVIDEND_DATA_INTEGRITY_ERROR"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "DIVIDEND_DATA_INTEGRITY_ERROR"
                 }
               }
             }

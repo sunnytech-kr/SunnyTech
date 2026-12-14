@@ -41,11 +41,11 @@ public class DividendListService {
     LocalDate to = parseMonth(toMonth);
     if (from != null && to != null && !from.isBefore(to)) throw invalid();
     if (status != null && !STATUSES.contains(status)) throw invalid();
-    Long plant = plantId == null ? null : number(plantId, 1, 9_007_199_254_740_991L);
+    Long plant = plantId == null ? null : number(plantId, 1, DividendResponseInteger.MAX);
     int page = pageText == null ? 0 : (int) number(pageText, 0, Integer.MAX_VALUE);
     int size = sizeText == null ? 20 : (int) number(sizeText, 1, 100);
     var filter = new Filter(memberId, plant, from, to, status);
-    long count = mapper.count(filter);
+    long count = DividendResponseInteger.value(mapper.count(filter));
     long offset = (long) page * size;
     List<DividendListResponse.Item> items =
         offset >= count
@@ -84,15 +84,15 @@ public class DividendListService {
 
   private static DividendListResponse.Item toItem(Row r) {
     return new DividendListResponse.Item(
-        r.dividendId(),
-        r.plantId(),
+        DividendResponseInteger.id(r.dividendId()),
+        DividendResponseInteger.id(r.plantId()),
         r.plantName(),
         YearMonth.from(r.settlementMonth()),
-        r.scheduledAmountKrw(),
-        r.paidAmountKrw(),
+        DividendResponseInteger.value(r.scheduledAmountKrw()),
+        DividendResponseInteger.optional(r.paidAmountKrw()),
         r.status(),
         atKst(r.paidAt()),
-        r.holdingUnitSeconds(),
+        DividendResponseInteger.value(r.holdingUnitSeconds()),
         atKst(r.periodStartAt()),
         atKst(r.periodEndAt()));
   }
