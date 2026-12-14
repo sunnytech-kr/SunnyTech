@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunnytech.api.portfolio.repository.PortfolioSummaryMapper">
+    <resultMap id="snapshot" type="com.sunnytech.api.portfolio.repository.PortfolioSummaryMapper$Snapshot">
+        <constructor>
+            <arg column="initial_cash_krw" javaType="_long"/>
+            <arg column="balance_krw" javaType="_long"/>
+            <arg column="holding_value" javaType="java.math.BigDecimal"/>
+            <arg column="holding_cost" javaType="java.math.BigDecimal"/>
+            <arg column="unpriced_count" javaType="_long"/>
+            <arg column="paid_dividends" javaType="java.math.BigDecimal"/>
+            <arg column="realized_pnl" javaType="java.math.BigDecimal"/>
+            <arg column="valued_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <select id="findSnapshot" resultMap="snapshot">
+        SELECT a.initial_cash_krw, a.balance_krw,
+               COALESCE(SUM(CAST(h.quantity AS DECIMAL(38,0)) * pp.unit_price_krw), 0) AS holding_value,
+               COALESCE(SUM(CAST(h.acquisition_cost_krw AS DECIMAL(38,0))), 0) AS holding_cost,
+               COUNT(h.plant_id) - COUNT(pp.version) AS unpriced_count,
+               (SELECT COALESCE(SUM(CAST(d.paid_amount_krw AS DECIMAL(38,0))), 0)
+                  FROM dividend d WHERE d.account_id = a.id AND d.status = 'PAID') AS paid_dividends,
+               (SELECT COALESCE(SUM(CAST(t.realized_pnl_krw AS DECIMAL(38,0))), 0)
+                  FROM trade t
+                 WHERE t.member_id = a.member_id AND t.account_id = a.id AND t.side = 'REDEEM') AS realized_pnl,
+               UTC_TIMESTAMP(6) AS valued_at
+        FROM account a
+        LEFT JOIN holding h ON h.account_id = a.id AND h.quantity > 0
+        LEFT JOIN plant p ON p.id = h.plant_id
+        LEFT JOIN plant_price current_price
+               ON current_price.plant_id = p.id AND current_price.version = p.current_version
+              AND current_price.effective_at &lt;= UTC_TIMESTAMP(6)
+        LEFT JOIN plant_price pp ON pp.plant_id = p.id AND pp.version = COALESCE(
+            current_price.version,
+            (
+                SELECT previous_price.version
+                FROM plant_price previous_price
+                WHERE previous_price.plant_id = p.id AND p.current_version IS NOT NULL
+                  AND previous_price.effective_at &lt;= UTC_TIMESTAMP(6)
+                ORDER BY previous_price.effective_at DESC, previous_price.version DESC
+                LIMIT 1
+            )
+        )
+        WHERE a.member_id = #{memberId} AND a.kind = 'USER'
+        GROUP BY a.id, a.member_id, a.initial_cash_krw, a.balance_krw
+    </select>
+</mapper>
