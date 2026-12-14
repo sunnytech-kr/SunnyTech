@@ -3,6 +3,7 @@ package com.sunnytech.api.trade;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -101,6 +102,117 @@ class TradeIntegrationTest {
         "INSERT INTO holding (account_id, plant_id, quantity, acquisition_cost_krw) VALUES (?, ?, 10, 0)",
         tradingAccountId,
         plantId);
+  }
+
+  @Test
+  void historyShowsOnlySuccessfulExecutionsAtTheirOriginalPrice() throws Exception {
+    var buy =
+        submit("BUY", 2, "v1", "buy")
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    addPrice("v2", 1_250);
+    submit("BUY", 2, "v1", "buy").andExpect(status().isOk()).andExpect(content().json(buy));
+    assertError(submit("BUY", 1, "v1", "stale"), 409, "PRICE_VERSION_MISMATCH");
+    submit("REDEEM", 2, "v2", "redeem").andExpect(status().isCreated());
+
+    mvc.perform(get(PATH).session(session(1, "USER")))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", "no-store"))
+        .andExpect(jsonPath("$.page").value(0))
+        .andExpect(jsonPath("$.size").value(20))
+        .andExpect(jsonPath("$.totalElements").value(2))
+        .andExpect(jsonPath("$.totalPages").value(1))
+        .andExpect(jsonPath("$.hasNext").value(false))
+        .andExpect(jsonPath("$.items.length()").value(2))
+        .andExpect(jsonPath("$.items[0].tradeSeq").value(2))
+        .andExpect(jsonPath("$.items[0].plantId").value(1))
+        .andExpect(jsonPath("$.items[0].plantName").value("Test plant"))
+        .andExpect(jsonPath("$.items[0].side").value("REDEEM"))
+        .andExpect(jsonPath("$.items[0].quantity").value(2))
+        .andExpect(jsonPath("$.items[0].unitPriceKrw").value(1_250))
+        .andExpect(jsonPath("$.items[0].amountKrw").value(2_500))
+        .andExpect(jsonPath("$.items[0].acquisitionCostKrw").value(2_000))
+        .andExpect(jsonPath("$.items[0].realizedPnlKrw").value(500))
+        .andExpect(jsonPath("$.items[0].priceVersion").value("v2"))
+        .andExpect(jsonPath("$.items[1].tradeId").value(json.readTree(buy).get("tradeId").asLong()))
+        .andExpect(jsonPath("$.items[1].side").value("BUY"))
+        .andExpect(jsonPath("$.items[1].unitPriceKrw").value(1_000))
+        .andExpect(jsonPath("$.items[1].priceVersion").value("v1"))
+        .andExpect(jsonPath("$.items[1].realizedPnlKrw").value(org.hamcrest.Matchers.nullValue()))
+        .andExpect(
+            jsonPath("$.items[1].executedAt").value(json.readTree(buy).get("executedAt").asText()));
+    assertThat(count("trade")).isEqualTo(2);
+    assertThat(balance(USER)).isEqualTo(100_500);
+    assertBalancedLedgers(2);
+
+    mvc.perform(get(PATH).session(session(2, "USER")).param("memberId", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items").isEmpty())
+        .andExpect(jsonPath("$.totalElements").value(0))
+        .andExpect(jsonPath("$.totalPages").value(0))
+        .andExpect(jsonPath("$.hasNext").value(false));
+  }
+
+  @Test
+  void historyAppliesKstBoundariesAndPagesEqualTimestampsByDescendingId() throws Exception {
+    seedPlant(2, 23);
+    submit("BUY", 1, "v1", "first").andExpect(status().isCreated());
+    submit("BUY", 1, "v1", "second").andExpect(status().isCreated());
+    submit("REDEEM", 1, "v1", "redeem").andExpect(status().isCreated());
+    submit("USER", 2, "BUY", 1, "v1", "other-plant").andExpect(status().isCreated());
+    submit("BUY", 1, "v1", "end").andExpect(status().isCreated());
+    db.update("UPDATE trade SET executed_at=TIMESTAMP '2026-12-02 15:00:00'");
+    db.update("UPDATE trade SET executed_at=TIMESTAMP '2026-12-03 15:00:00' WHERE trade_seq=4");
+
+    String path = PATH + "?plantId=1&side=BUY&from=2026-12-03&to=2026-12-04&size=1";
+    mvc.perform(get(path).session(session(1, "USER")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(2))
+        .andExpect(jsonPath("$.totalPages").value(2))
+        .andExpect(jsonPath("$.hasNext").value(true))
+        .andExpect(jsonPath("$.items.length()").value(1))
+        .andExpect(jsonPath("$.items[0].tradeSeq").value(2))
+        .andExpect(jsonPath("$.items[0].executedAt").value("2026-12-03T00:00:00+09:00"));
+    mvc.perform(get(path).session(session(1, "USER")).param("page", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[0].tradeSeq").value(1))
+        .andExpect(jsonPath("$.hasNext").value(false));
+    mvc.perform(get(path).session(session(1, "USER")).param("page", "2"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items").isEmpty())
+        .andExpect(jsonPath("$.totalElements").value(2));
+    mvc.perform(get(PATH).session(session(1, "USER")).param("from", "2026-12-04"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.items[0].tradeSeq").value(4));
+  }
+
+  @Test
+  void historyRequiresUserAndValidFilters() throws Exception {
+    assertError(mvc.perform(get(PATH)), 401, "UNAUTHORIZED");
+    assertError(mvc.perform(get(PATH).session(session(1, "ADMIN"))), 403, "FORBIDDEN");
+    mvc.perform(head(PATH).session(session(1, "ADMIN"))).andExpect(status().isForbidden());
+    for (String filters : List.of("from=2026-02-29", "from=2026-01-01&to=2026-01-01")) {
+      assertError(
+          mvc.perform(get(PATH + "?" + filters).session(session(1, "USER"))),
+          400,
+          "INVALID_PERIOD");
+    }
+    for (String filters :
+        List.of(
+            "side=SELL",
+            "plantId=0",
+            "plantId=1.1",
+            "plantId=9007199254740992",
+            "size=101",
+            "page=-1")) {
+      assertError(
+          mvc.perform(get(PATH + "?" + filters).session(session(1, "USER"))),
+          400,
+          "INVALID_REQUEST");
+    }
   }
 
   @Test
@@ -443,16 +555,21 @@ class TradeIntegrationTest {
     return mvc.perform(request);
   }
 
-  private MockHttpServletRequestBuilder authenticated(
-      MockHttpServletRequestBuilder request, String role) throws Exception {
+  private MockHttpSession session(long memberId, String role) {
     var session = new MockHttpSession();
-    var principal = new MemberLoginResult(1, "user@example.test", role);
+    var principal = new MemberLoginResult(memberId, "user@example.test", role);
     var auth =
         UsernamePasswordAuthenticationToken.authenticated(
             principal, null, AuthorityUtils.createAuthorityList("ROLE_" + role));
     session.setAttribute(
         HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
         new SecurityContextImpl(auth));
+    return session;
+  }
+
+  private MockHttpServletRequestBuilder authenticated(
+      MockHttpServletRequestBuilder request, String role) throws Exception {
+    var session = session(1, role);
     String csrfResponse =
         mvc.perform(get("/api/v1/csrf").session(session))
             .andExpect(status().isOk())
