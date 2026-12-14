@@ -1412,6 +1412,182 @@
         "security": []
       }
     },
+    "/api/v1/portfolio/holdings": {
+      "get": {
+        "operationId": "getPortfolioHoldings",
+        "summary": "API-PTF-02 보유 조각 조회",
+        "description": "USER 세션으로 수량이 양수인 본인 보유 조각을 조회한다. 현재 가격 버전의 적용 시각이 미래이면 조회 시점까지 적용된 가장 최근 가격으로 평가한다. 평가에 사용한 가격이 만료됐으면 priceExpired를 표시한다. 적용된 가격이 없는 보유 항목은 평가 관련 값과 가격 버전을 null로 표시한다. 수익률과 비중은 퍼센트 값이며 분모가 0이면 null이다.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "본인의 보유 조각 목록",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "plantId",
+                          "plantName",
+                          "quantity",
+                          "averagePurchasePriceKrw",
+                          "acquisitionCostKrw",
+                          "currentUnitPriceKrw",
+                          "marketValueKrw",
+                          "unrealizedPnlKrw",
+                          "returnPct",
+                          "allocationPct",
+                          "priceVersion",
+                          "priceExpired",
+                          "priceValidUntilAt"
+                        ],
+                        "properties": {
+                          "plantId": {
+                            "type": "integer",
+                            "format": "int64",
+                            "minimum": 1
+                          },
+                          "plantName": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "type": "integer",
+                            "format": "int64",
+                            "minimum": 1
+                          },
+                          "averagePurchasePriceKrw": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "acquisitionCostKrw": {
+                            "type": "integer",
+                            "format": "int64",
+                            "minimum": 0
+                          },
+                          "currentUnitPriceKrw": {
+                            "type": "integer",
+                            "format": "int64",
+                            "minimum": 1,
+                            "nullable": true
+                          },
+                          "marketValueKrw": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "nullable": true
+                          },
+                          "unrealizedPnlKrw": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "returnPct": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "allocationPct": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "priceVersion": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "priceExpired": {
+                            "type": "boolean"
+                          },
+                          "priceValidUntilAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "items": [
+                    {
+                      "plantId": 1,
+                      "plantName": "써니솔라 1호",
+                      "quantity": 2,
+                      "averagePurchasePriceKrw": 10000,
+                      "acquisitionCostKrw": 20000,
+                      "currentUnitPriceKrw": 9800,
+                      "marketValueKrw": 19600,
+                      "unrealizedPnlKrw": -400,
+                      "returnPct": -2,
+                      "allocationPct": 100,
+                      "priceVersion": "v14",
+                      "priceExpired": false,
+                      "priceValidUntilAt": "2026-12-03T09:00:00+09:00"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "UNAUTHORIZED"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "FORBIDDEN"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "FORBIDDEN"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portfolio": {
       "get": {
         "operationId": "getPortfolio",
