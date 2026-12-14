@@ -1412,6 +1412,278 @@
         "security": []
       }
     },
+    "/api/v1/dividends": {
+      "get": {
+        "operationId": "listDividends",
+        "summary": "API-DIV-01 개인 배당 내역",
+        "description": "본인 계좌의 확정된 배당을 조회한다. fromMonth는 포함하고 toMonth는 제외한다. 지급 전에는 지급액과 지급 시각이 null이다. 정산월·배당 ID 내림차순으로 정렬한다.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plantId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "fromMonth",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+            }
+          },
+          {
+            "name": "toMonth",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "PAID",
+                "FAILED",
+                "SKIPPED"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 20,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "조회 성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "page",
+                    "size",
+                    "totalElements",
+                    "totalPages",
+                    "hasNext"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "dividendId",
+                          "plantId",
+                          "settlementMonth",
+                          "scheduledAmountKrw",
+                          "paidAmountKrw",
+                          "status",
+                          "paidAt",
+                          "holdingUnitSeconds",
+                          "periodStartAt",
+                          "periodEndAt",
+                          "plantName"
+                        ],
+                        "properties": {
+                          "dividendId": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "plantId": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "settlementMonth": {
+                            "type": "string",
+                            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+                          },
+                          "scheduledAmountKrw": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "paidAmountKrw": {
+                            "type": "integer",
+                            "format": "int64",
+                            "nullable": true
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "PENDING",
+                              "PAID",
+                              "FAILED",
+                              "SKIPPED"
+                            ]
+                          },
+                          "paidAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "holdingUnitSeconds": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "periodStartAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "periodEndAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "plantName": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "size": {
+                      "type": "integer"
+                    },
+                    "totalElements": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer"
+                    },
+                    "hasNext": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "example": {
+                  "items": [
+                    {
+                      "dividendId": 1,
+                      "plantId": 1,
+                      "settlementMonth": "2026-11",
+                      "scheduledAmountKrw": 1200,
+                      "paidAmountKrw": 1200,
+                      "status": "PAID",
+                      "paidAt": "2026-12-02T09:00:00+09:00",
+                      "holdingUnitSeconds": 5184000,
+                      "periodStartAt": "2026-11-01T00:00:00+09:00",
+                      "periodEndAt": "2026-12-01T00:00:00+09:00",
+                      "plantName": "써니솔라 1호"
+                    }
+                  ],
+                  "page": 0,
+                  "size": 20,
+                  "totalElements": 1,
+                  "totalPages": 1,
+                  "hasNext": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_PERIOD",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "code": "INVALID_PERIOD"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "code": "UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "code": "FORBIDDEN"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portfolio/holdings": {
       "get": {
         "operationId": "getPortfolioHoldings",
