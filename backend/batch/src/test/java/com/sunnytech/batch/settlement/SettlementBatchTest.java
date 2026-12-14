@@ -159,6 +159,38 @@ class SettlementBatchTest {
   }
 
   @Test
+  void roundsExactRecurringRecRevenueBeforePayingDividend() throws Exception {
+    var fixture = fixture();
+    var jdbc = fixture.jdbc;
+    jdbc.update(
+        "UPDATE plant SET issued_at='2026-11-29 14:00:00',rec_weight=1,total_issued_units=2");
+    jdbc.update("UPDATE trade SET account_id=3");
+    jdbc.update("UPDATE unit_entry SET delta_units=2 WHERE event_id=10");
+    jdbc.update("UPDATE unit_entry SET account_id=3 WHERE account_id=4");
+    jdbc.update("UPDATE generation_hourly SET generation_kwh=1500");
+    jdbc.update("UPDATE smp_hourly SET price_krw_per_kwh=0");
+    var firstHour = LocalDateTime.of(2026, 11, 29, 23, 0);
+    for (int hour = 0; hour < 24; hour++) {
+      jdbc.update(
+          "INSERT INTO generation_hourly VALUES(1,?,0,100,'COMPLETE')", firstHour.plusHours(hour));
+      jdbc.update(
+          "INSERT INTO smp_hourly VALUES('SEOUL',?,0,101,'COMPLETE')", firstHour.plusHours(hour));
+    }
+    jdbc.update("UPDATE rec_daily SET average_price_krw=0,trade_volume=2");
+    jdbc.update("INSERT INTO rec_daily VALUES('SEOUL','2026-11-29',1,1,103,'COMPLETE')");
+
+    fixture.runner.run(new DefaultApplicationArguments());
+
+    assertEquals("COMPLETED", status(jdbc, 1));
+    assertEquals(1L, count(jdbc, "SELECT rec_revenue_krw FROM settlement"));
+    assertEquals(
+        new BigDecimal("0.333333333"),
+        jdbc.queryForObject("SELECT rec_price_krw FROM settlement", BigDecimal.class));
+    assertEquals(1L, count(jdbc, "SELECT paid_amount_krw FROM dividend WHERE account_id=3"));
+    assertEquals(1L, balance(jdbc, 3));
+  }
+
+  @Test
   void missingPricesAfterEnqueueWaitForDataAndRestartWhenPriceReturns() throws Exception {
     var fixture = fixture();
     var jdbc = fixture.jdbc;
@@ -261,7 +293,7 @@ class SettlementBatchTest {
                 1,
                 0,
                 BigDecimal.ZERO,
-                BigDecimal.ZERO,
+                new SettlementCalculation.RecMarket(BigDecimal.ZERO, 0),
                 rates,
                 List.of(
                     new SettlementCalculation.Change(firstTrade, 1, 1, -1),
@@ -289,7 +321,7 @@ class SettlementBatchTest {
                 2,
                 0,
                 BigDecimal.ZERO,
-                BigDecimal.ZERO,
+                new SettlementCalculation.RecMarket(BigDecimal.ZERO, 0),
                 Map.of(
                     start, new SettlementCalculation.Rate(BigDecimal.ONE, BigDecimal.valueOf(300)),
                     secondHour,

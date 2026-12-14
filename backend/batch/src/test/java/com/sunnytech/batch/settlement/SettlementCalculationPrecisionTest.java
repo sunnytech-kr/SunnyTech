@@ -26,7 +26,7 @@ class SettlementCalculationPrecisionTest {
                 1,
                 0,
                 BigDecimal.ZERO,
-                BigDecimal.ZERO,
+                new SettlementCalculation.RecMarket(BigDecimal.ZERO, 0),
                 Map.of(
                     start, new Rate(BigDecimal.ONE, new BigDecimal("0.99")),
                     secondHour, new Rate(BigDecimal.ONE, new BigDecimal("0.52"))),
@@ -60,7 +60,7 @@ class SettlementCalculationPrecisionTest {
                 1,
                 0,
                 BigDecimal.ZERO,
-                BigDecimal.ZERO,
+                new SettlementCalculation.RecMarket(BigDecimal.ZERO, 0),
                 Map.of(start, new Rate(BigDecimal.ONE, BigDecimal.ONE)),
                 List.of(new Change(tradeTime, 1, 1, 1), new Change(tradeTime, 1, 2, -1)));
 
@@ -84,7 +84,7 @@ class SettlementCalculationPrecisionTest {
                 3,
                 0,
                 BigDecimal.ZERO,
-                BigDecimal.ZERO,
+                new SettlementCalculation.RecMarket(BigDecimal.ZERO, 0),
                 Map.of(
                     hour,
                     new Rate(BigDecimal.valueOf(3), BigDecimal.ONE),
@@ -121,7 +121,7 @@ class SettlementCalculationPrecisionTest {
                 3,
                 0,
                 BigDecimal.ZERO,
-                BigDecimal.ZERO,
+                new SettlementCalculation.RecMarket(BigDecimal.ZERO, 0),
                 rates,
                 List.of(
                     new Change(start, 1, 1, 1),

@@ -17,6 +17,28 @@ final class SettlementCalculation {
 
   record Rate(BigDecimal generation, BigDecimal smp) {}
 
+  record RecMarket(BigDecimal turnover, long volume) {
+    BigDecimal price() {
+      return volume == 0
+          ? ZERO
+          : turnover.divide(BigDecimal.valueOf(volume), 9, RoundingMode.HALF_UP);
+    }
+
+    long revenue(BigDecimal quantitySeconds) {
+      if (volume == 0) {
+        return 0;
+      }
+      // Retain the market price ratio until the final won rounding.
+      return quantitySeconds
+          .multiply(turnover)
+          .divide(
+              BigDecimal.valueOf(volume).multiply(BigDecimal.valueOf(3600)),
+              0,
+              RoundingMode.HALF_UP)
+          .longValueExact();
+    }
+  }
+
   record Change(LocalDateTime at, long sequence, long account, long quantity) {}
 
   record Allocation(
@@ -108,7 +130,7 @@ final class SettlementCalculation {
       long issuedUnits,
       long monthlyCost,
       BigDecimal recWeight,
-      BigDecimal recPrice,
+      RecMarket recMarket,
       Map<LocalDateTime, Rate> rates,
       List<Change> changes) {
     long duration = seconds(start, end);
@@ -165,7 +187,7 @@ final class SettlementCalculation {
     BigDecimal recQuantitySeconds = generationSeconds.movePointLeft(3).multiply(recWeight);
     BigDecimal recQuantity = divide(recQuantitySeconds, 3600);
     long smp = money(smpSeconds, 3600);
-    long rec = money(recQuantitySeconds.multiply(recPrice), 3600);
+    long rec = recMarket.revenue(recQuantitySeconds);
     long cost =
         money(
             BigDecimal.valueOf(monthlyCost).multiply(BigDecimal.valueOf(duration)),
@@ -273,7 +295,7 @@ final class SettlementCalculation {
         generation,
         smp,
         recQuantity,
-        recPrice,
+        recMarket.price(),
         rec,
         cost,
         income,

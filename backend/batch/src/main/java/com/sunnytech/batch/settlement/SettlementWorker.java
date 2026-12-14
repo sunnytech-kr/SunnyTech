@@ -411,10 +411,6 @@ public class SettlementWorker {
               if (!missing.isEmpty()) {
                 throw new SettlementInputsMissingException(missing);
               }
-              BigDecimal recPrice =
-                  volume == 0
-                      ? BigDecimal.ZERO
-                      : turnover.divide(BigDecimal.valueOf(volume), 24, RoundingMode.HALF_UP);
               long fullMonthSeconds = YearMonth.from(period.month).lengthOfMonth() * 86400L;
               var result =
                   calculation.calculate(
@@ -425,7 +421,7 @@ public class SettlementWorker {
                       plant.issuedUnits,
                       plant.monthlyCost,
                       plant.recWeight,
-                      recPrice,
+                      new SettlementCalculation.RecMarket(turnover, volume),
                       rates,
                       changes);
               long duration = ChronoUnit.SECONDS.between(period.start, period.end);
@@ -455,7 +451,7 @@ public class SettlementWorker {
                   weightedSmp,
                   result.smp(),
                   result.recQuantity().setScale(9, RoundingMode.HALF_UP),
-                  result.recPrice().setScale(9, RoundingMode.HALF_UP),
+                  result.recPrice(),
                   result.rec(),
                   Math.addExact(result.smp(), result.rec()),
                   result.cost(),
