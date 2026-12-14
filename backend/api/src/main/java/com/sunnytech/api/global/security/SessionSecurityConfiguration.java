@@ -138,17 +138,15 @@ public class SessionSecurityConfiguration {
                     .hasRole("ADMIN")
                     .requestMatchers(issuanceRequest)
                     .hasRole("ADMIN")
-                    .requestMatchers(
-                        HttpMethod.GET,
-                        "/api/v1/accounts/me",
-                        "/api/v1/accounts/me/transactions",
-                        "/api/v1/trades")
+                    .requestMatchers(HttpMethod.GET, "/api/v1/accounts/me")
+                    .hasRole("USER")
+                    .requestMatchers(HttpMethod.HEAD, "/api/v1/accounts/me")
                     .hasRole("USER")
                     .requestMatchers(
-                        HttpMethod.HEAD,
-                        "/api/v1/accounts/me",
-                        "/api/v1/accounts/me/transactions",
-                        "/api/v1/trades")
+                        HttpMethod.GET, "/api/v1/trades", "/api/v1/accounts/me/transactions")
+                    .hasRole("USER")
+                    .requestMatchers(
+                        HttpMethod.HEAD, "/api/v1/trades", "/api/v1/accounts/me/transactions")
                     .hasRole("USER")
                     .requestMatchers(
                         HttpMethod.GET, "/api/v1/portfolio", "/api/v1/portfolio/holdings")
