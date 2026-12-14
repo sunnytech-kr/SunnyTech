@@ -1723,6 +1723,297 @@
         "security": []
       }
     },
+    "/api/v1/admin/settlement-runs/{runId}": {
+      "get": {
+        "operationId": "getSettlementRunStatus",
+        "summary": "API-ADM-10 배당 배치 상태 조회",
+        "description": "ADMIN 세션으로 operation_log 실행 ID의 상태와 정산 전체 누적 지급 결과를 조회한다. 정산 확정 전 계산값은 null이다.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "배치 실행 상태와 정산 결과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "settlementId",
+                    "runId",
+                    "plantId",
+                    "settlementMonth",
+                    "totalRecipients",
+                    "paidRecipients",
+                    "failedRecipients",
+                    "pendingRecipients",
+                    "totalScheduledAmountKrw",
+                    "totalPaidAmountKrw",
+                    "distributableIncomeKrw",
+                    "remainingBusinessAmountKrw",
+                    "startedAt",
+                    "completedAt",
+                    "failureCode",
+                    "runStatus",
+                    "settlementStatus",
+                    "settlementDurationSeconds",
+                    "totalIssuedUnits",
+                    "platformUnitSeconds",
+                    "userUnitSeconds",
+                    "platformAllocatedPnlKrw",
+                    "allocationFactor",
+                    "platformAmountKrw",
+                    "roundingRemainderKrw",
+                    "skippedRecipients",
+                    "reconciliationResult"
+                  ],
+                  "properties": {
+                    "settlementId": {
+                      "type": "integer"
+                    },
+                    "runId": {
+                      "type": "integer"
+                    },
+                    "plantId": {
+                      "type": "integer"
+                    },
+                    "settlementMonth": {
+                      "type": "string"
+                    },
+                    "totalRecipients": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "paidRecipients": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "failedRecipients": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "pendingRecipients": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "totalScheduledAmountKrw": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "totalPaidAmountKrw": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "distributableIncomeKrw": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "remainingBusinessAmountKrw": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "startedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "completedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "failureCode": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "runStatus": {
+                      "type": "string",
+                      "enum": [
+                        "QUEUED",
+                        "PROCESSING",
+                        "COMPLETED",
+                        "PARTIAL_FAILED",
+                        "FAILED"
+                      ]
+                    },
+                    "settlementStatus": {
+                      "type": "string",
+                      "enum": [
+                        "WAITING_DATA",
+                        "READY",
+                        "PROCESSING",
+                        "FAILED",
+                        "COMPLETED",
+                        "NO_DIVIDEND"
+                      ]
+                    },
+                    "settlementDurationSeconds": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "totalIssuedUnits": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "platformUnitSeconds": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "userUnitSeconds": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "platformAllocatedPnlKrw": {
+                      "type": "number",
+                      "nullable": true
+                    },
+                    "allocationFactor": {
+                      "type": "number",
+                      "nullable": true
+                    },
+                    "platformAmountKrw": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "roundingRemainderKrw": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "skippedRecipients": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "reconciliationResult": {
+                      "type": "string",
+                      "nullable": true,
+                      "enum": [
+                        "PASS",
+                        "FAIL"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "settlementId": 1,
+                  "runId": 1,
+                  "plantId": 1,
+                  "settlementMonth": "2026-11",
+                  "totalRecipients": 1000,
+                  "paidRecipients": 1000,
+                  "failedRecipients": 0,
+                  "pendingRecipients": 0,
+                  "totalScheduledAmountKrw": 8500000,
+                  "totalPaidAmountKrw": 8500000,
+                  "distributableIncomeKrw": 9000000,
+                  "remainingBusinessAmountKrw": 500000,
+                  "startedAt": "2026-12-02T10:00:00+09:00",
+                  "completedAt": "2026-12-02T10:00:05+09:00",
+                  "failureCode": null,
+                  "runStatus": "COMPLETED",
+                  "settlementStatus": "COMPLETED",
+                  "settlementDurationSeconds": 2592000,
+                  "totalIssuedUnits": 20000,
+                  "platformUnitSeconds": 2880000000,
+                  "userUnitSeconds": 48960000000,
+                  "platformAllocatedPnlKrw": 499999,
+                  "allocationFactor": 1,
+                  "platformAmountKrw": 499999,
+                  "roundingRemainderKrw": 1,
+                  "skippedRecipients": 0,
+                  "reconciliationResult": "PASS"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "UNAUTHORIZED"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "FORBIDDEN"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RUN_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "RUN_NOT_FOUND"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "RUN_NOT_FOUND"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portfolio": {
       "get": {
         "operationId": "getPortfolio",

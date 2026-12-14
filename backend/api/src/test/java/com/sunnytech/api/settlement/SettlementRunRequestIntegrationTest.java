@@ -1,6 +1,7 @@
 package com.sunnytech.api.settlement;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -79,6 +80,13 @@ class SettlementRunRequestIntegrationTest {
         .andExpect(jsonPath("$.runStatus").value("QUEUED"))
         .andExpect(jsonPath("$.settlementStatus").value("PROCESSING"));
     long runId = value("SELECT id FROM operation_log");
+    mvc.perform(get("/api/v1/admin/settlement-runs/{runId}", runId).session(session("ADMIN")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.runId").value(runId))
+        .andExpect(jsonPath("$.settlementId").value(settlementId))
+        .andExpect(jsonPath("$.runStatus").value("QUEUED"))
+        .andExpect(jsonPath("$.settlementStatus").value("PROCESSING"))
+        .andExpect(jsonPath("$.totalScheduledAmountKrw").isEmpty());
     mvc.perform(authorized(1, "2000-01", "ADMIN"))
         .andExpect(status().isAccepted())
         .andExpect(jsonPath("$.runId").value(runId));
@@ -189,15 +197,7 @@ class SettlementRunRequestIntegrationTest {
 
   private static MockHttpServletRequestBuilder authorized(
       Object plantId, String month, String role) {
-    var session = new MockHttpSession();
-    var auth =
-        UsernamePasswordAuthenticationToken.authenticated(
-            new MemberLoginResult(1, "admin@example.test", role),
-            null,
-            AuthorityUtils.createAuthorityList("ROLE_" + role));
-    session.setAttribute(
-        HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
-        new SecurityContextImpl(auth));
+    var session = session(role);
     var request = new MockHttpServletRequest();
     request.setSession(session);
     var tokens = new HttpSessionCsrfTokenRepository();
@@ -209,5 +209,18 @@ class SettlementRunRequestIntegrationTest {
     return post(PATH, plantId, month)
         .session(session)
         .header(masked.getHeaderName(), masked.getToken());
+  }
+
+  private static MockHttpSession session(String role) {
+    var session = new MockHttpSession();
+    var auth =
+        UsernamePasswordAuthenticationToken.authenticated(
+            new MemberLoginResult(1, "admin@example.test", role),
+            null,
+            AuthorityUtils.createAuthorityList("ROLE_" + role));
+    session.setAttribute(
+        HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+        new SecurityContextImpl(auth));
+    return session;
   }
 }

@@ -6,8 +6,10 @@ CREATE TABLE operation_log (
     operation_type VARCHAR(48) NOT NULL,
     active_range_key VARCHAR(255) UNIQUE,
     status VARCHAR(32) NOT NULL,
+    failure_code VARCHAR(64),
     requested_at DATETIME(6) NOT NULL,
-    started_at DATETIME(6)
+    started_at DATETIME(6),
+    completed_at DATETIME(6)
 );
 
 CREATE TABLE generation_hourly (
