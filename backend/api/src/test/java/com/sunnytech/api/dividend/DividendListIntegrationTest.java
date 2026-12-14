@@ -108,6 +108,7 @@ class DividendListIntegrationTest {
           {"fromMonth", "2026-13"},
           {"toMonth", "2026-1"},
           {"plantId", "0"},
+          {"plantId", "9007199254740992"},
           {"size", "101"},
           {"page", "-1"},
           {"status", "OTHER"}

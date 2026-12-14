@@ -41,7 +41,7 @@ public class DividendListService {
     LocalDate to = parseMonth(toMonth);
     if (from != null && to != null && !from.isBefore(to)) throw invalid();
     if (status != null && !STATUSES.contains(status)) throw invalid();
-    Long plant = plantId == null ? null : number(plantId, 1, Long.MAX_VALUE);
+    Long plant = plantId == null ? null : number(plantId, 1, 9_007_199_254_740_991L);
     int page = pageText == null ? 0 : (int) number(pageText, 0, Integer.MAX_VALUE);
     int size = sizeText == null ? 20 : (int) number(sizeText, 1, 100);
     var filter = new Filter(memberId, plant, from, to, status);
