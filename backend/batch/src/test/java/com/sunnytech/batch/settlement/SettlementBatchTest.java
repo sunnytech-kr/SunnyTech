@@ -6,17 +6,21 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.sunnytech.api.dividend.repository.DividendDetailMapper;
+import com.sunnytech.api.dividend.service.DividendDetailService;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.mybatis.spring.SqlSessionFactoryBean;
 import org.springframework.batch.core.launch.support.TaskExecutorJobLauncher;
 import org.springframework.batch.core.repository.support.JobRepositoryFactoryBean;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -31,6 +35,7 @@ class SettlementBatchTest {
             "jdbc:h2:mem:" + UUID.randomUUID() + ";MODE=MySQL;DB_CLOSE_DELAY=-1", "sa", "");
     new ResourceDatabasePopulator(
             new ClassPathResource("db/settlement-run.sql"),
+            new ClassPathResource("db/migration/V7__dividend_payout_basis.sql"),
             new ClassPathResource("org/springframework/batch/core/schema-h2.sql"))
         .execute(db);
     var jdbc = new JdbcTemplate(db);
@@ -156,6 +161,94 @@ class SettlementBatchTest {
     assertEquals(
         1L, count(jdbc, "SELECT COUNT(*) FROM BATCH_JOB_EXECUTION WHERE STATUS='COMPLETED'"));
     assertEquals(5L, count(jdbc, "SELECT COUNT(*) FROM cash_entry"));
+  }
+
+  @Test
+  void migratingAnExistingPaidDividendPreservesPaymentWithoutInventingItsBasis() {
+    var db =
+        new DriverManagerDataSource(
+            "jdbc:h2:mem:" + UUID.randomUUID() + ";MODE=MySQL;DB_CLOSE_DELAY=-1", "sa", "");
+    var jdbc = new JdbcTemplate(db);
+    jdbc.execute("CREATE TABLE dividend(id BIGINT PRIMARY KEY, paid_amount_krw BIGINT)");
+    jdbc.update("INSERT INTO dividend VALUES(1,42)");
+    new ResourceDatabasePopulator(
+            new ClassPathResource("db/migration/V7__dividend_payout_basis.sql"))
+        .execute(db);
+    assertEquals(
+        42L,
+        count(
+            jdbc,
+            """
+        SELECT paid_amount_krw FROM dividend WHERE id=1 AND raw_pnl_numerator IS NULL
+        AND raw_pnl_denominator IS NULL AND payout_numerator IS NULL
+        AND payout_denominator IS NULL AND accounting_adjustment_krw IS NULL
+        """));
+    assertThrows(
+        DataIntegrityViolationException.class,
+        () -> jdbc.update("UPDATE dividend SET payout_numerator='42' WHERE id=1"));
+  }
+
+  @Test
+  void readsExactBasisFromFixedSnapshotWhenUserGetsTheAccountingRemainder() throws Exception {
+    var fixture = fixture();
+    var jdbc = fixture.jdbc;
+    jdbc.update("ALTER TABLE account ADD COLUMN member_id BIGINT");
+    jdbc.update("UPDATE account SET member_id=77 WHERE id=3");
+    jdbc.update("UPDATE plant SET issued_at='2026-11-30 13:00:00',total_issued_units=1");
+    jdbc.update("UPDATE unit_entry SET delta_units=1 WHERE event_id=10");
+    jdbc.update("UPDATE trade SET executed_at='2026-11-30 13:00:00' WHERE id=1");
+    jdbc.update("UPDATE trade SET account_id=3, side='REDEEM' WHERE id=2");
+    jdbc.update("UPDATE ledger_event SET kind='REDEEM' WHERE id=12");
+    jdbc.update("UPDATE unit_entry SET delta_units=1 WHERE id=4");
+    jdbc.update("UPDATE unit_entry SET account_id=3,delta_units=-1 WHERE id=5");
+    jdbc.update("UPDATE smp_hourly SET price_krw_per_kwh=0.52");
+    jdbc.update("INSERT INTO generation_hourly VALUES(1,'2026-11-30 22:00:00',1,100,'COMPLETE')");
+    jdbc.update("INSERT INTO smp_hourly VALUES('SEOUL','2026-11-30 22:00:00',0.99,101,'COMPLETE')");
+    fixture.runner.run(new DefaultApplicationArguments());
+
+    // Corrections to observations after fixing the snapshot cannot change the payout explanation.
+    jdbc.update("UPDATE smp_hourly SET price_krw_per_kwh=900");
+    var factory = new SqlSessionFactoryBean();
+    factory.setDataSource(jdbc.getDataSource());
+    factory.setMapperLocations(new ClassPathResource("mapper/DividendDetailMapper.xml"));
+    try (var session = factory.getObject().openSession()) {
+      var reader = new DividendDetailService(session.getMapper(DividendDetailMapper.class));
+      var result = reader.read(77, count(jdbc, "SELECT id FROM dividend WHERE account_id=3"));
+      assertEquals("99", result.rawPnlNumerator());
+      assertEquals("100", result.rawPnlDenominator());
+      assertEquals("99", result.payoutNumerator());
+      assertEquals("100", result.payoutDenominator());
+      assertEquals(0, new BigDecimal("0.49").compareTo(result.accountingAdjustmentKrw()));
+      assertEquals(0, new BigDecimal("1.48").compareTo(result.allocatedPnlKrw()));
+      assertEquals(0L, result.scheduledAmountKrw());
+      assertEquals("SKIPPED", result.status());
+    }
+  }
+
+  @Test
+  void refusesUnsafeHoldingSecondsBeforeFixingOrPayingSnapshot() throws Exception {
+    var fixture = fixture();
+    var jdbc = fixture.jdbc;
+    jdbc.update("UPDATE plant SET total_issued_units=3000000000001");
+    jdbc.update("UPDATE unit_entry SET delta_units=3000000000001 WHERE event_id=10");
+    jdbc.update("UPDATE trade SET quantity=3000000000000 WHERE id=1");
+    jdbc.update("UPDATE unit_entry SET delta_units=delta_units*3000000000000 WHERE event_id=11");
+    assertThrows(SettlementReconciliationException.class, () -> fixture.worker.prepare(1));
+    assertEquals(0L, count(jdbc, "SELECT COUNT(*) FROM dividend"));
+    assertEquals(0L, count(jdbc, "SELECT COUNT(*) FROM cash_entry"));
+    assertEquals(
+        0L, count(jdbc, "SELECT COUNT(*) FROM settlement WHERE snapshot_fixed_at IS NOT NULL"));
+  }
+
+  @Test
+  void rollsBackTheEntireSnapshotWhenGeneratedDividendIdIsUnsafe() throws Exception {
+    var fixture = fixture();
+    fixture.jdbc.update("ALTER TABLE dividend ALTER COLUMN id RESTART WITH 9007199254740991");
+    assertThrows(SettlementReconciliationException.class, () -> fixture.worker.prepare(1));
+    assertEquals(0L, count(fixture.jdbc, "SELECT COUNT(*) FROM dividend"));
+    assertEquals(
+        0L,
+        count(fixture.jdbc, "SELECT COUNT(*) FROM settlement WHERE snapshot_fixed_at IS NOT NULL"));
   }
 
   @Test

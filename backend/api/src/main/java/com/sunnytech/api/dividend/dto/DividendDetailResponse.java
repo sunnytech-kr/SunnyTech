@@ -27,4 +27,9 @@ public record DividendDetailResponse(
     BigDecimal allocatedRecRevenueKrw,
     BigDecimal allocatedOperatingCostKrw,
     BigDecimal allocatedPnlKrw,
-    BigDecimal allocationFactor) {}
+    BigDecimal allocationFactor,
+    String rawPnlNumerator,
+    String rawPnlDenominator,
+    String payoutNumerator,
+    String payoutDenominator,
+    BigDecimal accountingAdjustmentKrw) {}

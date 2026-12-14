@@ -24,30 +24,45 @@ public class DividendDetailService {
   public DividendDetailResponse read(long memberId, long dividendId) {
     var row = mapper.findOwnedSnapshot(memberId, dividendId);
     if (row == null) throw new BusinessException(ErrorCode.DIVIDEND_NOT_FOUND);
+    if (row.generationKwh() == null || row.allocationFactor() == null) {
+      throw new BusinessException(ErrorCode.DIVIDEND_DATA_INTEGRITY_ERROR);
+    }
     return new DividendDetailResponse(
-        row.dividendId(),
-        row.settlementId(),
-        row.plantId(),
+        DividendResponseInteger.id(row.dividendId()),
+        DividendResponseInteger.id(row.settlementId()),
+        DividendResponseInteger.id(row.plantId()),
         YearMonth.from(row.settlementMonth()),
         row.generationKwh(),
-        row.smpRevenueKrw(),
-        row.recRevenueKrw(),
-        row.operatingCostKrw(),
-        row.distributableIncomeKrw(),
-        row.totalIssuedUnits(),
-        row.scheduledAmountKrw(),
-        row.paidAmountKrw(),
+        integer(row.smpRevenueKrw(), -DividendResponseInteger.MAX),
+        integer(row.recRevenueKrw(), 0),
+        integer(row.operatingCostKrw(), 0),
+        integer(row.distributableIncomeKrw(), 0),
+        integer(row.totalIssuedUnits(), 1),
+        integer(row.scheduledAmountKrw(), 0),
+        row.paidAmountKrw() == null ? null : integer(row.paidAmountKrw(), 0),
         row.status(),
         kst(row.paidAt()),
-        row.holdingUnitSeconds(),
+        integer(row.holdingUnitSeconds(), 0),
         kst(row.periodStartAt()),
         kst(row.periodEndAt()),
-        row.settlementDurationSeconds(),
+        integer(row.settlementDurationSeconds(), 1),
         row.allocatedSmpRevenueKrw(),
         row.allocatedRecRevenueKrw(),
         row.allocatedOperatingCostKrw(),
         row.allocatedPnlKrw(),
-        row.allocationFactor());
+        row.allocationFactor(),
+        row.rawPnlNumerator(),
+        row.rawPnlDenominator(),
+        row.payoutNumerator(),
+        row.payoutDenominator(),
+        row.accountingAdjustmentKrw());
+  }
+
+  private static long integer(Long value, long minimum) {
+    if (value == null || value < minimum) {
+      throw new BusinessException(ErrorCode.DIVIDEND_DATA_INTEGRITY_ERROR);
+    }
+    return DividendResponseInteger.value(value);
   }
 
   private static OffsetDateTime kst(LocalDateTime utc) {

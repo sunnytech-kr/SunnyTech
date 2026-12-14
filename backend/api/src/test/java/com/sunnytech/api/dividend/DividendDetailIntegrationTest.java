@@ -10,6 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.sunnytech.api.member.dto.MemberLoginResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -27,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
     properties = {
       "spring.datasource.url=jdbc:h2:mem:dividend-detail;MODE=MySQL",
       "spring.sql.init.mode=always",
-      "spring.sql.init.schema-locations=classpath:db/trade-h2.sql"
+      "spring.sql.init.schema-locations=classpath:db/trade-h2.sql,classpath:db/migration/V7__dividend_payout_basis.sql"
     })
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
@@ -87,7 +89,37 @@ class DividendDetailIntegrationTest {
         .andExpect(jsonPath("$.allocatedRecRevenueKrw").value(2.25))
         .andExpect(jsonPath("$.allocatedOperatingCostKrw").value(1))
         .andExpect(jsonPath("$.allocatedPnlKrw").value(4.375))
-        .andExpect(jsonPath("$.allocationFactor").value(1));
+        .andExpect(jsonPath("$.allocationFactor").value(1))
+        .andExpect(jsonPath("$.rawPnlNumerator").value(nullValue()))
+        .andExpect(jsonPath("$.rawPnlDenominator").value(nullValue()))
+        .andExpect(jsonPath("$.payoutNumerator").value(nullValue()))
+        .andExpect(jsonPath("$.payoutDenominator").value(nullValue()))
+        .andExpect(jsonPath("$.accountingAdjustmentKrw").value(nullValue()));
+  }
+
+  @Test
+  void returnsLargestExactJsonInteger() throws Exception {
+    db.update("UPDATE dividend SET holding_unit_seconds=9007199254740991");
+    mvc.perform(get(PATH + "4").session(session(1, "USER")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.holdingUnitSeconds").value(9007199254740991L));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "UPDATE dividend SET holding_unit_seconds=9007199254740992",
+        "UPDATE dividend SET paid_amount_krw=9007199254740992",
+        "UPDATE settlement SET generation_kwh=NULL",
+        "UPDATE settlement SET allocation_factor=NULL",
+        "UPDATE settlement SET total_issued_units=NULL",
+        "UPDATE settlement SET rec_revenue_krw=-1"
+      })
+  void flagsUnsafeOrIncompleteHistoricalSnapshot(String update) throws Exception {
+    db.update(update);
+    mvc.perform(get(PATH + "4").session(session(1, "USER")))
+        .andExpect(status().isInternalServerError())
+        .andExpect(jsonPath("$.code").value("DIVIDEND_DATA_INTEGRITY_ERROR"));
   }
 
   @Test

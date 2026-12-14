@@ -2194,7 +2194,7 @@
       "get": {
         "operationId": "getDividendDetail",
         "summary": "API-DIV-02 배당 상세 조회",
-        "description": "본인 배당의 확정 스냅샷에서 산출 근거와 지급 결과를 조회한다.",
+        "description": "본인 배당의 확정 스냅샷에서 산출 근거와 지급 결과를 조회한다. 신규 정산은 배분 손익과 지급액의 정확한 분자·분모를 문자열로 제공한다. 근거 저장 이전의 배당은 이 네 필드와 accountingAdjustmentKrw가 모두 null이다.",
         "security": [
           {
             "sessionCookie": []
@@ -2243,16 +2243,25 @@
                     "allocatedRecRevenueKrw",
                     "allocatedOperatingCostKrw",
                     "allocatedPnlKrw",
-                    "allocationFactor"
+                    "allocationFactor",
+                    "rawPnlNumerator",
+                    "rawPnlDenominator",
+                    "payoutNumerator",
+                    "payoutDenominator",
+                    "accountingAdjustmentKrw"
                   ],
                   "properties": {
                     "dividendId": {
                       "type": "integer",
-                      "format": "int64"
+                      "format": "int64",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
                     },
                     "plantId": {
                       "type": "integer",
-                      "format": "int64"
+                      "format": "int64",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
                     },
                     "settlementMonth": {
                       "type": "string",
@@ -2260,12 +2269,16 @@
                     },
                     "scheduledAmountKrw": {
                       "type": "integer",
-                      "format": "int64"
+                      "format": "int64",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
                     },
                     "paidAmountKrw": {
                       "type": "integer",
                       "format": "int64",
-                      "nullable": true
+                      "nullable": true,
+                      "minimum": 0,
+                      "maximum": 9007199254740991
                     },
                     "status": {
                       "type": "string",
@@ -2283,7 +2296,9 @@
                     },
                     "holdingUnitSeconds": {
                       "type": "integer",
-                      "format": "int64"
+                      "format": "int64",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
                     },
                     "periodStartAt": {
                       "type": "string",
@@ -2295,34 +2310,48 @@
                     },
                     "settlementId": {
                       "type": "integer",
-                      "format": "int64"
+                      "format": "int64",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
                     },
                     "generationKwh": {
                       "type": "number"
                     },
                     "smpRevenueKrw": {
                       "type": "integer",
-                      "format": "int64"
+                      "format": "int64",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     },
                     "recRevenueKrw": {
                       "type": "integer",
-                      "format": "int64"
+                      "format": "int64",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
                     },
                     "operatingCostKrw": {
                       "type": "integer",
-                      "format": "int64"
+                      "format": "int64",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
                     },
                     "distributableIncomeKrw": {
                       "type": "integer",
-                      "format": "int64"
+                      "format": "int64",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
                     },
                     "totalIssuedUnits": {
                       "type": "integer",
-                      "format": "int64"
+                      "format": "int64",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
                     },
                     "settlementDurationSeconds": {
                       "type": "integer",
-                      "format": "int64"
+                      "format": "int64",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
                     },
                     "allocatedSmpRevenueKrw": {
                       "type": "number"
@@ -2338,6 +2367,39 @@
                     },
                     "allocationFactor": {
                       "type": "number"
+                    },
+                    "rawPnlNumerator": {
+                      "type": "string",
+                      "pattern": "^(0|-?[1-9][0-9]*)$",
+                      "maxLength": 512,
+                      "nullable": true,
+                      "description": "회계 조정 전 계좌 배분 손익(원)의 분자."
+                    },
+                    "rawPnlDenominator": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$",
+                      "maxLength": 512,
+                      "nullable": true,
+                      "description": "회계 조정 전 계좌 배분 손익(원)의 양의 분모."
+                    },
+                    "payoutNumerator": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$",
+                      "maxLength": 512,
+                      "nullable": true,
+                      "description": "원 단위 절사 전 지급액(원)의 분자."
+                    },
+                    "payoutDenominator": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$",
+                      "maxLength": 512,
+                      "nullable": true,
+                      "description": "원 단위 절사 전 지급액(원)의 양의 분모."
+                    },
+                    "accountingAdjustmentKrw": {
+                      "type": "number",
+                      "nullable": true,
+                      "description": "회계상 배분 손익에서 조정 전 손익을 소수점 이하 12자리로 반올림한 값을 뺀 차액(원)."
                     }
                   }
                 },
@@ -2364,7 +2426,12 @@
                   "allocatedRecRevenueKrw": 700,
                   "allocatedOperatingCostKrw": 700,
                   "allocatedPnlKrw": 1200,
-                  "allocationFactor": 1
+                  "allocationFactor": 1,
+                  "rawPnlNumerator": "1200",
+                  "rawPnlDenominator": "1",
+                  "payoutNumerator": "1200",
+                  "payoutDenominator": "1",
+                  "accountingAdjustmentKrw": 0
                 }
               }
             }
@@ -2449,6 +2516,27 @@
                 },
                 "example": {
                   "code": "DIVIDEND_NOT_FOUND"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "DIVIDEND_DATA_INTEGRITY_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "code": "DIVIDEND_DATA_INTEGRITY_ERROR"
                 }
               }
             }

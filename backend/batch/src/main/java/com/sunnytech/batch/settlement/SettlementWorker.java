@@ -433,8 +433,22 @@ public class SettlementWorker {
                   result.generation().signum() == 0
                       ? null
                       : smpRaw.divide(result.generation(), 9, RoundingMode.HALF_UP);
+              // Snapshot integer fields are consumed as JSON numbers by dividend clients.
+              requireSafeId(period.id);
+              requireSafeId(period.plant);
+              requireSafeIntegers(
+                  duration,
+                  plant.issuedUnits,
+                  result.smp(),
+                  result.rec(),
+                  result.cost(),
+                  result.income());
               for (var allocation : result.users()) {
                 writeAllocation(period, allocation);
+              }
+              if (!result.users().isEmpty()) {
+                requireSafeId(
+                    scalar("SELECT MAX(id) FROM dividend WHERE settlement_id=?", period.id));
               }
               jdbc.update(
                   """
@@ -824,12 +838,14 @@ public class SettlementWorker {
   }
 
   private void writeAllocation(Period period, SettlementCalculation.Allocation value) {
+    requireSafeIntegers(value.unitSeconds(), value.scheduled());
     jdbc.update(
         """
         INSERT INTO dividend(settlement_id,account_id,holding_unit_seconds,allocated_smp_revenue_krw,
           allocated_rec_revenue_krw,allocated_operating_cost_krw,allocated_pnl_krw,
-          scheduled_amount_krw,status)
-        VALUES(?,?,?,?,?,?,?,?,?)
+          scheduled_amount_krw,status,raw_pnl_numerator,raw_pnl_denominator,payout_numerator,
+          payout_denominator,accounting_adjustment_krw)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         """,
         period.id,
         value.account(),
@@ -839,7 +855,28 @@ public class SettlementWorker {
         value.cost(),
         value.pnl(),
         value.scheduled(),
-        value.scheduled() == 0 ? "SKIPPED" : "PENDING");
+        value.scheduled() == 0 ? "SKIPPED" : "PENDING",
+        value.rawPnl().numerator().toString(),
+        value.rawPnl().denominator().toString(),
+        value.payout().numerator().toString(),
+        value.payout().denominator().toString(),
+        value.accountingAdjustment());
+  }
+
+  private static void requireSafeIntegers(long... values) {
+    final long max = 9_007_199_254_740_991L;
+    for (long value : values) {
+      if (value < -max || value > max) {
+        throw new SettlementReconciliationException(
+            "Dividend snapshot exceeds JSON safe integer range");
+      }
+    }
+  }
+
+  private static void requireSafeId(long id) {
+    if (id <= 0)
+      throw new SettlementReconciliationException("Invalid dividend snapshot identifier");
+    requireSafeIntegers(id);
   }
 
   private Period lockPeriod(long id) {
