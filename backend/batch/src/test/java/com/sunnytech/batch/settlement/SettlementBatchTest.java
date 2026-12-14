@@ -3,6 +3,7 @@ package com.sunnytech.batch.settlement;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -71,9 +72,37 @@ class SettlementBatchTest {
         "UPDATE operation_log SET status='PROCESSING',active_range_key='SETTLEMENT:1',"
             + "job_execution_id=NULL,started_at=TIMESTAMPADD(MINUTE,-6,UTC_TIMESTAMP(6)) WHERE id=1");
     assertFalse(worker.requeueUnlaunchedRun(1));
+    // Simulate the JVM disappearing during the payout step after committing the first recipient.
     jdbc.update(
-        "UPDATE operation_log SET status='PARTIAL_FAILED',active_range_key=NULL,job_execution_id=? WHERE id=1",
+        "UPDATE operation_log SET job_execution_id=?,completed_at=NULL WHERE id=1", firstExecution);
+    jdbc.update("UPDATE settlement SET status='PROCESSING'");
+    jdbc.update("UPDATE dividend SET status='PENDING',failure_code=NULL WHERE account_id=4");
+    jdbc.update(
+        "UPDATE BATCH_JOB_EXECUTION SET STATUS='STARTED',END_TIME=NULL WHERE JOB_EXECUTION_ID=?",
         firstExecution);
+    jdbc.update(
+        "UPDATE BATCH_STEP_EXECUTION SET STATUS='STARTED',END_TIME=NULL WHERE JOB_EXECUTION_ID=? AND STEP_NAME='payMonthlySettlement'",
+        firstExecution);
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            runner.run(
+                new DefaultApplicationArguments("--settlement.run.recover-interrupted-id=1")));
+    assertEquals("PROCESSING", status(jdbc, 1));
+    runner.run(
+        new DefaultApplicationArguments(
+            "--settlement.run.recover-interrupted-id=1", "--settlement.run.worker-stopped=true"));
+    assertFalse(worker.recoverInterruptedRun(1));
+    assertEquals("PARTIAL_FAILED", status(jdbc, 1));
+    assertEquals("FAILED", jdbc.queryForObject("SELECT status FROM settlement", String.class));
+    assertEquals(
+        0L, count(jdbc, "SELECT COUNT(*) FROM operation_log WHERE active_range_key IS NOT NULL"));
+    assertEquals(1L, count(jdbc, "SELECT COUNT(*) FROM BATCH_JOB_EXECUTION WHERE STATUS='FAILED'"));
+    assertEquals(
+        1L,
+        count(
+            jdbc,
+            "SELECT COUNT(*) FROM BATCH_STEP_EXECUTION WHERE STEP_NAME='payMonthlySettlement' AND STATUS='FAILED'"));
 
     jdbc.update("ALTER TABLE cash_entry DROP CONSTRAINT inject_failure");
     // A newer observation must not replace the snapshot or amount on retry.
@@ -98,6 +127,22 @@ class SettlementBatchTest {
     assertEquals(
         1L, count(jdbc, "SELECT COUNT(*) FROM ledger_event WHERE kind='GENERATION_REVENUE'"));
     assertEquals(2L, count(jdbc, "SELECT COUNT(*) FROM ledger_event WHERE kind='DIVIDEND'"));
+    assertEquals(5L, count(jdbc, "SELECT COUNT(*) FROM cash_entry"));
+
+    // The financial transaction can finish before the scheduler closes its operation.
+    long lastExecution = count(jdbc, "SELECT job_execution_id FROM operation_log WHERE id=2");
+    jdbc.update(
+        "UPDATE operation_log SET status='PROCESSING',active_range_key='SETTLEMENT:1',completed_at=NULL WHERE id=2");
+    jdbc.update(
+        "UPDATE BATCH_JOB_EXECUTION SET STATUS='STARTED',END_TIME=NULL WHERE JOB_EXECUTION_ID=?",
+        lastExecution);
+    runner.run(
+        new DefaultApplicationArguments(
+            "--settlement.run.recover-interrupted-id=2", "--settlement.run.worker-stopped=true"));
+    assertEquals("COMPLETED", status(jdbc, 2));
+    assertEquals(2L, count(jdbc, "SELECT COUNT(*) FROM BATCH_JOB_EXECUTION"));
+    assertEquals(
+        1L, count(jdbc, "SELECT COUNT(*) FROM BATCH_JOB_EXECUTION WHERE STATUS='COMPLETED'"));
     assertEquals(5L, count(jdbc, "SELECT COUNT(*) FROM cash_entry"));
   }
 

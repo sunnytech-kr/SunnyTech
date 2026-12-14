@@ -14,7 +14,7 @@ API 시작 시 Flyway가 서비스 DB에 미적용 마이그레이션을 실행�
 - `backend/batch`는 필요할 때 실행하고 종료한다. 수집·정제와 정산·지급은 별개의 Spring Batch Job으로 구현한다. 스케줄러가 작업명과 대상 기간을 지정하며 수집 재실행은 지급을 호출하지 않는다.
 - `ai/`는 집계 결과를 읽어 예측을 갱신한다. 정산은 필수 월 자료가 완비됐을 때 진행한다.
 
-### 배당 실행 접수 복구
+### 배당 배치 중단 복구
 
 배당 배치 프로세스가 대기 중인 요청을 가져간 뒤 Spring Batch 실행을 만들기 전에 중단되면 해당 요청이 `PROCESSING`에 남을 수 있다. 요청을 가져간 뒤 5분 이상 실행 ID가 연결되지 않으면 배당 실행 API가 `409 SETTLEMENT_RECOVERY_REQUIRED`를 반환한다.
 
@@ -25,6 +25,14 @@ java -jar <batch-jar> --settlement.run.enabled=true --settlement.run.recover-id=
 ```
 
 복구는 작업자가 가져간 뒤 5분 이상 경과했고 Spring Batch 실행 기록이 없는 요청에만 적용한다. 같은 운영 로그 ID를 대기 상태로 돌려 정산을 처리한다.
+
+Spring Batch 실행이 생성된 뒤 프로세스가 중단된 경우, 기존 작업자가 완전히 종료됐는지 확인한 후 운영 로그 ID로 복구한다. `worker-stopped=true`는 운영자의 확인을 기록하는 옵션이다.
+
+```shell
+java -jar <batch-jar> --settlement.run.enabled=true --settlement.run.recover-interrupted-id=<runId> --settlement.run.worker-stopped=true
+```
+
+연결된 실행이 중단되면 복구 전까지 배당 실행 API는 진행 중인 실행 ID를 반환한다. 복구 명령은 지급이 남은 실행을 실패로 정리한다. 이후 배당 실행 API에 같은 상품과 월로 다시 요청하면 새 실행 ID로 재시작한다. 확정된 지급 계획과 이미 반영된 지급 원장은 유지하고 미지급 건만 처리한다. 정산이 이미 끝났으면 운영 로그를 완료 상태로 정리한다.
 
 ## 백엔드 의존 규칙
 

@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import org.springframework.batch.core.BatchStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Component;
@@ -35,6 +36,10 @@ public class SettlementWorker {
   }
 
   record Run(long id, long settlement, long plant, LocalDate month) {}
+
+  private record InterruptedRun(Long executionId, String activeKey) {}
+
+  private record Execution(long id, long instance, BatchStatus status) {}
 
   private record Period(
       long id,
@@ -120,6 +125,118 @@ public class SettlementWorker {
                         runId,
                         Long.toString(runId))
                     == 1));
+  }
+
+  boolean recoverInterruptedRun(long runId) {
+    return Boolean.TRUE.equals(
+        transaction.execute(
+            tx -> {
+              var settlements =
+                  jdbc.queryForList(
+                      "SELECT settlement_id FROM operation_log WHERE id=? AND operation_type='SETTLEMENT_RUN'",
+                      Long.class,
+                      runId);
+              if (settlements.isEmpty()) {
+                return false;
+              }
+              Period period = lockPeriod(settlements.get(0));
+              var operations =
+                  jdbc.query(
+                      """
+                      SELECT job_execution_id,active_range_key FROM operation_log
+                      WHERE id=? AND status='PROCESSING' FOR UPDATE
+                      """,
+                      (rs, row) -> new InterruptedRun(rs.getObject(1, Long.class), rs.getString(2)),
+                      runId);
+              if (operations.isEmpty()
+                  || !("SETTLEMENT:" + period.id).equals(operations.get(0).activeKey)) {
+                return false;
+              }
+              var execution = interruptedExecution(runId, period, operations.get(0).executionId);
+              boolean finalized =
+                  period.status.equals("COMPLETED") || period.status.equals("NO_DIVIDEND");
+              if (execution == null
+                  || (!execution.status.isRunning()
+                      && execution.status != BatchStatus.FAILED
+                      && execution.status != BatchStatus.STOPPED
+                      && !(finalized && execution.status == BatchStatus.COMPLETED))) {
+                return false;
+              }
+              // The operator has stopped the original worker. Locking the operation also
+              // serializes recovery attempts and prevents a concurrent API request from retrying
+              // early.
+              finishInterruptedExecution(execution, finalized);
+              jdbc.update(
+                  "UPDATE operation_log SET job_execution_id=? WHERE id=?", execution.id, runId);
+              finishOperationFailure(runId, period, "BATCH_EXECUTION_FAILED");
+              return true;
+            }));
+  }
+
+  private Execution interruptedExecution(long runId, Period period, Long linkedExecution) {
+    var matches =
+        jdbc.query(
+            """
+            SELECT e.JOB_EXECUTION_ID,e.JOB_INSTANCE_ID,e.STATUS
+            FROM BATCH_JOB_EXECUTION e JOIN BATCH_JOB_INSTANCE i ON i.JOB_INSTANCE_ID=e.JOB_INSTANCE_ID
+            WHERE i.JOB_NAME='monthlySettlement'
+              AND EXISTS (SELECT 1 FROM BATCH_JOB_EXECUTION_PARAMS p
+                          WHERE p.JOB_EXECUTION_ID=e.JOB_EXECUTION_ID AND p.PARAMETER_NAME='runId' AND p.PARAMETER_VALUE=?)
+              AND EXISTS (SELECT 1 FROM BATCH_JOB_EXECUTION_PARAMS p
+                          WHERE p.JOB_EXECUTION_ID=e.JOB_EXECUTION_ID AND p.PARAMETER_NAME='settlementId' AND p.PARAMETER_VALUE=?)
+              AND EXISTS (SELECT 1 FROM BATCH_JOB_EXECUTION_PARAMS p
+                          WHERE p.JOB_EXECUTION_ID=e.JOB_EXECUTION_ID AND p.PARAMETER_NAME='plantId' AND p.PARAMETER_VALUE=?)
+              AND EXISTS (SELECT 1 FROM BATCH_JOB_EXECUTION_PARAMS p
+                          WHERE p.JOB_EXECUTION_ID=e.JOB_EXECUTION_ID AND p.PARAMETER_NAME='settlementMonth' AND p.PARAMETER_VALUE=?)
+            FOR UPDATE
+            """,
+            (rs, row) ->
+                new Execution(rs.getLong(1), rs.getLong(2), BatchStatus.valueOf(rs.getString(3))),
+            Long.toString(runId),
+            Long.toString(period.id),
+            Long.toString(period.plant),
+            YearMonth.from(period.month).toString());
+    if (matches.size() != 1) {
+      return null;
+    }
+    Execution execution = matches.get(0);
+    if ((linkedExecution != null && linkedExecution != execution.id)
+        || scalar(
+                """
+                SELECT COUNT(*) FROM BATCH_JOB_EXECUTION WHERE JOB_INSTANCE_ID=?
+                  AND (JOB_EXECUTION_ID>? OR (JOB_EXECUTION_ID<>? AND STATUS IN ('STARTING','STARTED','STOPPING')))
+                """,
+                execution.instance,
+                execution.id,
+                execution.id)
+            != 0) {
+      return null;
+    }
+    return execution;
+  }
+
+  private void finishInterruptedExecution(Execution execution, boolean finalized) {
+    String status = finalized ? "COMPLETED" : "FAILED";
+    jdbc.update(
+        """
+        UPDATE BATCH_STEP_EXECUTION
+        SET STATUS=?, EXIT_CODE=?, END_TIME=UTC_TIMESTAMP(6), LAST_UPDATED=UTC_TIMESTAMP(6), VERSION=VERSION+1
+        WHERE JOB_EXECUTION_ID=? AND STATUS IN ('STARTING','STARTED','STOPPING')
+        """,
+        status,
+        status,
+        execution.id);
+    if (execution.status.isRunning()) {
+      jdbc.update(
+          """
+          UPDATE BATCH_JOB_EXECUTION
+          SET STATUS=?, EXIT_CODE=?, END_TIME=UTC_TIMESTAMP(6), LAST_UPDATED=UTC_TIMESTAMP(6), VERSION=VERSION+1
+          WHERE JOB_EXECUTION_ID=?
+          """,
+          status,
+          status,
+          execution.id);
+    }
   }
 
   void recordExecution(long runId, long execution) {
@@ -396,31 +513,30 @@ public class SettlementWorker {
 
   void fail(Run run, String code) {
     transaction.executeWithoutResult(
-        tx -> {
-          Period period = lockPeriod(run.settlement);
-          if (period.status.equals("COMPLETED") || period.status.equals("NO_DIVIDEND")) {
-            jdbc.update(
-                """
+        tx -> finishOperationFailure(run.id, lockPeriod(run.settlement), code));
+  }
+
+  private void finishOperationFailure(long runId, Period period, String code) {
+    if (period.status.equals("COMPLETED") || period.status.equals("NO_DIVIDEND")) {
+      jdbc.update(
+          """
             UPDATE operation_log SET status='COMPLETED',completed_at=UTC_TIMESTAMP(6),active_range_key=NULL
             WHERE id=? AND status='PROCESSING'
             """,
-                run.id);
-            return;
-          }
-          long paid =
-              scalar(
-                  "SELECT COUNT(*) FROM dividend WHERE settlement_id=? AND status='PAID'",
-                  run.settlement);
-          jdbc.update("UPDATE settlement SET status='FAILED' WHERE id=?", run.settlement);
-          jdbc.update(
-              """
+          runId);
+      return;
+    }
+    long paid =
+        scalar("SELECT COUNT(*) FROM dividend WHERE settlement_id=? AND status='PAID'", period.id);
+    jdbc.update("UPDATE settlement SET status='FAILED' WHERE id=?", period.id);
+    jdbc.update(
+        """
           UPDATE operation_log SET status=?,failure_code=?,completed_at=UTC_TIMESTAMP(6),
             active_range_key=NULL WHERE id=? AND status='PROCESSING'
           """,
-              paid > 0 ? "PARTIAL_FAILED" : "FAILED",
-              code,
-              run.id);
-        });
+        paid > 0 ? "PARTIAL_FAILED" : "FAILED",
+        code,
+        runId);
   }
 
   private void fund(Period period) {

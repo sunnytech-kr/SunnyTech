@@ -1,5 +1,6 @@
 package com.sunnytech.batch.settlement;
 
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.BatchStatus;
@@ -64,13 +65,22 @@ class SettlementJobConfiguration {
   ApplicationRunner settlementQueueRunner(
       JobLauncher launcher, Job monthlySettlementJob, SettlementWorker worker) {
     return args -> {
-      if (args.containsOption("settlement.run.recover-id")) {
-        var values = args.getOptionValues("settlement.run.recover-id");
-        if (values.size() != 1) {
-          throw new IllegalArgumentException("Specify exactly one settlement recovery run ID");
+      if (args.containsOption("settlement.run.recover-interrupted-id")) {
+        if (!List.of("true").equals(args.getOptionValues("settlement.run.worker-stopped"))
+            || args.containsOption("settlement.run.recover-id")) {
+          throw new IllegalArgumentException(
+              "Confirm the original worker is stopped and specify only one recovery mode");
         }
-        long runId = Long.parseLong(values.get(0));
-        if (runId <= 0 || !worker.requeueUnlaunchedRun(runId)) {
+        long runId = recoveryId(args.getOptionValues("settlement.run.recover-interrupted-id"));
+        if (!worker.recoverInterruptedRun(runId)) {
+          throw new IllegalStateException(
+              "Settlement run is not eligible for interrupted recovery");
+        }
+        return;
+      }
+      if (args.containsOption("settlement.run.recover-id")) {
+        long runId = recoveryId(args.getOptionValues("settlement.run.recover-id"));
+        if (!worker.requeueUnlaunchedRun(runId)) {
           throw new IllegalStateException("Settlement run is not eligible for pre-launch recovery");
         }
       }
@@ -107,5 +117,16 @@ class SettlementJobConfiguration {
         }
       }
     };
+  }
+
+  private static long recoveryId(List<String> values) {
+    if (values.size() != 1) {
+      throw new IllegalArgumentException("Specify exactly one settlement recovery run ID");
+    }
+    long runId = Long.parseLong(values.get(0));
+    if (runId <= 0) {
+      throw new IllegalArgumentException("Settlement recovery run ID must be positive");
+    }
+    return runId;
   }
 }
