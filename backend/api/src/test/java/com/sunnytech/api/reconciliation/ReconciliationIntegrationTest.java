@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.sunnytech.api.member.dto.MemberLoginResult;
 import org.junit.jupiter.api.Test;
+import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,6 +19,7 @@ import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest(
@@ -33,11 +35,12 @@ class ReconciliationIntegrationTest {
   private static final String PATH = "/api/v1/admin/reconciliation";
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate db;
+  @Autowired SqlSessionTemplate mybatis;
 
   @Test
   void adminReadsConsistentIssuanceBalances() throws Exception {
     issuedPlant();
-    mvc.perform(get(PATH).session(session("ADMIN")))
+    readAudit()
         .andExpect(status().isOk())
         .andExpect(header().string("Cache-Control", "no-store"))
         .andExpect(jsonPath("$.status").value("PASS"))
@@ -102,23 +105,102 @@ class ReconciliationIntegrationTest {
     db.update("DELETE FROM cash_entry WHERE event_id=2");
     db.update("DELETE FROM ledger_event WHERE id=2");
     db.update("UPDATE account SET balance_krw=0 WHERE id=1");
-    mvc.perform(get(PATH).session(session("ADMIN")))
+    readAudit()
         .andExpect(jsonPath("$.checks.accountLedgerMismatchCount").value(0))
         .andExpect(jsonPath("$.checks.eventMismatchCount").value(1))
         .andExpect(jsonPath("$.checks.cashConservationMismatchCount").value(1));
   }
 
   @Test
-  void acceptsZeroReserveFundingEventWithoutCashEntry() throws Exception {
+  void acceptsZeroReserveWithOrWithoutLegacyEmptyEvent() throws Exception {
     issuedPlant();
     db.update("DELETE FROM cash_entry WHERE event_id=2");
     db.update("UPDATE account SET initial_cash_krw=0,balance_krw=0");
-    mvc.perform(get(PATH).session(session("ADMIN"))).andExpect(jsonPath("$.status").value("PASS"));
+    db.update("UPDATE plant_price SET unit_price_krw=4 WHERE version='v1'");
+    readAudit().andExpect(jsonPath("$.status").value("PASS"));
+    db.update("DELETE FROM ledger_event WHERE id=2");
+    readAudit().andExpect(jsonPath("$.status").value("PASS"));
+  }
+
+  @Test
+  void detectsCorruptClosingSnapshotsWithCorrectDeltasAndBalances() throws Exception {
+    issuedPlant();
+    db.update("UPDATE cash_entry SET balance_after_krw=49 WHERE event_id=2");
+    db.update("UPDATE unit_entry SET quantity_after=1 WHERE event_id=1");
+    readAudit()
+        .andExpect(jsonPath("$.checks.accountLedgerMismatchCount").value(1))
+        .andExpect(jsonPath("$.checks.unitLedgerMismatchCount").value(1))
+        .andExpect(jsonPath("$.checks.cashConservationMismatchCount").value(0));
+  }
+
+  @Test
+  void usesOriginalIssuePriceEvenWhenFundingAndAccountAgree() throws Exception {
+    issuedPlant();
+    db.update(
+        """
+        INSERT INTO plant_price(plant_id,version,valuation_id,unit_price_krw,trading_status,change_reason,effective_at)
+        VALUES (1,'v2',1,200,'ACTIVE','REVALUATION',CURRENT_TIMESTAMP)
+        """);
+    db.update("UPDATE plant SET current_version='v2' WHERE id=1");
+    readAudit().andExpect(jsonPath("$.status").value("PASS"));
+    db.update("UPDATE account SET initial_cash_krw=40,balance_krw=40 WHERE id=1");
+    db.update("UPDATE cash_entry SET delta_krw=40,balance_after_krw=40 WHERE event_id=2");
+    readAudit()
+        .andExpect(jsonPath("$.checks.accountLedgerMismatchCount").value(0))
+        .andExpect(jsonPath("$.checks.eventMismatchCount").value(1))
+        .andExpect(jsonPath("$.checks.cashConservationMismatchCount").value(1));
+  }
+
+  @Test
+  void checksIndividualDividendComponentsAndBothPaymentTimestampStates() throws Exception {
+    issuedPlant();
+    db.update(
+        """
+        INSERT INTO settlement(id,plant_id,settlement_month,period_start_at,period_end_at,
+          settlement_duration_seconds,snapshot_fixed_at,total_issued_units,platform_unit_seconds,
+          platform_allocated_pnl_krw,operating_pnl_krw,distributable_income_krw,platform_amount_krw,rounding_remainder_krw,status)
+        VALUES(1,1,DATE '2026-11-01',TIMESTAMP '2026-11-01 00:00:00',TIMESTAMP '2026-11-01 01:00:00',
+          3600,CURRENT_TIMESTAMP,2,0,0,3,3,0,0,'READY')
+        """);
+    db.update(
+        """
+        INSERT INTO dividend(settlement_id,account_id,holding_unit_seconds,allocated_smp_revenue_krw,
+          allocated_rec_revenue_krw,allocated_operating_cost_krw,allocated_pnl_krw,scheduled_amount_krw,status)
+        VALUES(1,1,7200,3,1,1,3,3,'PENDING')
+        """);
+    readAudit()
+        .andExpect(jsonPath("$.checks.allocatedPnlMismatchCount").value(0))
+        .andExpect(jsonPath("$.checks.dividendAmountMismatchCount").value(0));
+    db.update("UPDATE dividend SET allocated_operating_cost_krw=2,paid_at=CURRENT_TIMESTAMP");
+    readAudit()
+        .andExpect(jsonPath("$.checks.allocatedPnlMismatchCount").value(1))
+        .andExpect(jsonPath("$.checks.dividendAmountMismatchCount").value(1));
+    db.update(
+        "UPDATE dividend SET allocated_operating_cost_krw=1,status='PAID',paid_amount_krw=3,paid_at=NULL");
+    readAudit()
+        .andExpect(jsonPath("$.checks.allocatedPnlMismatchCount").value(0))
+        .andExpect(jsonPath("$.checks.dividendAmountMismatchCount").value(1));
+    db.update("UPDATE dividend SET paid_at=CURRENT_TIMESTAMP");
+    readAudit().andExpect(jsonPath("$.checks.dividendAmountMismatchCount").value(0));
+  }
+
+  private ResultActions readAudit() throws Exception {
+    // MockMvc shares this test transaction. Production HTTP requests have separate MyBatis
+    // sessions.
+    mybatis.clearCache();
+    return mvc.perform(get(PATH).session(session("ADMIN")));
   }
 
   private void issuedPlant() {
     db.update(
         "INSERT INTO plant(id,source_code,external_id,name,total_issued_units,issued_at) VALUES(1,'t','1','test',2,CURRENT_TIMESTAMP)");
+    db.update(
+        "INSERT INTO valuation(id,plant_id,valuation_status,analysis_status) VALUES (1,1,'SUCCESS','PENDING')");
+    db.update(
+        """
+        INSERT INTO plant_price(plant_id,version,valuation_id,unit_price_krw,trading_status,change_reason,effective_at)
+        VALUES (1,'v1',1,250,'ACTIVE','ISSUANCE',CURRENT_TIMESTAMP)
+        """);
     db.update(
         "INSERT INTO account(id,kind,plant_id,initial_cash_krw,balance_krw) VALUES(1,'TRADING',1,50,50)");
     db.update(

@@ -7,9 +7,11 @@
   </sql>
   <select id="accounts" resultType="com.sunnytech.api.reconciliation.repository.ReconciliationMapper$Accounts">
     SELECT COUNT(CASE WHEN a.balance_krw &lt; 0 THEN 1 END) negative,
-           COUNT(CASE WHEN a.balance_krw != COALESCE(c.net,0) THEN 1 END) mismatch
+           COUNT(CASE WHEN a.balance_krw != COALESCE(c.net,0)
+             OR a.balance_krw != COALESCE(last_cash.balance_after_krw,0) THEN 1 END) mismatch
     FROM account a
-    LEFT JOIN (SELECT account_id,SUM(delta_krw) net FROM cash_entry GROUP BY account_id) c ON c.account_id=a.id
+    LEFT JOIN (SELECT account_id,SUM(delta_krw) net,MAX(id) last_id FROM cash_entry GROUP BY account_id) c ON c.account_id=a.id
+    LEFT JOIN cash_entry last_cash ON last_cash.id=c.last_id
     <if test="plantId != null">
       WHERE a.plant_id=#{plantId} OR EXISTS (SELECT 1 FROM holding h WHERE h.account_id=a.id AND h.plant_id=#{plantId})
         OR EXISTS (SELECT 1 FROM trade t WHERE t.account_id=a.id AND t.plant_id=#{plantId})
@@ -18,14 +20,15 @@
   </select>
   <select id="units" resultType="long">
     SELECT COUNT(*) FROM (
-      SELECT account_id,plant_id FROM (
-        SELECT account_id,plant_id,CAST(quantity AS DECIMAL(38,0)) delta FROM holding
+      SELECT account_id,plant_id,SUM(delta) difference,MAX(held) held,MAX(entry_id) last_id FROM (
+        SELECT account_id,plant_id,CAST(quantity AS DECIMAL(38,0)) delta,quantity held,NULL entry_id FROM holding
         <if test="plantId != null">WHERE plant_id=#{plantId}</if>
         UNION ALL
-        SELECT account_id,plant_id,-CAST(delta_units AS DECIMAL(38,0)) FROM unit_entry
+        SELECT account_id,plant_id,-CAST(delta_units AS DECIMAL(38,0)),NULL,id FROM unit_entry
         <if test="plantId != null">WHERE plant_id=#{plantId}</if>
-      ) movements GROUP BY account_id,plant_id HAVING SUM(delta)!=0
-    ) differences
+      ) movements GROUP BY account_id,plant_id
+    ) units LEFT JOIN unit_entry last_unit ON last_unit.id=units.last_id
+    WHERE units.difference!=0 OR COALESCE(units.held,0)!=COALESCE(last_unit.quantity_after,0)
   </select>
   <select id="supplies" resultType="long">
     SELECT COUNT(*) FROM plant p
@@ -33,10 +36,17 @@
     WHERE COALESCE(p.total_issued_units,0) != COALESCE(h.total,0)
     <if test="plantId != null"> AND p.id=#{plantId}</if>
   </select>
+  <!-- Issuance writes the immutable first price as v1. A later valuation must not change the reserve. -->
+  <sql id="issuedReserves">
+    SELECT p.id plant_id,FLOOR(CAST(p.total_issued_units AS DECIMAL(38,0))*price.unit_price_krw*0.1) expected
+    FROM plant p LEFT JOIN plant_price price ON price.plant_id=p.id AND price.version='v1'
+    WHERE p.issued_at IS NOT NULL
+  </sql>
   <select id="conservation" resultType="long">
     <!-- Transfers only move cash. The three funding events are the only sources of new cash. -->
     SELECT CASE WHEN (SELECT COALESCE(SUM(balance_krw),0) FROM account) =
-      (SELECT COALESCE(SUM(initial_cash_krw),0) FROM account WHERE kind IN ('USER','TRADING')) +
+      (SELECT COUNT(*)*10000000 FROM account WHERE kind='USER') +
+      (SELECT COALESCE(SUM(r.expected),0) FROM (<include refid="issuedReserves"/>) r) +
       (SELECT COALESCE(SUM(s.distributable_income_krw),0) FROM settlement s WHERE
          s.status IN ('COMPLETED','NO_DIVIDEND') OR EXISTS (SELECT 1 FROM ledger_event e WHERE e.settlement_id=s.id AND e.kind='GENERATION_REVENUE')) THEN 0 ELSE 1 END
   </select>
@@ -45,9 +55,9 @@
              (s.total_issued_units IS NULL OR s.platform_unit_seconds IS NULL OR
               CAST(s.total_issued_units AS DECIMAL(38,0))*s.settlement_duration_seconds !=
               s.platform_unit_seconds + COALESCE(d.seconds_total,0)) THEN 1 END) secondsMismatch,
-           COUNT(CASE WHEN s.snapshot_fixed_at IS NOT NULL AND
+           COUNT(CASE WHEN d.invalid_pnl_rows>0 OR (s.snapshot_fixed_at IS NOT NULL AND
              (s.operating_pnl_krw IS NULL OR s.platform_allocated_pnl_krw IS NULL OR
-              s.operating_pnl_krw != s.platform_allocated_pnl_krw + COALESCE(d.pnl_total,0)) THEN 1 END) pnlMismatch,
+              s.operating_pnl_krw != s.platform_allocated_pnl_krw + COALESCE(d.pnl_total,0))) THEN 1 END) pnlMismatch,
            COALESCE(SUM(d.amount_mismatches),0) +
            COUNT(CASE WHEN s.snapshot_fixed_at IS NOT NULL AND
               (s.distributable_income_krw IS NULL OR s.platform_amount_krw IS NULL OR s.rounding_remainder_krw IS NULL OR
@@ -56,8 +66,10 @@
     FROM settlement s LEFT JOIN (
       SELECT settlement_id,SUM(holding_unit_seconds) seconds_total,SUM(allocated_pnl_krw) pnl_total,
              SUM(scheduled_amount_krw) scheduled,
-             SUM(CASE WHEN (status='PAID' AND paid_amount_krw != scheduled_amount_krw) OR
-                      (status!='PAID' AND paid_amount_krw != 0) THEN 1 ELSE 0 END) amount_mismatches,
+             SUM(CASE WHEN allocated_smp_revenue_krw+allocated_rec_revenue_krw-allocated_operating_cost_krw!=allocated_pnl_krw
+                      THEN 1 ELSE 0 END) invalid_pnl_rows,
+             SUM(CASE WHEN (status='PAID' AND (paid_at IS NULL OR paid_amount_krw != scheduled_amount_krw)) OR
+                      (status!='PAID' AND (paid_at IS NOT NULL OR paid_amount_krw != 0)) THEN 1 ELSE 0 END) amount_mismatches,
              SUM(CASE WHEN scheduled_amount_krw>0 AND status!='PAID' THEN 1 ELSE 0 END) unpaid
       FROM dividend GROUP BY settlement_id
     ) d ON d.settlement_id=s.id WHERE 1=1 <include refid="settlementScope"/>
@@ -97,12 +109,16 @@
       <include refid="settlementScope"/>
       UNION ALL
       SELECT a.id FROM account a LEFT JOIN ledger_event e ON a.id=e.funded_account_id
-      WHERE ((a.kind='BUSINESS' AND e.id IS NOT NULL) OR (a.kind IN ('USER','TRADING') AND
-            (e.id IS NULL OR e.kind != CASE WHEN a.kind='TRADING' THEN 'TRADING_FUNDING' ELSE 'INITIAL_CREDIT' END OR
-             (a.kind='USER' AND a.initial_cash_krw!=10000000) OR
-             (SELECT COUNT(*) FROM cash_entry WHERE event_id=e.id)!=CASE WHEN a.initial_cash_krw>0 THEN 1 ELSE 0 END OR
-             EXISTS (SELECT 1 FROM unit_entry WHERE event_id=e.id) OR
-             (a.initial_cash_krw>0 AND NOT EXISTS (SELECT 1 FROM cash_entry WHERE event_id=e.id AND account_id=a.id AND delta_krw=a.initial_cash_krw)))))
+      LEFT JOIN (<include refid="issuedReserves"/>) r ON r.plant_id=a.plant_id
+      WHERE ((a.kind='BUSINESS' AND e.id IS NOT NULL) OR (a.kind IN ('USER','TRADING') AND (
+        (a.kind='TRADING' AND (r.expected IS NULL OR a.initial_cash_krw!=r.expected)) OR
+        (a.kind='USER' AND a.initial_cash_krw!=10000000) OR
+        (a.initial_cash_krw>0 AND e.id IS NULL) OR
+        (e.id IS NOT NULL AND (
+          e.kind!=CASE WHEN a.kind='TRADING' THEN 'TRADING_FUNDING' ELSE 'INITIAL_CREDIT' END OR
+          (SELECT COUNT(*) FROM cash_entry WHERE event_id=e.id)!=CASE WHEN a.initial_cash_krw>0 THEN 1 ELSE 0 END OR
+          EXISTS (SELECT 1 FROM unit_entry WHERE event_id=e.id) OR
+          (a.initial_cash_krw>0 AND NOT EXISTS (SELECT 1 FROM cash_entry WHERE event_id=e.id AND account_id=a.id AND delta_krw=a.initial_cash_krw)))))))
       <if test="plantId != null"> AND (a.plant_id=#{plantId} OR EXISTS (SELECT 1 FROM holding h WHERE h.account_id=a.id AND h.plant_id=#{plantId}))</if>
       UNION ALL
       SELECT p.id FROM plant p LEFT JOIN ledger_event e ON e.issued_plant_id=p.id
