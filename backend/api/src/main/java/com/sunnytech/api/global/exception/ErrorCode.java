@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 public enum ErrorCode {
   INVALID_PERIOD(HttpStatus.BAD_REQUEST),
   PLANT_NOT_FOUND(HttpStatus.NOT_FOUND),
+  DIVIDEND_NOT_FOUND(HttpStatus.NOT_FOUND),
   TRADING_SUSPENDED(HttpStatus.CONFLICT),
   ALREADY_ISSUED(HttpStatus.CONFLICT),
   VALUATION_UNAVAILABLE(HttpStatus.CONFLICT),
