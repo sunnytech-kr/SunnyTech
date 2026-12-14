@@ -1588,6 +1588,272 @@
         }
       }
     },
+    "/api/v1/dividends/{dividendId}": {
+      "get": {
+        "operationId": "getDividendDetail",
+        "summary": "API-DIV-02 배당 상세 조회",
+        "description": "본인 배당의 확정 스냅샷에서 산출 근거와 지급 결과를 조회한다.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dividendId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "조회 성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "dividendId",
+                    "plantId",
+                    "settlementMonth",
+                    "scheduledAmountKrw",
+                    "paidAmountKrw",
+                    "status",
+                    "paidAt",
+                    "holdingUnitSeconds",
+                    "periodStartAt",
+                    "periodEndAt",
+                    "settlementId",
+                    "generationKwh",
+                    "smpRevenueKrw",
+                    "recRevenueKrw",
+                    "operatingCostKrw",
+                    "distributableIncomeKrw",
+                    "totalIssuedUnits",
+                    "settlementDurationSeconds",
+                    "allocatedSmpRevenueKrw",
+                    "allocatedRecRevenueKrw",
+                    "allocatedOperatingCostKrw",
+                    "allocatedPnlKrw",
+                    "allocationFactor"
+                  ],
+                  "properties": {
+                    "dividendId": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "plantId": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "settlementMonth": {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+                    },
+                    "scheduledAmountKrw": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "paidAmountKrw": {
+                      "type": "integer",
+                      "format": "int64",
+                      "nullable": true
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "PENDING",
+                        "PAID",
+                        "FAILED",
+                        "SKIPPED"
+                      ]
+                    },
+                    "paidAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "holdingUnitSeconds": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "periodStartAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "periodEndAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "settlementId": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "generationKwh": {
+                      "type": "number"
+                    },
+                    "smpRevenueKrw": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "recRevenueKrw": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "operatingCostKrw": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "distributableIncomeKrw": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalIssuedUnits": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "settlementDurationSeconds": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "allocatedSmpRevenueKrw": {
+                      "type": "number"
+                    },
+                    "allocatedRecRevenueKrw": {
+                      "type": "number"
+                    },
+                    "allocatedOperatingCostKrw": {
+                      "type": "number"
+                    },
+                    "allocatedPnlKrw": {
+                      "type": "number"
+                    },
+                    "allocationFactor": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "example": {
+                  "dividendId": 1,
+                  "plantId": 1,
+                  "settlementMonth": "2026-11",
+                  "scheduledAmountKrw": 1200,
+                  "paidAmountKrw": 1200,
+                  "status": "PAID",
+                  "paidAt": "2026-12-02T09:00:00+09:00",
+                  "holdingUnitSeconds": 5184000,
+                  "periodStartAt": "2026-11-01T00:00:00+09:00",
+                  "periodEndAt": "2026-12-01T00:00:00+09:00",
+                  "settlementId": 1,
+                  "generationKwh": 100000,
+                  "smpRevenueKrw": 12000000,
+                  "recRevenueKrw": 7000000,
+                  "operatingCostKrw": 7000000,
+                  "distributableIncomeKrw": 12000000,
+                  "totalIssuedUnits": 20000,
+                  "settlementDurationSeconds": 2592000,
+                  "allocatedSmpRevenueKrw": 1200,
+                  "allocatedRecRevenueKrw": 700,
+                  "allocatedOperatingCostKrw": 700,
+                  "allocatedPnlKrw": 1200,
+                  "allocationFactor": 1
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "code": "INVALID_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "code": "UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "code": "FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "DIVIDEND_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "code": "DIVIDEND_NOT_FOUND"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portfolio": {
       "get": {
         "operationId": "getPortfolio",
