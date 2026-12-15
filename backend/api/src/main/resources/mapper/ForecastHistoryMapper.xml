@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunnytech.api.forecast.repository.ForecastHistoryMapper">
+    <resultMap id="total" type="com.sunnytech.api.forecast.repository.ForecastHistoryMapper$Total">
+        <constructor>
+            <arg column="yr" javaType="_int"/>
+            <arg column="mo" javaType="_int"/>
+            <arg column="hours_known" javaType="_long"/>
+            <arg column="priced_hours" javaType="_long"/>
+            <arg column="kwh" javaType="java.math.BigDecimal"/>
+            <arg column="smp_revenue" javaType="java.math.BigDecimal"/>
+            <arg column="turnover" javaType="java.math.BigDecimal"/>
+            <arg column="volume" javaType="java.math.BigDecimal"/>
+            <arg column="invalid_days" javaType="_int"/>
+        </constructor>
+    </resultMap>
+
+    <!-- Hourly and trading-day aggregates are joined only after each is reduced to one row
+         per month. A correction received after asOf cannot be used for historical forecasts. -->
+    <select id="totals" resultMap="total">
+        SELECT e.*, r.turnover, r.volume, COALESCE(r.invalid_days, 0) AS invalid_days
+        FROM (
+            SELECT YEAR(g.hour_at) AS yr, MONTH(g.hour_at) AS mo,
+                   COUNT(g.generation_kwh) AS hours_known,
+                   COUNT(s.price_krw_per_kwh) AS priced_hours,
+                   SUM(g.generation_kwh) AS kwh,
+                   SUM(g.generation_kwh * s.price_krw_per_kwh) AS smp_revenue
+              FROM generation_hourly g
+              JOIN plant p ON p.id = g.plant_id
+              LEFT JOIN smp_hourly s ON s.market_region = p.market_region AND s.hour_at = g.hour_at
+                                   AND s.data_status = 'COMPLETE'
+                                   AND s.received_at &lt;= #{asOf}
+                                   AND (s.published_at IS NULL OR s.published_at &lt;= #{asOf})
+             WHERE g.plant_id = #{plantId} AND g.hour_at &lt; #{end}
+               AND g.data_status = 'COMPLETE' AND g.generation_kwh IS NOT NULL
+               AND g.received_at &lt;= #{asOf}
+               AND (g.published_at IS NULL OR g.published_at &lt;= #{asOf})
+             GROUP BY YEAR(g.hour_at), MONTH(g.hour_at)
+        ) e
+        LEFT JOIN (
+            SELECT YEAR(d.trade_date) AS yr, MONTH(d.trade_date) AS mo,
+                   SUM(d.average_price_krw * d.trade_volume) AS turnover,
+                   SUM(d.trade_volume) AS volume,
+                   SUM(CASE WHEN d.data_status = 'COMPLETE' AND
+                       (d.trade_volume = 0 OR (d.trade_volume &gt; 0 AND d.average_price_krw IS NOT NULL))
+                       THEN 0 ELSE 1 END) AS invalid_days
+              FROM rec_daily d
+              JOIN plant p ON p.id = #{plantId}
+             WHERE d.trade_date &lt; #{end}
+               AND d.received_at &lt;= #{asOf}
+               AND (d.published_at IS NULL OR d.published_at &lt;= #{asOf})
+               AND (d.market_region = 'NATIONAL' OR
+                   (d.market_region = p.market_region AND NOT EXISTS (
+                       SELECT 1 FROM rec_daily n
+                        WHERE n.trade_date = d.trade_date AND n.market_region = 'NATIONAL'
+                          AND n.received_at &lt;= #{asOf}
+                          AND (n.published_at IS NULL OR n.published_at &lt;= #{asOf})
+                   )))
+             GROUP BY YEAR(d.trade_date), MONTH(d.trade_date)
+        ) r ON r.yr = e.yr AND r.mo = e.mo
+        ORDER BY e.yr, e.mo
+    </select>
+</mapper>

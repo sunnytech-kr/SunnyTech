@@ -64,8 +64,9 @@
 
     <insert id="insertPrice">
         INSERT INTO plant_price (plant_id, version, valuation_id, unit_price_krw, trading_status,
-                                 change_reason, effective_at)
-        VALUES (#{plantId}, 'v1', #{valuationId}, #{price}, 'ACTIVE', 'INITIAL_ISSUANCE', #{now})
+                                 change_reason, effective_at, valid_until_at)
+        VALUES (#{plantId}, 'v1', #{valuationId}, #{price}, 'ACTIVE', 'INITIAL_ISSUANCE', #{now},
+                #{expiry})
     </insert>
 
     <update id="markIssued">

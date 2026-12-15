@@ -68,7 +68,7 @@ public class PlantIssuanceService {
       issuance.insertFundingEvent(fundingEvent, tradingId, now);
       issuance.insertCashEntry(fundingEvent.getId(), tradingId, reserve, now);
     }
-    issuance.insertPrice(plantId, valuation.id(), price, now);
+    issuance.insertPrice(plantId, valuation.id(), price, now, now.plusHours(24));
     issuance.markIssued(plantId, units, now);
 
     return new PlantIssuanceResponse(

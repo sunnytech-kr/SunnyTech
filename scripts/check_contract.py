@@ -26,7 +26,7 @@ def check_example(schema, example):
             continue
         if field["type"] == "array" and isinstance(value, list):
             for item in value:
-                check_example(field["items"], item)
+                check_example({"properties": {"item": field["items"]}}, {"item": item})
             continue
         if type(value) not in FIELD_TYPES.get(field["type"], ()):
             raise ValueError(f"{name}: unexpected type")

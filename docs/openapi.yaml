@@ -3097,7 +3097,7 @@
       "post": {
         "operationId": "issueInvestmentProduct",
         "summary": "API-ADM-04 투자 상품 발행",
-        "description": "ADMIN 세션으로 등록된 발전소의 투자 상품을 최초 발행한다. 요청 본문 없음. 성공한 DCF 평가와 시작 월 1일부터 빠짐없는 12개월 예측이 필요하다. 발행량과 최초 단가는 각각 DCF를 목표가와 발행량으로 나눈 뒤 내림하며, 발행량이나 최초 단가가 0이면 발행을 거절한다.",
+        "description": "ADMIN 세션으로 등록된 발전소의 투자 상품을 최초 발행한다. 최초 가격의 유효기간은 24시간이다. 요청 본문 없음. 성공한 DCF 평가와 시작 월 1일부터 빠짐없는 12개월 예측이 필요하다. 발행량과 최초 단가는 각각 DCF를 목표가와 발행량으로 나눈 뒤 내림하며, 발행량이나 최초 단가가 0이면 발행을 거절한다.",
         "security": [
           {
             "sessionCookie": []
@@ -6488,6 +6488,1148 @@
                 "example": {
                   "headerName": "X-CSRF-TOKEN",
                   "token": "example-csrf-token"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai/search": {
+      "post": {
+        "operationId": "searchPlantsByText",
+        "summary": "AI-03 자연어 검색",
+        "security": [],
+        "description": "구조화된 조건으로 검색하고 AI 연결 장애 시 일반 검색을 시도한다.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "query"
+                ],
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "page": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 0,
+                    "default": 0
+                  },
+                  "size": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "default": 20
+                  }
+                }
+              },
+              "example": {
+                "query": "전남 지역에서 예상 배당률 8% 이상인 발전소",
+                "page": 0,
+                "size": 20
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "conditions",
+                    "sortBy",
+                    "sortDirection",
+                    "items",
+                    "page",
+                    "size",
+                    "totalElements",
+                    "totalPages",
+                    "hasNext"
+                  ],
+                  "properties": {
+                    "conditions": {
+                      "type": "object",
+                      "required": [
+                        "region",
+                        "minDividendYieldPct",
+                        "riskLevel"
+                      ],
+                      "properties": {
+                        "region": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "minDividendYieldPct": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "riskLevel": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    },
+                    "sortBy": {
+                      "type": "string"
+                    },
+                    "sortDirection": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "plantId",
+                          "name",
+                          "region",
+                          "unitPriceKrw",
+                          "availableUnits",
+                          "expectedAnnualDividendYieldPct",
+                          "status"
+                        ],
+                        "properties": {
+                          "plantId": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "region": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "unitPriceKrw": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "availableUnits": {
+                            "type": "integer",
+                            "format": "int64",
+                            "nullable": true
+                          },
+                          "expectedAnnualDividendYieldPct": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "status": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "size": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalElements": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "hasNext": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "example": {
+                  "conditions": {
+                    "region": "JEONNAM",
+                    "minDividendYieldPct": 8,
+                    "riskLevel": null
+                  },
+                  "sortBy": "DIVIDEND_YIELD",
+                  "sortDirection": "DESC",
+                  "items": [
+                    {
+                      "plantId": 1,
+                      "name": "써니솔라 1호",
+                      "region": "JEONNAM",
+                      "unitPriceKrw": 10000,
+                      "availableUnits": 15000,
+                      "expectedAnnualDividendYieldPct": 9.8,
+                      "status": "ACTIVE"
+                    }
+                  ],
+                  "page": 0,
+                  "size": 20,
+                  "totalElements": 1,
+                  "totalPages": 1,
+                  "hasNext": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_SEARCH_QUERY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_SEARCH_QUERY"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "INVALID_SEARCH_QUERY"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "UNSUPPORTED_SEARCH_CONDITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "UNSUPPORTED_SEARCH_CONDITION"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "UNSUPPORTED_SEARCH_CONDITION"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_SEARCH_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "AI_SEARCH_UNAVAILABLE"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "AI_SEARCH_UNAVAILABLE"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plants/{plantId}/simulation": {
+      "post": {
+        "operationId": "simulateInvestment",
+        "summary": "AI-02 투자 수익 시뮬레이션",
+        "security": [
+          {},
+          {
+            "sessionCookie": []
+          }
+        ],
+        "description": "투자 금액 또는 수량 중 하나만 입력한다. 보유 기간에 비례한 예상 배당이며 실제 계좌를 변경하지 않는다.",
+        "parameters": [
+          {
+            "name": "plantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "holdingMonths",
+                  "assumedSellPriceKrw"
+                ],
+                "properties": {
+                  "investmentAmountKrw": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1
+                  },
+                  "holdingMonths": {
+                    "type": "integer",
+                    "format": "int64",
+                    "enum": [
+                      1,
+                      3,
+                      6,
+                      12
+                    ]
+                  },
+                  "assumedSellPriceKrw": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 0
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1
+                  }
+                },
+                "oneOf": [
+                  {
+                    "required": [
+                      "quantity"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "investmentAmountKrw"
+                    ]
+                  }
+                ]
+              },
+              "example": {
+                "investmentAmountKrw": 1000000,
+                "holdingMonths": 6,
+                "assumedSellPriceKrw": 10500
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "plantId",
+                    "asOf",
+                    "forecastAsOf",
+                    "currentUnitPriceKrw",
+                    "priceVersion",
+                    "quantity",
+                    "requestedInvestmentAmountKrw",
+                    "investedAmountKrw",
+                    "unusedAmountKrw",
+                    "holdingMonths",
+                    "holdingStartAt",
+                    "holdingEndAt",
+                    "estimatedDividendMethod",
+                    "assumedSellPriceKrw",
+                    "estimatedDividendKrw",
+                    "estimatedTradingPnlKrw",
+                    "estimatedTotalPnlKrw",
+                    "estimatedReturnPct",
+                    "estimatedProceedsKrw",
+                    "affordable",
+                    "stockAvailable",
+                    "dataType",
+                    "warnings"
+                  ],
+                  "properties": {
+                    "plantId": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "asOf": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "forecastAsOf": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "currentUnitPriceKrw": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "priceVersion": {
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "requestedInvestmentAmountKrw": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "investedAmountKrw": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "unusedAmountKrw": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "holdingMonths": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "holdingStartAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "holdingEndAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "estimatedDividendMethod": {
+                      "type": "string"
+                    },
+                    "assumedSellPriceKrw": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "estimatedDividendKrw": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "estimatedTradingPnlKrw": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "estimatedTotalPnlKrw": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "estimatedReturnPct": {
+                      "type": "number"
+                    },
+                    "estimatedProceedsKrw": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "affordable": {
+                      "type": "boolean",
+                      "nullable": true
+                    },
+                    "stockAvailable": {
+                      "type": "boolean"
+                    },
+                    "dataType": {
+                      "type": "string"
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "plantId": 1,
+                  "asOf": "2026-12-02T09:00:00+09:00",
+                  "forecastAsOf": "2026-12-01T09:00:00+09:00",
+                  "currentUnitPriceKrw": 10000,
+                  "priceVersion": "v12",
+                  "quantity": 100,
+                  "requestedInvestmentAmountKrw": 1000000,
+                  "investedAmountKrw": 1000000,
+                  "unusedAmountKrw": 0,
+                  "holdingMonths": 6,
+                  "holdingStartAt": "2026-12-02T09:00:00+09:00",
+                  "holdingEndAt": "2027-06-02T09:00:00+09:00",
+                  "estimatedDividendMethod": "MONTHLY_FORECAST_TIME_PRORATED",
+                  "assumedSellPriceKrw": 10500,
+                  "estimatedDividendKrw": 48000,
+                  "estimatedTradingPnlKrw": 50000,
+                  "estimatedTotalPnlKrw": 98000,
+                  "estimatedReturnPct": 9.8,
+                  "estimatedProceedsKrw": 1098000,
+                  "affordable": true,
+                  "stockAvailable": true,
+                  "dataType": "FORECAST",
+                  "warnings": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INVESTMENT_INPUT INVALID_HORIZON INVALID_SELL_PRICE ZERO_PURCHASE_QUANTITY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_INVESTMENT_INPUT",
+                        "INVALID_HORIZON",
+                        "INVALID_SELL_PRICE",
+                        "ZERO_PURCHASE_QUANTITY"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "INVALID_INVESTMENT_INPUT"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PLANT_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "PLANT_NOT_FOUND"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "PLANT_NOT_FOUND"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PRICE_EXPIRED PRICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "PRICE_EXPIRED",
+                        "PRICE_UNAVAILABLE"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "PRICE_EXPIRED"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "FORECAST_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "FORECAST_UNAVAILABLE"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "FORECAST_UNAVAILABLE"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plants/{plantId}/analysis": {
+      "get": {
+        "operationId": "getInvestmentAnalysis",
+        "summary": "AI-01 발전소 투자 분석",
+        "security": [],
+        "description": "저장된 예측을 조회한다. 설명 생성 실패 시 산출된 수치와 기본 설명을 반환한다.",
+        "parameters": [
+          {
+            "name": "plantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "horizonMonths",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                1,
+                3,
+                6,
+                12
+              ],
+              "default": 12
+            }
+          },
+          {
+            "name": "units",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "plantId",
+                    "asOf",
+                    "dataAsOf",
+                    "horizonMonths",
+                    "units",
+                    "forecastGenerationKwh",
+                    "estimatedSmpRevenueKrw",
+                    "estimatedRecRevenueKrw",
+                    "estimatedOperatingCostKrw",
+                    "estimatedDistributableIncomeKrw",
+                    "estimatedDividendKrw",
+                    "estimatedUnitValueKrw",
+                    "expectedAnnualDividendYieldPct",
+                    "riskLevel",
+                    "modelVersion",
+                    "dataType",
+                    "analysisStatus",
+                    "assumptions",
+                    "explanation",
+                    "warnings"
+                  ],
+                  "properties": {
+                    "plantId": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "asOf": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "dataAsOf": {
+                      "type": "string"
+                    },
+                    "horizonMonths": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "units": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "forecastGenerationKwh": {
+                      "type": "number"
+                    },
+                    "estimatedSmpRevenueKrw": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "estimatedRecRevenueKrw": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "estimatedOperatingCostKrw": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "estimatedDistributableIncomeKrw": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "estimatedDividendKrw": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "estimatedUnitValueKrw": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "expectedAnnualDividendYieldPct": {
+                      "type": "number"
+                    },
+                    "riskLevel": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "modelVersion": {
+                      "type": "string"
+                    },
+                    "dataType": {
+                      "type": "string"
+                    },
+                    "analysisStatus": {
+                      "type": "string"
+                    },
+                    "assumptions": {
+                      "type": "object",
+                      "required": [
+                        "discountRatePct",
+                        "recWeight",
+                        "generationModel",
+                        "marketPriceModel"
+                      ],
+                      "properties": {
+                        "discountRatePct": {
+                          "type": "number"
+                        },
+                        "recWeight": {
+                          "type": "number"
+                        },
+                        "generationModel": {
+                          "type": "string"
+                        },
+                        "marketPriceModel": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "explanation": {
+                      "type": "string"
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "plantId": 1,
+                  "asOf": "2026-12-02T09:00:00+09:00",
+                  "dataAsOf": "2026-08-31",
+                  "horizonMonths": 3,
+                  "units": 100,
+                  "forecastGenerationKwh": 30000,
+                  "estimatedSmpRevenueKrw": 3600000,
+                  "estimatedRecRevenueKrw": 2100000,
+                  "estimatedOperatingCostKrw": 900000,
+                  "estimatedDistributableIncomeKrw": 4800000,
+                  "estimatedDividendKrw": 24000,
+                  "estimatedUnitValueKrw": 10000,
+                  "expectedAnnualDividendYieldPct": 9.8,
+                  "riskLevel": null,
+                  "modelVersion": "seasonal-baseline-v1",
+                  "dataType": "FORECAST",
+                  "analysisStatus": "COMPLETED",
+                  "assumptions": {
+                    "discountRatePct": 8,
+                    "recWeight": 1,
+                    "generationModel": "PREVIOUS_YEAR_SAME_MONTH",
+                    "marketPriceModel": "RECENT_COMPLETED_MONTHS"
+                  },
+                  "explanation": "과거 동월 발전실적과 시장가격 기반 추정",
+                  "warnings": [
+                    "미래 수익은 확정값이 아닙니다."
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_HORIZON INVALID_QUANTITY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_HORIZON",
+                        "INVALID_QUANTITY"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "INVALID_HORIZON"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PLANT_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "PLANT_NOT_FOUND"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "PLANT_NOT_FOUND"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "FORECAST_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "FORECAST_UNAVAILABLE"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "FORECAST_UNAVAILABLE"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/plants/{plantId}/valuations": {
+      "post": {
+        "operationId": "createValuation",
+        "summary": "ADM-08 DCF 가치평가 및 가격 갱신",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "description": "관리자 전용. AI 예측 후 원자적으로 평가와 가격 이력을 저장한다. 미발행 발전소는 가격을 생성하지 않는다.",
+        "parameters": [
+          {
+            "name": "plantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "valuationId",
+                    "plantId",
+                    "valuationStatus",
+                    "analysisStatus",
+                    "priceChanged",
+                    "previousUnitPriceKrw",
+                    "newUnitPriceKrw",
+                    "priceVersion",
+                    "estimatedPlantValueKrw",
+                    "discountRatePct",
+                    "remainingOperationYears",
+                    "dataAsOf",
+                    "valuedAt"
+                  ],
+                  "properties": {
+                    "valuationId": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "plantId": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "valuationStatus": {
+                      "type": "string"
+                    },
+                    "analysisStatus": {
+                      "type": "string"
+                    },
+                    "priceChanged": {
+                      "type": "boolean"
+                    },
+                    "previousUnitPriceKrw": {
+                      "type": "integer",
+                      "format": "int64",
+                      "nullable": true
+                    },
+                    "newUnitPriceKrw": {
+                      "type": "integer",
+                      "format": "int64",
+                      "nullable": true
+                    },
+                    "priceVersion": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "estimatedPlantValueKrw": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "discountRatePct": {
+                      "type": "number"
+                    },
+                    "remainingOperationYears": {
+                      "type": "number"
+                    },
+                    "dataAsOf": {
+                      "type": "string"
+                    },
+                    "valuedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                },
+                "example": {
+                  "valuationId": 1,
+                  "plantId": 1,
+                  "valuationStatus": "SUCCESS",
+                  "analysisStatus": "COMPLETED",
+                  "priceChanged": true,
+                  "previousUnitPriceKrw": 10000,
+                  "newUnitPriceKrw": 10500,
+                  "priceVersion": "v13",
+                  "estimatedPlantValueKrw": 210000000,
+                  "discountRatePct": 8,
+                  "remainingOperationYears": 19.8,
+                  "dataAsOf": "2026-08-31",
+                  "valuedAt": "2026-12-02T10:00:00+09:00"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_PLANT_ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_PLANT_ID"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "INVALID_PLANT_ID"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "UNAUTHORIZED"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN INVALID_CSRF_TOKEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "FORBIDDEN",
+                        "INVALID_CSRF_TOKEN"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PLANT_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "PLANT_NOT_FOUND"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "PLANT_NOT_FOUND"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "VALUATION_DATA_INCOMPLETE VALUATION_IN_PROGRESS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "VALUATION_DATA_INCOMPLETE",
+                        "VALUATION_IN_PROGRESS"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "VALUATION_DATA_INCOMPLETE"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "FORECAST_UNAVAILABLE VALUATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "FORECAST_UNAVAILABLE",
+                        "VALUATION_FAILED"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "FORECAST_UNAVAILABLE"
                 }
               }
             }

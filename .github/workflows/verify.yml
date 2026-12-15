@@ -35,6 +35,16 @@ jobs:
           "$RUNNER_TEMP/gitleaks" git --redact --log-opts="$range" .
       - run: ./scripts/verify.sh
 
+  ai-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r ai/requirements.txt
+      - run: python -m unittest discover -s ai -t .
+
   backend-format:
     runs-on: ubuntu-latest
     defaults:
@@ -107,9 +117,20 @@ jobs:
       - name: Run all backend verification tasks for release
         if: env.RELEASE == 'true'
         run: bash "$RUNNER_TEMP/gradle-retry.sh" check
-      - name: Test API
+      - name: Test API with local FastAPI
         if: steps.tests.outputs.api == 'true'
-        run: bash "$RUNNER_TEMP/gradle-retry.sh" :api:test
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ai"
+          source "$RUNNER_TEMP/ai/bin/activate"
+          python -m pip install -r ../ai/requirements.txt
+          export AI_SERVICE_TOKEN="$(openssl rand -hex 32)"
+          export AI_SERVICE_URL=http://127.0.0.1:18080
+          export TEST_LOCAL_AI=true
+          python -m uvicorn ai.main:app --app-dir .. --host 127.0.0.1 --port 18080 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS -H "Authorization: Bearer $AI_SERVICE_TOKEN" "$AI_SERVICE_URL/health"
+          bash "$RUNNER_TEMP/gradle-retry.sh" :api:test
       - name: Test batch
         if: steps.tests.outputs.batch == 'true'
         run: bash "$RUNNER_TEMP/gradle-retry.sh" :batch:test

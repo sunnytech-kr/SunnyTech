@@ -62,7 +62,8 @@ public interface PlantIssuanceMapper {
       @Param("plantId") long plantId,
       @Param("valuationId") long valuationId,
       @Param("price") long price,
-      @Param("now") LocalDateTime now);
+      @Param("now") LocalDateTime now,
+      @Param("expiry") LocalDateTime expiry);
 
   void markIssued(
       @Param("plantId") long plantId, @Param("units") long units, @Param("now") LocalDateTime now);
