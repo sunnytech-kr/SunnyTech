@@ -80,9 +80,8 @@
                       "nullable": true
                     },
                     "capacityKw": {
-                      "type": "integer",
+                      "type": "number",
                       "nullable": true,
-                      "format": "int64",
                       "minimum": 0
                     },
                     "operationStartDate": {
@@ -96,9 +95,8 @@
                       "format": "date"
                     },
                     "recWeight": {
-                      "type": "integer",
+                      "type": "number",
                       "nullable": true,
-                      "format": "int64",
                       "minimum": 0
                     },
                     "monthlyOperatingCostKrw": {
