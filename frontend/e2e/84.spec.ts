@@ -69,6 +69,9 @@ for (const width of [360, 390]) {
       await expect(button("로그인")).toBeVisible();
       await capture("login");
       await button("이메일로 회원가입").click();
+      await expect(
+        page.getByRole("heading", { name: "회원가입", exact: true }),
+      ).toBeVisible();
       await email.fill("existing@example.com");
       await password.fill("Example123!");
       await button("모의투자 계정 만들기").click();
@@ -84,6 +87,9 @@ for (const width of [360, 390]) {
       await expect(page.getByRole("status")).toContainText("10,000,000원");
       await capture("signup-complete");
       await button("로그인하기").click();
+      await expect(
+        page.getByRole("heading", { name: "로그인", exact: true }),
+      ).toBeVisible();
       await email.fill("demo@example.com");
       await password.fill("Example123!");
       await button("로그인").click();
