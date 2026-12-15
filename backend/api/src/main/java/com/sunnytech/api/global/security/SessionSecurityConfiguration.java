@@ -57,14 +57,22 @@ public class SessionSecurityConfiguration {
             .map(String::strip)
             .filter(origin -> !origin.isEmpty())
             .toList());
-    cors.setAllowedMethods(List.of("GET", "POST", "DELETE", "OPTIONS"));
-    cors.setAllowedHeaders(List.of("Content-Type", "X-CSRF-TOKEN"));
+    cors.setAllowedMethods(List.of("GET", "POST", "PATCH", "DELETE", "OPTIONS"));
+    cors.setAllowedHeaders(List.of("Content-Type", "X-CSRF-TOKEN", "Idempotency-Key"));
     cors.setAllowCredentials(true);
     UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
     source.registerCorsConfiguration("/api/**", cors);
     var logoutRequest =
         PathPatternRequestMatcher.withDefaults()
             .matcher(HttpMethod.DELETE, "/api/v1/sessions/current");
+    var issuanceRequest =
+        PathPatternRequestMatcher.withDefaults()
+            .matcher(HttpMethod.POST, "/api/v1/admin/plants/{plantId}/issuance");
+    var tradeRequest =
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/trades");
+    var settlementRunRequest =
+        PathPatternRequestMatcher.withDefaults()
+            .matcher(HttpMethod.POST, "/api/v1/admin/settlements/{plantId}/{month}/runs");
     var trustResolver = new AuthenticationTrustResolverImpl();
 
     return http.cors(config -> config.configurationSource(source))
@@ -82,10 +90,13 @@ public class SessionSecurityConfiguration {
                                                 .getRequestURI()
                                                 .substring(request.getContextPath().length())
                                             : request.getServletPath()),
-                        // Unauthenticated logout is reported as 401 without creating a CSRF
-                        // session.
+                        // Anonymous requests to protected mutations return 401 before requiring
+                        // CSRF.
                         request ->
-                            logoutRequest.matches(request)
+                            (logoutRequest.matches(request)
+                                    || issuanceRequest.matches(request)
+                                    || tradeRequest.matches(request)
+                                    || settlementRunRequest.matches(request))
                                 && !trustResolver.isAuthenticated(
                                     SecurityContextHolder.getContext().getAuthentication())))
         .securityContext(config -> config.securityContextRepository(contexts))
@@ -122,8 +133,48 @@ public class SessionSecurityConfiguration {
                     .permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/members", "/api/v1/sessions")
                     .permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/v1/members/me")
+                    .hasAnyRole("USER", "ADMIN")
                     .requestMatchers(logoutRequest)
                     .hasAnyRole("USER", "ADMIN")
+                    .requestMatchers(tradeRequest)
+                    .hasRole("USER")
+                    .requestMatchers("/api/v1/admin/reconciliation")
+                    .hasRole("ADMIN")
+                    .requestMatchers(HttpMethod.PATCH, "/api/v1/admin/plants/*/trading-status")
+                    .hasRole("ADMIN")
+                    .requestMatchers(settlementRunRequest)
+                    .hasRole("ADMIN")
+                    .requestMatchers(issuanceRequest)
+                    .hasRole("ADMIN")
+                    .requestMatchers(HttpMethod.GET, "/api/v1/admin/settlement-runs/*")
+                    .hasRole("ADMIN")
+                    .requestMatchers(HttpMethod.HEAD, "/api/v1/admin/settlement-runs/*")
+                    .hasRole("ADMIN")
+                    .requestMatchers(HttpMethod.GET, "/api/v1/accounts/me")
+                    .hasRole("USER")
+                    .requestMatchers(HttpMethod.HEAD, "/api/v1/accounts/me")
+                    .hasRole("USER")
+                    .requestMatchers(HttpMethod.GET, "/api/v1/dividends/*")
+                    .hasRole("USER")
+                    .requestMatchers(HttpMethod.HEAD, "/api/v1/dividends/*")
+                    .hasRole("USER")
+                    .requestMatchers(
+                        HttpMethod.GET, "/api/v1/trades", "/api/v1/accounts/me/transactions")
+                    .hasRole("USER")
+                    .requestMatchers(
+                        HttpMethod.HEAD, "/api/v1/trades", "/api/v1/accounts/me/transactions")
+                    .hasRole("USER")
+                    .requestMatchers(
+                        HttpMethod.GET, "/api/v1/portfolio", "/api/v1/portfolio/holdings")
+                    .hasRole("USER")
+                    .requestMatchers(
+                        HttpMethod.HEAD, "/api/v1/portfolio", "/api/v1/portfolio/holdings")
+                    .hasRole("USER")
+                    .requestMatchers(HttpMethod.GET, "/api/v1/dividends")
+                    .hasRole("USER")
+                    .requestMatchers(HttpMethod.HEAD, "/api/v1/dividends")
+                    .hasRole("USER")
                     .anyRequest()
                     .authenticated())
         .build();

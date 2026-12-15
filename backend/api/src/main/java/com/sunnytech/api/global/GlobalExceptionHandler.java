@@ -19,6 +19,23 @@ class GlobalExceptionHandler {
     return response(ErrorCode.INVALID_REQUEST);
   }
 
+  @ExceptionHandler({
+    MissingServletRequestParameterException.class,
+    MethodArgumentTypeMismatchException.class
+  })
+  ResponseEntity<ErrorResponse> handleBindingError(Exception exception, HandlerMethod handler)
+      throws Exception {
+    // Only these read APIs define INVALID_PERIOD for request binding failures.
+    return switch (handler.getBeanType().getPackageName()) {
+      case "com.sunnytech.api.generation.controller", "com.sunnytech.api.revenue.controller" ->
+          response(ErrorCode.INVALID_PERIOD);
+      case "com.sunnytech.api.tradingstatus.controller",
+              "com.sunnytech.api.settlement.controller" ->
+          response(ErrorCode.INVALID_REQUEST);
+      default -> throw exception;
+    };
+  }
+
   private ResponseEntity<ErrorResponse> response(ErrorCode code) {
     return ResponseEntity.status(code.status())
         .body(new ErrorResponse(code.name(), code.message()));

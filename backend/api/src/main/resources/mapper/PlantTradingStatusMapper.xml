@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunnytech.api.tradingstatus.repository.PlantTradingStatusMapper">
+  <select id="lockPlant" resultType="com.sunnytech.api.tradingstatus.repository.PlantTradingStatusMapper$Plant">
+    SELECT current_version, operation_start_date, operation_end_date, issued_at, updated_at,
+           admin_trading_status, admin_status_updated_at
+    FROM plant WHERE id = #{plantId} FOR UPDATE
+  </select>
+  <select id="findPrice" resultType="com.sunnytech.api.tradingstatus.repository.PlantTradingStatusMapper$Price">
+    SELECT version, valuation_id, unit_price_krw, trading_status, effective_at, valid_until_at
+    FROM plant_price WHERE plant_id = #{plantId} AND version = #{version}
+  </select>
+  <update id="initAdminStatus">
+    UPDATE plant
+    SET admin_trading_status = COALESCE(admin_trading_status, #{status}),
+        admin_status_updated_at = COALESCE(admin_status_updated_at, #{initialUpdatedAt}),
+        updated_at = updated_at
+    WHERE id = #{plantId}
+  </update>
+  <insert id="insertHistory">
+    INSERT INTO plant_trading_status_history
+      (plant_id, previous_status, status, reason, price_version, changed_at)
+    VALUES (#{plantId}, #{previousStatus}, #{status}, #{reason}, #{version}, #{now})
+  </insert>
+  <update id="updateAdminStatus">
+    UPDATE plant SET admin_trading_status = #{status}, admin_status_updated_at = #{now},
+                     updated_at = #{now}
+    WHERE id = #{plantId}
+  </update>
+</mapper>

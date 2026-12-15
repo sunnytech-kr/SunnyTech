@@ -1,6 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.sunnytech.api.account.repository.AccountMapper">
+    <resultMap id="virtualAccountResponse" type="com.sunnytech.api.account.dto.VirtualAccountResponse">
+        <constructor>
+            <idArg column="id" javaType="_long"/>
+            <arg column="initial_cash_krw" javaType="_long"/>
+            <arg column="balance_krw" javaType="_long"/>
+            <arg column="currency" javaType="string"/>
+        </constructor>
+    </resultMap>
+
+    <select id="findUserAccount" resultMap="virtualAccountResponse">
+        SELECT id, initial_cash_krw, balance_krw, 'KRW' AS currency
+        FROM account
+        WHERE member_id = #{memberId} AND kind = 'USER'
+    </select>
+
     <insert id="insertUserAccount" useGeneratedKeys="true" keyProperty="key.id" keyColumn="id">
         INSERT INTO account (member_id, kind, initial_cash_krw, balance_krw, created_at, updated_at)
         VALUES (#{memberId}, 'USER', 0, 0, #{now}, #{now})

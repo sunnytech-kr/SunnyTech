@@ -51,9 +51,10 @@ class MemberLogoutIntegrationTest {
   @Autowired private ObjectMapper json;
   @Autowired private JdbcTemplate jdbc;
 
-  @Test
+  @ParameterizedTest
+  @ValueSource(strings = {"USER", "ADMIN"})
   @Sql("/db/member-login-h2.sql")
-  void loginSessionCannotBeUsedAfterLogout() throws Exception {
+  void loginSessionIdentifiesCurrentMemberUntilLogout(String role) throws Exception {
     String email = "logout@example.com";
     String password = "Example123!";
     jdbc.update(
@@ -61,7 +62,7 @@ class MemberLogoutIntegrationTest {
         1L,
         email,
         new BCryptPasswordEncoder().encode(password),
-        "USER",
+        role,
         "ACTIVE");
     var csrf = mvc.perform(get("/api/v1/csrf")).andExpect(status().isOk()).andReturn();
     var loginToken = json.readTree(csrf.getResponse().getContentAsString());
@@ -78,6 +79,13 @@ class MemberLogoutIntegrationTest {
                         .toString()))
         .andExpect(status().isOk());
 
+    mvc.perform(get("/api/v1/members/me").session(session))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", "no-store"))
+        .andExpect(jsonPath("$.memberId").value(1))
+        .andExpect(jsonPath("$.email").value(email))
+        .andExpect(jsonPath("$.role").value(role));
+
     var refreshed =
         mvc.perform(get("/api/v1/csrf").session(session)).andExpect(status().isOk()).andReturn();
     var logoutToken = json.readTree(refreshed.getResponse().getContentAsString());
@@ -92,6 +100,16 @@ class MemberLogoutIntegrationTest {
     assertThat(session.isInvalid()).isTrue();
     mvc.perform(delete(PATH).cookie(new Cookie("JSESSIONID", oldSessionId)))
         .andExpect(status().isUnauthorized());
+    mvc.perform(get("/api/v1/members/me").cookie(new Cookie("JSESSIONID", oldSessionId)))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+  }
+
+  @Test
+  void currentMemberRequiresSession() throws Exception {
+    mvc.perform(get("/api/v1/members/me"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
   }
 
   @ParameterizedTest

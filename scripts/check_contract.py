@@ -19,6 +19,9 @@ def check_example(schema, example):
         field = properties[name]
         if value is None and field.get("nullable"):
             continue
+        if field["type"] == "object":
+            check_example(field, value)
+            continue
         if field["type"] == "array" and isinstance(value, list):
             for item in value:
                 check_example(field["items"], item)

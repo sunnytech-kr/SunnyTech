@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunnytech.api.issuance.repository.PlantIssuanceMapper">
+    <select id="lockPlant" resultType="com.sunnytech.api.issuance.repository.PlantIssuanceMapper$Plant">
+        SELECT target_initial_price_krw, discount_rate_pct, operation_start_date, operation_end_date,
+               issued_at
+        FROM plant
+        WHERE id = #{plantId}
+        FOR UPDATE
+    </select>
+
+    <select id="findValuation" resultType="com.sunnytech.api.issuance.repository.PlantIssuanceMapper$Valuation">
+        SELECT v.id, v.estimated_plant_value_krw
+        FROM valuation v
+        JOIN plant p ON p.id = v.plant_id
+        JOIN forecast f ON f.id = v.forecast_id AND f.plant_id = v.plant_id
+        WHERE v.plant_id = #{plantId}
+          AND v.valuation_status = 'SUCCESS'
+          AND v.valued_at IS NOT NULL
+          AND v.discount_rate_pct = p.discount_rate_pct
+          AND f.horizon_months = 12
+          AND DAYOFMONTH(f.start_month) = 1
+          AND f.horizon_months = (
+              SELECT COUNT(*)
+              FROM forecast_month fm
+              WHERE fm.forecast_id = f.id
+                AND fm.target_month >= f.start_month
+                AND fm.target_month &lt; TIMESTAMPADD(MONTH, f.horizon_months, f.start_month)
+                AND DAYOFMONTH(fm.target_month) = 1
+          )
+        ORDER BY v.valued_at DESC, v.id DESC
+        LIMIT 1
+    </select>
+
+    <insert id="insertAccount" useGeneratedKeys="true" keyProperty="key.id" keyColumn="id">
+        INSERT INTO account (plant_id, kind, initial_cash_krw, balance_krw, created_at, updated_at)
+        VALUES (#{plantId}, #{kind}, #{balance}, #{balance}, #{now}, #{now})
+    </insert>
+
+    <insert id="insertHolding">
+        INSERT INTO holding (account_id, plant_id, quantity, acquisition_cost_krw, updated_at)
+        VALUES (#{accountId}, #{plantId}, #{units}, 0, #{now})
+    </insert>
+
+    <insert id="insertIssueEvent" useGeneratedKeys="true" keyProperty="key.id" keyColumn="id">
+        INSERT INTO ledger_event (kind, issued_plant_id, created_at)
+        VALUES ('ISSUE', #{plantId}, #{now})
+    </insert>
+
+    <insert id="insertUnitEntry">
+        INSERT INTO unit_entry (event_id, account_id, plant_id, delta_units, quantity_after, created_at)
+        VALUES (#{eventId}, #{accountId}, #{plantId}, #{units}, #{units}, #{now})
+    </insert>
+
+    <insert id="insertFundingEvent" useGeneratedKeys="true" keyProperty="key.id" keyColumn="id">
+        INSERT INTO ledger_event (kind, funded_account_id, created_at)
+        VALUES ('TRADING_FUNDING', #{accountId}, #{now})
+    </insert>
+
+    <insert id="insertCashEntry">
+        INSERT INTO cash_entry (event_id, account_id, delta_krw, balance_after_krw, created_at)
+        VALUES (#{eventId}, #{accountId}, #{amount}, #{amount}, #{now})
+    </insert>
+
+    <insert id="insertPrice">
+        INSERT INTO plant_price (plant_id, version, valuation_id, unit_price_krw, trading_status,
+                                 change_reason, effective_at)
+        VALUES (#{plantId}, 'v1', #{valuationId}, #{price}, 'ACTIVE', 'INITIAL_ISSUANCE', #{now})
+    </insert>
+
+    <update id="markIssued">
+        UPDATE plant
+        SET total_issued_units = #{units}, current_version = 'v1', operation_status = 'ACTIVE',
+            issued_at = #{now}, last_trade_seq = 0, updated_at = #{now}
+        WHERE id = #{plantId}
+    </update>
+</mapper>
