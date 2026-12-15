@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunnytech.api.settlement.repository.SettlementRunRequestMapper">
+  <resultMap id="plant" type="com.sunnytech.api.settlement.repository.SettlementRunRequestMapper$Plant">
+    <constructor>
+      <arg column="issued_at" javaType="java.time.LocalDateTime"/>
+      <arg column="market_region" javaType="string"/>
+      <arg column="rec_weight" javaType="java.math.BigDecimal"/>
+      <arg column="monthly_cost_krw" javaType="long"/>
+    </constructor>
+  </resultMap>
+  <resultMap id="settlement" type="com.sunnytech.api.settlement.repository.SettlementRunRequestMapper$Settlement">
+    <constructor>
+      <idArg column="id" javaType="_long"/>
+      <arg column="period_start_at" javaType="java.time.LocalDateTime"/>
+      <arg column="period_end_at" javaType="java.time.LocalDateTime"/>
+      <arg column="status" javaType="string"/>
+      <arg column="snapshot_fixed_at" javaType="java.time.LocalDateTime"/>
+    </constructor>
+  </resultMap>
+  <resultMap id="run" type="com.sunnytech.api.settlement.repository.SettlementRunRequestMapper$Run">
+    <constructor>
+      <idArg column="id" javaType="_long"/>
+      <arg column="status" javaType="string"/>
+      <arg column="active_range_key" javaType="string"/>
+      <arg column="job_execution_id" javaType="long"/>
+      <arg column="started_at" javaType="java.time.LocalDateTime"/>
+    </constructor>
+  </resultMap>
+  <resultMap id="coverage" type="com.sunnytech.api.settlement.repository.SettlementRunRequestMapper$Coverage">
+    <constructor>
+      <arg column="generation_hours" javaType="_long"/>
+      <arg column="smp_hours" javaType="_long"/>
+      <arg column="generation_kwh" javaType="java.math.BigDecimal"/>
+      <arg column="rec_days" javaType="_long"/>
+      <arg column="rec_volume" javaType="java.math.BigDecimal"/>
+    </constructor>
+  </resultMap>
+
+  <select id="lockPlant" resultMap="plant">
+    SELECT issued_at, market_region, rec_weight, monthly_cost_krw
+    FROM plant WHERE id = #{plantId} FOR UPDATE
+  </select>
+
+  <select id="currentUtcTime" resultType="java.time.LocalDateTime">
+    SELECT UTC_TIMESTAMP(6)
+  </select>
+
+  <select id="lockSettlement" resultMap="settlement">
+    SELECT id, period_start_at, period_end_at, status, snapshot_fixed_at
+    FROM settlement WHERE plant_id = #{plantId} AND settlement_month = #{month}
+    FOR UPDATE
+  </select>
+
+  <select id="findCutoffSequence" resultType="long">
+    SELECT COALESCE(MAX(trade_seq), 0)
+    FROM trade WHERE plant_id = #{plantId} AND executed_at &lt; #{endAt}
+  </select>
+
+  <insert id="insertSettlement" useGeneratedKeys="true" keyProperty="id.id" keyColumn="id">
+    INSERT INTO settlement (plant_id, settlement_month, period_start_at, period_end_at,
+                            settlement_duration_seconds, cutoff_trade_seq, status, created_at)
+    VALUES (#{plantId}, #{month}, #{startAt}, #{endAt}, #{seconds}, #{cutoff}, 'WAITING_DATA', #{now})
+  </insert>
+
+  <select id="latestRun" resultMap="run">
+    SELECT id, status, active_range_key, job_execution_id, started_at FROM operation_log
+    WHERE settlement_id = #{settlementId} AND operation_type = 'SETTLEMENT_RUN'
+    ORDER BY id DESC LIMIT 1
+  </select>
+
+  <select id="coverage" resultMap="coverage">
+    SELECT generation.generation_hours, smp.smp_hours, generation.generation_kwh,
+           rec.rec_days, rec.rec_volume
+    FROM (
+      SELECT COUNT(*) AS generation_hours, COALESCE(SUM(generation_kwh), 0) AS generation_kwh
+      FROM generation_hourly
+      WHERE plant_id = #{plantId} AND data_status = 'COMPLETE' AND generation_kwh IS NOT NULL
+        AND hour_at &gt;= #{fromHour} AND hour_at &lt; #{toHour}
+        AND MINUTE(hour_at) = 0 AND SECOND(hour_at) = 0
+    ) generation
+    CROSS JOIN (
+      SELECT COUNT(*) AS smp_hours
+      FROM smp_hourly
+      WHERE market_region = #{region} AND data_status = 'COMPLETE' AND price_krw_per_kwh IS NOT NULL
+        AND hour_at &gt;= #{fromHour} AND hour_at &lt; #{toHour}
+        AND MINUTE(hour_at) = 0 AND SECOND(hour_at) = 0
+    ) smp
+    CROSS JOIN (
+      SELECT COUNT(*) AS rec_days, COALESCE(SUM(trade_volume), 0) AS rec_volume
+      FROM rec_daily
+      WHERE market_region = #{region} AND data_status = 'COMPLETE'
+        AND trade_date &gt;= #{fromDay} AND trade_date &lt; #{toDay}
+        AND (trade_volume = 0 OR (trade_volume &gt; 0 AND average_price_krw IS NOT NULL))
+    ) rec
+  </select>
+
+  <update id="waitForData">
+    UPDATE settlement SET status = 'WAITING_DATA', missing_sources_json = #{sources}
+    WHERE id = #{settlementId}
+  </update>
+
+  <update id="markProcessing">
+    UPDATE settlement SET status = 'PROCESSING', missing_sources_json = NULL
+    WHERE id = #{settlementId}
+  </update>
+
+  <update id="updatePeriodStart">
+    UPDATE settlement SET period_start_at = #{startAt}, settlement_duration_seconds = #{seconds}
+    WHERE id = #{settlementId}
+  </update>
+
+  <update id="markNoDividend">
+    UPDATE settlement
+    SET status = 'NO_DIVIDEND', period_start_at = #{startAt}, settlement_duration_seconds = 0,
+        missing_sources_json = NULL, completed_at = #{now}
+    WHERE id = #{settlementId}
+  </update>
+
+  <insert id="enqueue" useGeneratedKeys="true" keyProperty="id.id" keyColumn="id">
+    INSERT INTO operation_log (member_id, settlement_id, operation_type, active_range_key, status, requested_at)
+    VALUES (#{memberId}, #{settlementId}, 'SETTLEMENT_RUN', #{activeKey}, 'QUEUED', #{now})
+  </insert>
+</mapper>
