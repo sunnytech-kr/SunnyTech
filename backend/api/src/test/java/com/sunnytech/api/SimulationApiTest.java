@@ -156,6 +156,23 @@ class SimulationApiTest {
   }
 
   @Test
+  void refusesBeforeOperation() throws Exception {
+    db.update("UPDATE plant SET operation_start_date='2027-02-01'");
+    mvc.perform(request("\"quantity\":1,\"holdingMonths\":1,\"assumedSellPriceKrw\":10000"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_HORIZON"));
+    verifyNoInteractions(forecasts);
+  }
+
+  @Test
+  void allowsFirstOperatingDay() throws Exception {
+    db.update("UPDATE plant SET operation_start_date='2027-01-16'");
+    forecast(2, 2);
+    mvc.perform(request("\"quantity\":1,\"holdingMonths\":1,\"assumedSellPriceKrw\":10000"))
+        .andExpect(status().isOk());
+  }
+
+  @Test
   void refusesOutOfOperationHorizon() throws Exception {
     String fields = "\"quantity\":1,\"holdingMonths\":3,\"assumedSellPriceKrw\":20000";
     db.update("UPDATE plant SET operation_end_date='2027-04-15'");

@@ -102,7 +102,8 @@ public class SimulationService {
       throw new BusinessException(ErrorCode.PRICE_UNAVAILABLE);
     if (p.validUntilAt() != null && !start.isBefore(KoreanTime.fromUtc(p.validUntilAt())))
       throw new BusinessException(ErrorCode.PRICE_EXPIRED);
-    if ("ENDED".equals(p.operationStatus())
+    if ((p.operationStartDate() != null && start.toLocalDate().isBefore(p.operationStartDate()))
+        || "ENDED".equals(p.operationStatus())
         || "CLOSED".equals(p.operationStatus())
         || p.operationEndDate() != null
             && end.minusSeconds(1).toLocalDate().isAfter(p.operationEndDate()))

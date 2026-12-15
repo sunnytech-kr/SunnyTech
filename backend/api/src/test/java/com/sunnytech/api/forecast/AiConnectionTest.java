@@ -37,6 +37,7 @@ class AiConnectionTest {
                       BigDecimal.valueOf(120000),
                       BigDecimal.valueOf(700000),
                       BigDecimal.TEN,
+                      m.lengthOfMonth(),
                       0);
                 })
             .toList();

@@ -59,6 +59,9 @@ class ForecastServiceTest {
             + " ('NATIONAL','2025-02-01',60000,3,'COMPLETE','2025-03-01',NULL),"
             + " ('JEJU','2025-02-01',90000,10,'COMPLETE','2025-03-01',NULL),"
             + " ('NATIONAL','2025-02-15',70000,1,'COMPLETE','2025-03-01',NULL)");
+    db.update(
+        "INSERT INTO rec_daily SELECT 'NATIONAL',DATEADD('DAY',X,DATE '2025-02-01'),"
+            + "NULL,0,'COMPLETE','2025-03-01',NULL FROM SYSTEM_RANGE(1,27) WHERE X<>14");
     var factory = new SqlSessionFactoryBean();
     factory.setDataSource(source);
     factory.setMapperLocations(new ClassPathResource("mapper/ForecastHistoryMapper.xml"));
@@ -86,6 +89,16 @@ class ForecastServiceTest {
         .put("estimatedGenerationKwh", 1344)
         .put("estimatedSmpPriceKrwPerKwh", 175)
         .put("estimatedRecPriceKrwPerRec", 62500);
+  }
+
+  @Test
+  void rejectsMissingOrUnpublishedRecDaysBeforeCallingAi() {
+    db.update("UPDATE rec_daily SET published_at='2026-02-03' WHERE trade_date='2025-02-28'");
+    assertThat(service.history(1, CUTOFF)).isEmpty();
+    db.update("DELETE FROM rec_daily WHERE trade_date>'2025-02-01'");
+    assertThatThrownBy(() -> service.forecast(1, CUTOFF, START, 1))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(request.isEmpty()).isTrue();
   }
 
   @Test

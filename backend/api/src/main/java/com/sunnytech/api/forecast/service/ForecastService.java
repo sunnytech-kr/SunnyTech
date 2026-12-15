@@ -100,6 +100,7 @@ public class ForecastService {
       generation.add(new Generation(month.toString(), total.kwh(), "COMPLETE"));
       if (total.pricedHours() != total.hours()
           || total.kwh().signum() == 0
+          || total.recDays() != month.lengthOfMonth()
           || total.invalidDays() != 0
           || total.volume() == null
           || total.volume().signum() <= 0) continue;
