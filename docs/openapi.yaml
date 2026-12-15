@@ -1815,6 +1815,554 @@
         }
       }
     },
+    "/api/v1/admin/data/imports": {
+      "post": {
+        "operationId": "startDataImport",
+        "summary": "ADM-06 공공데이터 수집 실행",
+        "description": "ADMIN. KST 시작일 포함, 종료일 제외. 완료된 날짜만 최대 5년. 동일 원천·기간 진행 중인 요청은 기존 실행을 반환한다.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "dataSource": {
+                    "type": "string",
+                    "enum": [
+                      "GENERATION",
+                      "SMP",
+                      "REC"
+                    ]
+                  },
+                  "from": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "to": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "importMethod": {
+                    "type": "string",
+                    "enum": [
+                      "API",
+                      "FILE"
+                    ]
+                  },
+                  "fileId": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+                    "description": "FILE일 때만 필수. 서버 등록 ID만 허용한다."
+                  }
+                },
+                "required": [
+                  "dataSource",
+                  "from",
+                  "to",
+                  "importMethod"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "dataSource": "REC",
+                "from": "2024-01-01",
+                "to": "2026-12-02",
+                "importMethod": "API"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "INVALID_REQUEST / INVALID_PERIOD",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST",
+                        "INVALID_PERIOD"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "code": "INVALID_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "UNAUTHORIZED"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "code": "UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN / INVALID_CSRF_TOKEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "FORBIDDEN",
+                        "INVALID_CSRF_TOKEN"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "code": "FORBIDDEN"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_SERVER_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_SERVER_ERROR"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "code": "INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "접수 또는 진행 중",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "importId": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 1
+                    },
+                    "dataSource": {
+                      "type": "string",
+                      "enum": [
+                        "GENERATION",
+                        "SMP",
+                        "REC"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "QUEUED",
+                        "PROCESSING",
+                        "COMPLETED",
+                        "PARTIAL_FAILED",
+                        "FAILED"
+                      ]
+                    },
+                    "requestedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "importId",
+                    "dataSource",
+                    "status",
+                    "requestedAt"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "importId": 1,
+                  "dataSource": "REC",
+                  "status": "QUEUED",
+                  "requestedAt": "2026-12-02T10:00:00+09:00"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DATA_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "DATA_UNAVAILABLE"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "code": "DATA_UNAVAILABLE"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/data/imports/{importId}": {
+      "get": {
+        "operationId": "getDataImport",
+        "summary": "ADM-07 데이터 수집 결과",
+        "description": "ADMIN. 해당 실행의 반영 건수와 오류 상태. 처리 중 미확정 건수는 0.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "importId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "code": "INVALID_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "UNAUTHORIZED"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "code": "UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "FORBIDDEN"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "code": "FORBIDDEN"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_SERVER_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_SERVER_ERROR"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "code": "INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "수집 상태",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "importId": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 1
+                    },
+                    "dataSource": {
+                      "type": "string",
+                      "enum": [
+                        "GENERATION",
+                        "SMP",
+                        "REC"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "QUEUED",
+                        "PROCESSING",
+                        "COMPLETED",
+                        "PARTIAL_FAILED",
+                        "FAILED"
+                      ]
+                    },
+                    "totalRecords": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 0
+                    },
+                    "insertedRecords": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 0
+                    },
+                    "updatedRecords": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 0
+                    },
+                    "skippedRecords": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 0
+                    },
+                    "failedRecords": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 0
+                    },
+                    "startedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "completedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "failureCode": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "importId",
+                    "dataSource",
+                    "status",
+                    "totalRecords",
+                    "insertedRecords",
+                    "updatedRecords",
+                    "skippedRecords",
+                    "failedRecords",
+                    "startedAt",
+                    "completedAt",
+                    "failureCode"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "importId": 1,
+                  "dataSource": "REC",
+                  "status": "COMPLETED",
+                  "totalRecords": 300,
+                  "insertedRecords": 280,
+                  "updatedRecords": 10,
+                  "skippedRecords": 10,
+                  "failedRecords": 0,
+                  "startedAt": "2026-12-02T10:00:00+09:00",
+                  "completedAt": "2026-12-02T10:00:30+09:00",
+                  "failureCode": null
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "IMPORT_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "IMPORT_NOT_FOUND"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "code": "IMPORT_NOT_FOUND"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/plants": {
       "post": {
         "operationId": "registerPlant",

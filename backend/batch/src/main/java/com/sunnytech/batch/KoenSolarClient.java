@@ -30,6 +30,8 @@ final class KoenSolarClient {
     String day = date.format(DateTimeFormatter.BASIC_ISO_DATE);
     List<BigDecimal> match = null;
     for (int page = 1; ; page++) {
+      if (page > 1000) throw new IOException("KOEN page limit exceeded");
+      Thread.sleep(250);
       URI uri =
           URI.create(
               ENDPOINT

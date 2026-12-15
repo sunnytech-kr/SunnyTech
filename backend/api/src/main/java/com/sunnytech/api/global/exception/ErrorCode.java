@@ -3,6 +3,9 @@ package com.sunnytech.api.global.exception;
 import org.springframework.http.HttpStatus;
 
 public enum ErrorCode {
+  DATA_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),
+  IMPORT_NOT_FOUND(HttpStatus.NOT_FOUND),
+  INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR),
   INVALID_PERIOD(HttpStatus.BAD_REQUEST),
   INVALID_PLANT_ID(HttpStatus.BAD_REQUEST),
   INVALID_SETTLEMENT_MONTH(HttpStatus.BAD_REQUEST),

@@ -50,3 +50,5 @@ API는 `generation`, `revenue`처럼 도메인별로 나눈다. 각 도메인 �
 두 모듈의 ArchUnit 테스트는 `backend/`에서 `./gradlew :api:test :batch:test`로 실행한다. 코드 의존 방향은 이 테스트에서 검증한다. 트랜잭션 원자성, 재시도 시 원장 중복 방지, 잔액·보유량 정합성은 [금융 규칙](BUSINESS_RULES.md)에 따른 시나리오 테스트로 검증한다.
 
 `backend/`에서 `./gradlew :api:bootJar :batch:bootJar`로 독립 실행 JAR을 만든다. 개발 시 API는 `./gradlew :api:bootRun`으로 시작한다. 배치는 MySQL 접속 환경 변수 `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`와 Batch 메타데이터 테이블을 준비한 뒤 `./gradlew :batch:bootRun`으로 시작한다. 팀 로컬 DB는 [MySQL Compose 실행 안내](../infra/mysql/README.md)에 따라 준비한다. 업무 테이블의 컬럼과 관계는 [최종 ERD](ERD.md), 발전량 수집 절차는 [남동발전 배치 안내](../backend/batch/KOEN.md)에 있다.
+
+관리자 수집 API와 수집 작업자 실행 방법은 [공공데이터 수집](../backend/batch/IMPORTS.md)을 따른다.

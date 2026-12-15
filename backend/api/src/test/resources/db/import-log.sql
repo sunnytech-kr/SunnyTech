@@ -1,0 +1,23 @@
+CREATE TABLE operation_log (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    member_id BIGINT,
+    settlement_id BIGINT,
+    job_execution_id BIGINT UNIQUE,
+    operation_type VARCHAR(48) NOT NULL,
+    data_source VARCHAR(32),
+    mode VARCHAR(32),
+    from_date DATE,
+    to_date DATE,
+    active_range_key VARCHAR(255) UNIQUE,
+    source_manifest_json JSON,
+    request_json JSON,
+    result_json JSON,
+    status VARCHAR(32) NOT NULL,
+    failure_code VARCHAR(64),
+    error_message TEXT,
+    requested_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    started_at DATETIME(6),
+    completed_at DATETIME(6),
+    FOREIGN KEY (member_id) REFERENCES member(id),
+    FOREIGN KEY (settlement_id) REFERENCES settlement(id)
+);

@@ -270,7 +270,7 @@ class SettlementBatchTest {
           "INSERT INTO smp_hourly VALUES('SEOUL',?,0,101,'COMPLETE')", firstHour.plusHours(hour));
     }
     jdbc.update("UPDATE rec_daily SET average_price_krw=0,trade_volume=2");
-    jdbc.update("INSERT INTO rec_daily VALUES('SEOUL','2026-11-29',1,1,103,'COMPLETE')");
+    jdbc.update("INSERT INTO rec_daily VALUES('NATIONAL','2026-11-29',1,1,103,'COMPLETE')");
 
     fixture.runner.run(new DefaultApplicationArguments());
 

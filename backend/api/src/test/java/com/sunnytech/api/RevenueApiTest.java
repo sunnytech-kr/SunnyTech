@@ -41,7 +41,8 @@ class RevenueApiTest {
         """
         INSERT INTO rec_daily VALUES
           ('LAND','2026-08-01',1000,1,'COMPLETE'),
-          ('LAND','2026-08-20',2000,3,'COMPLETE'),
+          ('LAND','2026-08-20',9999,5,'COMPLETE'),
+          ('NATIONAL','2026-08-20',2000,3,'COMPLETE'),
           ('LAND','2026-09-01',6000,10,'COMPLETE'),
           ('JEJU','2026-08-20',5000,100,'COMPLETE')
         """);

@@ -251,7 +251,8 @@ class SettlementRunRequestIntegrationTest {
     var hour = LocalDateTime.of(2000, 1, 31, 23, 0);
     db.update("INSERT INTO generation_hourly VALUES (1,?,2,'COMPLETE')", hour);
     db.update("INSERT INTO smp_hourly VALUES ('R',?,100,'COMPLETE')", hour);
-    db.update("INSERT INTO rec_daily VALUES ('R',?,100,1,'COMPLETE')", LocalDate.of(2000, 1, 31));
+    db.update(
+        "INSERT INTO rec_daily VALUES ('NATIONAL',?,100,1,'COMPLETE')", LocalDate.of(2000, 1, 31));
   }
 
   private static MockHttpServletRequestBuilder authorized(
