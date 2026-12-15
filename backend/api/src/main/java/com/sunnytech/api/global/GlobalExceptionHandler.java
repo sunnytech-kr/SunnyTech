@@ -33,7 +33,8 @@ class GlobalExceptionHandler {
       case "com.sunnytech.api.generation.controller", "com.sunnytech.api.revenue.controller" ->
           response(ErrorCode.INVALID_PERIOD);
       case "com.sunnytech.api.plant.controller" -> response(ErrorCode.INVALID_PLANT_ID);
-      case "com.sunnytech.api.tradingstatus.controller",
+      case "com.sunnytech.api.plantadmin.controller",
+              "com.sunnytech.api.tradingstatus.controller",
               "com.sunnytech.api.settlement.controller" ->
           response(ErrorCode.INVALID_REQUEST);
       default -> throw exception;

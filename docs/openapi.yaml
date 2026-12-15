@@ -1815,6 +1815,736 @@
         }
       }
     },
+    "/api/v1/admin/plants": {
+      "post": {
+        "operationId": "registerPlant",
+        "summary": "ADM-01 발전소 등록",
+        "description": "ADMIN. 원천 코드와 설비 ID 조합은 고유하다. KOEN은 ippt:hogi를 사용한다. 종료일은 시작일 이후이며 미발행 상태로 등록한다.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "등록 완료",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "plantId",
+                    "status",
+                    "createdAt"
+                  ],
+                  "properties": {
+                    "plantId": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 1
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "DRAFT"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                },
+                "example": {
+                  "plantId": 1,
+                  "status": "DRAFT",
+                  "createdAt": "2026-12-02T09:00:00+09:00"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                },
+                "example": {
+                  "code": "INVALID_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "UNAUTHORIZED"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                },
+                "example": {
+                  "code": "UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN / INVALID_CSRF_TOKEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "FORBIDDEN",
+                        "INVALID_CSRF_TOKEN"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                },
+                "example": {
+                  "code": "FORBIDDEN"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "DUPLICATE_PLANT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "DUPLICATE_PLANT"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                },
+                "example": {
+                  "code": "DUPLICATE_PLANT"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "region",
+                  "capacityKw",
+                  "sourceCode",
+                  "externalId",
+                  "marketRegion",
+                  "operationStartDate",
+                  "operationEndDate",
+                  "recWeight",
+                  "monthlyOperatingCostKrw"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "description": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "region": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "capacityKw": {
+                    "type": "number",
+                    "minimum": 1e-06,
+                    "multipleOf": 1e-06
+                  },
+                  "sourceCode": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "externalId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "marketRegion": {
+                    "type": "string",
+                    "enum": [
+                      "MAINLAND",
+                      "JEJU"
+                    ]
+                  },
+                  "operationStartDate": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "operationEndDate": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "targetInitialPriceKrw": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1,
+                    "default": 10000
+                  },
+                  "discountRatePct": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 999999.999999,
+                    "multipleOf": 1e-06,
+                    "default": 8
+                  },
+                  "recWeight": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 999999.999999,
+                    "multipleOf": 1e-06
+                  },
+                  "monthlyOperatingCostKrw": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 0
+                  }
+                }
+              },
+              "example": {
+                "name": "써니솔라 1호",
+                "description": "공개 발전실적 기반 가상 발전소",
+                "region": "JEONNAM",
+                "capacityKw": 100,
+                "sourceCode": "PUBLIC_GENERATION",
+                "externalId": "source-plant-01",
+                "marketRegion": "MAINLAND",
+                "operationStartDate": "2026-11-01",
+                "operationEndDate": "2046-11-01",
+                "targetInitialPriceKrw": 10000,
+                "discountRatePct": 8,
+                "recWeight": 1,
+                "monthlyOperatingCostKrw": 300000
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/plants/{plantId}": {
+      "patch": {
+        "operationId": "updatePlant",
+        "summary": "ADM-02 발전소 수정",
+        "description": "ADMIN. 이름, 설명, 지역과 발행 전 운영비만 수정한다. 설명은 null로 지울 수 있다. 발행 후 제한 항목이 있으면 요청 전체를 거절한다.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "header"
+          },
+          {
+            "name": "plantId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "수정 완료",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "plantId",
+                    "description",
+                    "monthlyOperatingCostKrw",
+                    "updatedAt"
+                  ],
+                  "properties": {
+                    "plantId": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 1
+                    },
+                    "description": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "monthlyOperatingCostKrw": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                },
+                "example": {
+                  "plantId": 1,
+                  "description": "발전소 소개 정보 수정",
+                  "monthlyOperatingCostKrw": 350000,
+                  "updatedAt": "2026-12-02T10:00:00+09:00"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                },
+                "example": {
+                  "code": "INVALID_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "UNAUTHORIZED"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                },
+                "example": {
+                  "code": "UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN / INVALID_CSRF_TOKEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "FORBIDDEN",
+                        "INVALID_CSRF_TOKEN"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                },
+                "example": {
+                  "code": "FORBIDDEN"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ALREADY_ISSUED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "ALREADY_ISSUED"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                },
+                "example": {
+                  "code": "ALREADY_ISSUED"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PLANT_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "PLANT_NOT_FOUND"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                },
+                "example": {
+                  "code": "PLANT_NOT_FOUND"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "minProperties": 1,
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "description": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "region": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "monthlyOperatingCostKrw": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 0
+                  }
+                }
+              },
+              "example": {
+                "description": "발전소 소개 정보 수정",
+                "monthlyOperatingCostKrw": 350000
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deletePlant",
+        "summary": "ADM-03 미발행 발전소 삭제",
+        "description": "ADMIN. 발행 이력이나 보존할 참조가 있는 경우 삭제하지 않는다.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "header"
+          },
+          {
+            "name": "plantId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "삭제 완료"
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                },
+                "example": {
+                  "code": "INVALID_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "UNAUTHORIZED"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                },
+                "example": {
+                  "code": "UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN / INVALID_CSRF_TOKEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "FORBIDDEN",
+                        "INVALID_CSRF_TOKEN"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                },
+                "example": {
+                  "code": "FORBIDDEN"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ALREADY_ISSUED / PLANT_HAS_DEPENDENCIES",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "ALREADY_ISSUED",
+                        "PLANT_HAS_DEPENDENCIES"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                },
+                "example": {
+                  "code": "ALREADY_ISSUED"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PLANT_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "PLANT_NOT_FOUND"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                },
+                "example": {
+                  "code": "PLANT_NOT_FOUND"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/plants/{plantId}/issuance": {
       "post": {
         "operationId": "issueInvestmentProduct",

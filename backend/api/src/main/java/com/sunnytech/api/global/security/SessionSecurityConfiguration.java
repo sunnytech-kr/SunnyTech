@@ -19,6 +19,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
@@ -65,6 +66,14 @@ public class SessionSecurityConfiguration {
     var logoutRequest =
         PathPatternRequestMatcher.withDefaults()
             .matcher(HttpMethod.DELETE, "/api/v1/sessions/current");
+    var plantAdminRequest =
+        new OrRequestMatcher(
+            PathPatternRequestMatcher.withDefaults()
+                .matcher(HttpMethod.POST, "/api/v1/admin/plants"),
+            PathPatternRequestMatcher.withDefaults()
+                .matcher(HttpMethod.PATCH, "/api/v1/admin/plants/{plantId}"),
+            PathPatternRequestMatcher.withDefaults()
+                .matcher(HttpMethod.DELETE, "/api/v1/admin/plants/{plantId}"));
     var issuanceRequest =
         PathPatternRequestMatcher.withDefaults()
             .matcher(HttpMethod.POST, "/api/v1/admin/plants/{plantId}/issuance");
@@ -94,6 +103,7 @@ public class SessionSecurityConfiguration {
                         // CSRF.
                         request ->
                             (logoutRequest.matches(request)
+                                    || plantAdminRequest.matches(request)
                                     || issuanceRequest.matches(request)
                                     || tradeRequest.matches(request)
                                     || settlementRunRequest.matches(request))
@@ -151,7 +161,7 @@ public class SessionSecurityConfiguration {
                     .hasRole("ADMIN")
                     .requestMatchers(settlementRunRequest)
                     .hasRole("ADMIN")
-                    .requestMatchers(issuanceRequest)
+                    .requestMatchers(plantAdminRequest, issuanceRequest)
                     .hasRole("ADMIN")
                     .requestMatchers(HttpMethod.GET, "/api/v1/admin/settlement-runs/*")
                     .hasRole("ADMIN")
