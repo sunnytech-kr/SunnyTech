@@ -8,3 +8,5 @@ backend/*/build/
 
 frontend/test-results/
 frontend/playwright-report/
+
+/infra/local/.env*
