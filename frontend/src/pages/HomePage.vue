@@ -1,23 +1,25 @@
 <script setup lang="ts">
-import { ChevronRight } from "@lucide/vue";
+import PlantCard from "@/features/plants/PlantCard.vue";
 const examples = [
   {
     id: 1,
     region: "전남 해남",
     name: "해남 햇살발전소",
     risk: "낮음",
-    yield: "6.4%",
+    annualYield: "6.4%",
     dividend: "640원",
+    price: "10,000원",
   },
   {
     id: 2,
     region: "제주 서부",
     name: "제주 햇살발전소",
     risk: "보통",
-    yield: "7.2%",
+    annualYield: "7.2%",
     dividend: "720원",
+    price: "10,000원",
   },
-];
+] as const;
 </script>
 <template>
   <section class="intro">
@@ -28,39 +30,64 @@ const examples = [
       <small>예상 수익과 변동 위험을 함께 비교하세요.</small>
     </div>
   </section>
-  <section class="products">
-    <div class="row">
-      <h2>투자상품 &nbsp;{{ examples.length }}</h2>
+  <section class="products" aria-label="투자상품 목록">
+    <div class="heading">
+      <h2>
+        투자상품 <span>{{ examples.length }}</span>
+      </h2>
       <small>모의투자 예시</small>
     </div>
-    <RouterLink
-      v-for="item in examples"
-      :key="item.id"
-      :to="'/plants/' + item.id"
-      class="card"
-    >
-      <div class="row">
-        <small>{{ item.region }} · 가상 태양광</small
-        ><small>예상 연 배당수익률</small>
-      </div>
-      <div class="row">
-        <h3>{{ item.name }}</h3>
-        <strong>{{ item.yield }}</strong>
-      </div>
-      <span class="risk" :class="{ medium: item.risk === '보통' }"
-        >변동성 {{ item.risk }}</span
-      >
-      <div class="row split">
-        <small>조각당 연 예상 배당</small><b>{{ item.dividend }}</b>
-      </div>
-      <div class="row">
-        <small>기준가 10,000원</small
-        ><span class="more">상세 보기 <ChevronRight :size="15" /></span>
-      </div>
-    </RouterLink>
+    <PlantCard v-for="item in examples" :key="item.id" v-bind="item" />
     <p class="note">
       예상 배당수익률은 확정 수익이 아닙니다.<br />가상 태양광의 모의투자
       예시입니다.
     </p>
   </section>
 </template>
+<style scoped>
+.intro {
+  padding: 20px var(--gutter) var(--space-4);
+  background: var(--sun-soft);
+}
+.summary {
+  margin-top: var(--space-5);
+  background: var(--deep);
+  color: white;
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  font-size: 13px;
+}
+.summary strong {
+  display: block;
+  font-size: 26px;
+  line-height: 1.25;
+  margin: 6px 0;
+  color: var(--sun);
+  letter-spacing: -0.025em;
+}
+.summary small {
+  font-size: 12px;
+}
+.products {
+  padding: var(--space-4) var(--gutter);
+  display: grid;
+  gap: var(--space-3);
+}
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.heading span {
+  margin-left: var(--space-1);
+}
+.heading small,
+.note {
+  font-size: 13px;
+  color: var(--muted);
+}
+.note {
+  line-height: 1.55;
+  margin: var(--space-1) var(--space-3) 0;
+}
+</style>

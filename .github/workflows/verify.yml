@@ -152,4 +152,11 @@ jobs:
       - run: npm run test
       - run: npm run build
       - run: npx playwright install --with-deps --only-shell chromium
+      - run: sudo apt-get install -y fonts-noto-cjk
       - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sunnytech-ui
+          path: frontend/test-results/screens/
+          if-no-files-found: error
