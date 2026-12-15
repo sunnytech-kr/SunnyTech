@@ -132,6 +132,7 @@ public class SessionSecurityConfiguration {
                         "/api/v1/plants",
                         "/api/v1/plants/*",
                         "/api/v1/plants/*/generation",
+                        "/api/v1/plants/*/prices",
                         "/api/v1/plants/*/revenue")
                     .permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/market/rec")
