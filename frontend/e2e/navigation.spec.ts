@@ -1,13 +1,22 @@
+import { fullScreen } from "./screen";
 import { test, expect, type Page } from "@playwright/test";
+import { example } from "./contract";
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/v1/accounts/me", (r) =>
+    r.fulfill({ json: example("/accounts/me") }),
+  );
+  await page.route("**/api/v1/accounts/me/transactions**", (r) =>
+    r.fulfill({ json: example("/accounts/me/transactions") }),
+  );
+});
 async function capture(page: Page, screen: string, width: number) {
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
     .toBe(width);
-  await page.screenshot({
-    path: "test-results/screens/" + screen + "-" + width + ".png",
-    fullPage: true,
-    animations: "disabled",
-  });
+  await fullScreen(
+    page,
+    "test-results/screens/" + screen + "-" + width + ".png",
+  );
 }
 
 for (const width of [360, 390]) {
@@ -16,6 +25,40 @@ for (const width of [360, 390]) {
     await page.route("**/api/v1/members/me", (r) =>
       r.fulfill({
         json: { memberId: 1, email: "demo@example.com", role: "USER" },
+      }),
+    );
+    for (const path of [
+      "/portfolio",
+      "/portfolio/holdings",
+      "/dividends",
+      "/trades",
+      "/plants/1/analysis",
+      "/plants/1/generation",
+      "/plants/1/prices",
+    ]) {
+      await page.route("**/api/v1" + path + "**", async (r) => {
+        if (new URL(r.request().url()).pathname !== "/api/v1" + path)
+          return r.fallback();
+        return r.fulfill({
+          json: example(path.replace("/plants/1/", "/plants/{plantId}/")),
+        });
+      });
+    }
+    const listing = example("/plants");
+    listing.items[0].name = "해남 햇살발전소";
+    listing.page = 2;
+    listing.totalPages = 3;
+    listing.totalElements = 41;
+    await page.route(/\/api\/v1\/plants(\?.*)?$/, (r) =>
+      r.fulfill({ json: listing }),
+    );
+    await page.route("**/api/v1/plants/1", (r) =>
+      r.fulfill({
+        json: {
+          ...example("/plants/{plantId}"),
+          validUntilAt: null,
+          name: "해남 햇살발전소",
+        },
       }),
     );
     await page.goto("/?page=2");
@@ -30,22 +73,22 @@ for (const width of [360, 390]) {
     await page
       .locator("header img")
       .evaluate((img: HTMLImageElement) => img.decode());
+    await expect(page.getByText("해남 햇살발전소").first()).toBeVisible();
     await capture(page, "home", width);
     for (const link of await page.locator("nav a").all()) {
       const rect = await link.boundingBox();
       expect(rect?.width).toBeGreaterThanOrEqual(44);
       expect(rect?.height).toBeGreaterThanOrEqual(44);
     }
-    await page.getByText("해남 햇살발전소").click();
+    await page.getByText("해남 햇살발전소").first().click();
     await expect(page).toHaveURL(/plants\/1$/);
     await page.reload();
     await expect(selected).toHaveText("상품");
-    await expect(page.locator("main a")).toHaveText([
-      "AI 분석",
-      "시간별 실적",
-      "투자 수익 시뮬레이션",
-    ]);
-    await capture(page, "plant", width);
+    await expect(page.locator("main")).toContainText("해남 햇살발전소");
+    await page.getByRole("button", { name: "조각 매수하기" }).click();
+    await expect(page.getByLabel("주문 수량", { exact: true })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/plants\/1$/);
     await page.goBack();
     await expect(page).toHaveURL(/page=2$/);
     for (const label of ["내 조각", "배당", "계정"]) {
@@ -53,6 +96,7 @@ for (const width of [360, 390]) {
       await expect(selected).toHaveText(label);
     }
     await expect(page.getByText("demo@example.com")).toBeVisible();
+    await expect(page.locator("main")).toContainText("9,981,200");
     await capture(page, "account", width);
     await page.goto("/missing");
     await expect(page.getByRole("heading")).toHaveText(
@@ -159,6 +203,9 @@ for (const width of [360, 390]) {
 }
 test("admin session checks", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.route("**/api/v1/admin/plants**", (r) =>
+    r.fulfill({ json: example("/admin/plants") }),
+  );
   let role = "guest";
   await page.route("**/api/v1/members/me", (r) =>
     role === "guest"
@@ -172,7 +219,9 @@ test("admin session checks", async ({ page }) => {
   await expect(page).toHaveURL(/forbidden$/);
   role = "ADMIN";
   await page.goto("/admin");
-  await expect(page.getByRole("heading")).toHaveText("조각 발행 관리");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "조각 발행 관리",
+  );
   await page.reload();
   await expect(
     page.getByRole("navigation", { name: "관리자 메뉴" }),
@@ -180,5 +229,6 @@ test("admin session checks", async ({ page }) => {
   await expect(page.getByRole("navigation", { name: "주요 메뉴" })).toHaveCount(
     0,
   );
+  await expect(page.locator("main")).toContainText("제주 햇살발전소");
   await page.screenshot({ path: "test-results/screens/admin-1440.png" });
 });

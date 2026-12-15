@@ -172,6 +172,8 @@ public class SessionSecurityConfiguration {
                     .hasRole("USER")
                     .requestMatchers("/api/v1/admin/reconciliation")
                     .hasRole("ADMIN")
+                    .requestMatchers("/api/v1/admin/plants")
+                    .hasRole("ADMIN")
                     .requestMatchers(HttpMethod.PATCH, "/api/v1/admin/plants/*/trading-status")
                     .hasRole("ADMIN")
                     .requestMatchers(settlementRunRequest)

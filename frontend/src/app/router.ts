@@ -18,9 +18,26 @@ declare module "vue-router" {
   }
 }
 
+const pages = {
+  plant: () => import("@/pages/PlantPage.vue"),
+  analysis: () => import("@/pages/PlantPage.vue"),
+  generation: () => import("@/pages/PlantPage.vue"),
+  simulation: () => import("@/pages/SimulationPage.vue"),
+  trade: () => import("@/pages/TradePage.vue"),
+  portfolio: () => import("@/pages/PortfolioPage.vue"),
+  dividends: () => import("@/pages/DividendPage.vue"),
+  dividend: () => import("@/pages/DividendPage.vue"),
+  account: () => import("@/pages/AccountPage.vue"),
+  login: () => import("@/pages/AuthPage.vue"),
+  signup: () => import("@/pages/AuthPage.vue"),
+  forbidden: () => import("@/pages/SectionPage.vue"),
+  unavailable: () => import("@/pages/SectionPage.vue"),
+  "not-found": () => import("@/pages/SectionPage.vue"),
+};
+
 function section(
   path: string,
-  name: string,
+  name: keyof typeof pages,
   title: string,
   tab?: Tab,
   access?: Access,
@@ -28,7 +45,7 @@ function section(
   return {
     path,
     name,
-    component: () => import("@/pages/SectionPage.vue"),
+    component: pages[name],
     meta: { title, tab, access },
   };
 }
@@ -39,9 +56,43 @@ export function createAppRouter(
   pinia: Pinia,
   history: RouterHistory = createWebHistory(),
 ) {
+  let stopRestore: (() => void) | undefined;
   const router = createRouter({
     history,
-    scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
+    scrollBehavior(to, _from, saved) {
+      stopRestore?.();
+      if (
+        !saved ||
+        !saved.top ||
+        !["home", "dividends", "portfolio"].includes(String(to.name))
+      )
+        return saved ?? { top: 0 };
+      // Wait for the API-backed list to grow before restoring browser history.
+      const position = saved;
+      return new Promise<typeof position | false>((resolve) => {
+        function finish(restore: boolean) {
+          observer.disconnect();
+          clearTimeout(timer);
+          window.removeEventListener("wheel", cancel);
+          window.removeEventListener("touchstart", cancel);
+          stopRestore = undefined;
+          resolve(restore ? position : false);
+        }
+        const cancel = () => finish(false);
+        const observer = new ResizeObserver(() => {
+          if (
+            document.documentElement.scrollHeight >=
+            window.innerHeight + position.top
+          )
+            finish(true);
+        });
+        const timer = setTimeout(cancel, 8500);
+        stopRestore = cancel;
+        window.addEventListener("wheel", cancel);
+        window.addEventListener("touchstart", cancel);
+        observer.observe(document.body);
+      });
+    },
     routes: [
       {
         path: "/",
@@ -66,6 +117,13 @@ export function createAppRouter(
             "generation",
             "시간별 실적",
             "products",
+          ),
+          section(
+            plant + "/trade",
+            "trade",
+            "모의 주문",
+            "portfolio",
+            "member",
           ),
           section("portfolio", "portfolio", "내 조각", "portfolio", "member"),
           section("dividends", "dividends", "배당", "dividends", "member"),

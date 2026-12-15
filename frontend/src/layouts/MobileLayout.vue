@@ -6,6 +6,7 @@ import {
   UserRound,
   ChevronLeft,
 } from "@lucide/vue";
+import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import logo from "@/shared/assets/sunnytech.png";
 const route = useRoute();
@@ -16,6 +17,12 @@ const tabs = [
   { key: "dividends", text: "배당", to: "/dividends", icon: CalendarDays },
   { key: "account", text: "계정", to: "/account", icon: UserRound },
 ];
+const branded = computed(
+  () =>
+    tabs.some((t) => t.to === route.path) ||
+    route.name === "login" ||
+    route.name === "signup",
+);
 function back() {
   if (window.history.state?.back) router.back();
   else router.replace(tabs.find((t) => t.key === route.meta.tab)?.to ?? "/");
@@ -23,14 +30,8 @@ function back() {
 </script>
 <template>
   <div class="mobile">
-    <header
-      class="bar"
-      :class="{ detail: !tabs.some((t) => t.to === route.path) }"
-    >
-      <RouterLink
-        v-if="tabs.some((t) => t.to === route.path)"
-        to="/"
-        aria-label="SunnyTech 상품 홈"
+    <header class="bar" :class="{ detail: !branded }">
+      <RouterLink v-if="branded" to="/" aria-label="SunnyTech 상품 홈"
         ><img :src="logo" alt="SunnyTech" width="164" height="40"
       /></RouterLink>
       <template v-else>
@@ -45,10 +46,10 @@ function back() {
           >닫기</RouterLink
         >
       </template>
-      <span v-if="tabs.some((t) => t.to === route.path)">모의투자</span>
+      <span v-if="branded">모의투자</span>
     </header>
     <main><RouterView :key="route.path" /></main>
-    <nav aria-label="주요 메뉴">
+    <nav v-if="route.name !== 'trade'" aria-label="주요 메뉴">
       <RouterLink
         v-for="tab in tabs"
         :key="tab.key"

@@ -1,0 +1,70 @@
+import { api } from "@/shared/api/client";
+export interface Product {
+  plantId: number;
+  name: string;
+  region: string;
+  unitPriceKrw: number;
+  expectedAnnualDividendYieldPct: number | null;
+  riskLevel?: string | null;
+  availableUnits: number | null;
+  status: string;
+}
+export interface Catalog {
+  items: Product[];
+  page: number;
+  totalElements: number;
+  totalPages: number;
+  hasNext: boolean;
+}
+export const sorts = {
+  NAME_ASC: "이름순",
+  PRICE_ASC: "낮은 가격순",
+  PRICE_DESC: "높은 가격순",
+  DIVIDEND_YIELD_DESC: "배당률 높은순",
+  DIVIDEND_YIELD_ASC: "배당률 낮은순",
+};
+export async function search(
+  keyword: string,
+  ai: boolean,
+  sort: string,
+  page: number,
+  signal: AbortSignal,
+) {
+  const params = new URLSearchParams({ page: String(page), size: "20" });
+  if (keyword) params.set("keyword", keyword);
+  if (Object.hasOwn(sorts, sort)) {
+    const split = sort.lastIndexOf("_");
+    params.set("sortBy", sort.slice(0, split));
+    params.set("sortDirection", sort.slice(split + 1));
+  }
+  const data = ai
+    ? await api("/ai/search", {
+        method: "POST",
+        body: { query: keyword, page, size: 20 },
+        signal,
+      })
+    : await api(`/plants?${params}`, { signal });
+  if (
+    !data ||
+    typeof data !== "object" ||
+    !("items" in data) ||
+    !Array.isArray(data.items)
+  )
+    throw new Error("상품 정보를 확인할 수 없어요.");
+  return data as Catalog;
+}
+export function regionLabel(region: string) {
+  const map: Record<string, string> = {
+    JEONNAM: "전남",
+    JEJU: "제주",
+    MAINLAND: "육지",
+    JEONBUK: "전북",
+    GYEONGBUK: "경북",
+    GYEONGNAM: "경남",
+    CHUNGNAM: "충남",
+    CHUNGBUK: "충북",
+    GYEONGGI: "경기",
+    GANGWON: "강원",
+  };
+  return map[region] ?? region;
+}

@@ -29,19 +29,21 @@ it("restores a public detail URL and returns to the previous filter on back", as
   expect(fetch).not.toHaveBeenCalled();
 });
 
-it.each(["/portfolio", "/dividends/4?from=2026-01", "/admin"])(
-  "preserves the intended destination %s when signed out",
-  async (path) => {
-    const { router, fetch } = setup();
-    fetch.mockResolvedValueOnce(new Response(null, { status: 401 }));
-    await router.push(path);
-    expect(router.currentRoute.value).toMatchObject({
-      name: "login",
-      query: { redirect: path },
-      meta: { tab: "account" },
-    });
-  },
-);
+it.each([
+  "/plants/1/trade?side=BUY&quantity=5",
+  "/portfolio",
+  "/dividends/4?from=2026-01",
+  "/admin",
+])("preserves the intended destination %s when signed out", async (path) => {
+  const { router, fetch } = setup();
+  fetch.mockResolvedValueOnce(new Response(null, { status: 401 }));
+  await router.push(path);
+  expect(router.currentRoute.value).toMatchObject({
+    name: "login",
+    query: { redirect: path },
+    meta: { tab: "account" },
+  });
+});
 
 it("checks fresh permissions on every protected navigation", async () => {
   const { router, fetch, session } = setup();

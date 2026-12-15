@@ -53,7 +53,7 @@ npx playwright install --only-shell chromium
 npm run test:e2e
 ```
 
-build에 vue-tsc 검사가 포함된다. Playwright는 빌드된 앱을 4173 포트에서 실행하고 회원 조회 응답을 대체한다. 홈의 상품은 Figma 예시이며 계정 확인 외의 실제 데이터 연동은 각 기능 이슈에서 진행한다.
+build에 vue-tsc 검사가 포함된다. Playwright는 빌드된 앱을 4173 포트에서 실행하고 각 기능의 API 응답을 테스트 데이터로 대체한다. 실제 앱에서는 상품과 계정, 거래, 배당, 관리자 기능 모두 서버에 요청한다. 관리자 전용 목록은 `GET /api/v1/admin/plants`에서 발행 여부와 이름으로 조회한다.
 
 ## 모듈 의존 규칙
 
@@ -61,7 +61,7 @@ src 내부 경로는 @/ 별칭으로 참조한다. app은 라우터와 세션을
 
 ## API와 세션
 
-기본 주소는 /api/v1이다. 별도 서버에 연결할 때는 빌드 환경에서 VITE*API_BASE_URL에 버전까지 포함한 주소를 설정한다. 쿠키를 허용하는 CORS와 SameSite 설정이 필요하다. VITE* 변수는 브라우저에 공개되므로 비밀키를 넣지 않는다.
+기본 주소는 /api/v1이다. 별도 서버에 연결할 때는 빌드 환경에서 `VITE_API_BASE_URL`에 버전까지 포함한 주소를 설정한다. 쿠키를 허용하는 CORS와 SameSite 설정이 필요하다. `VITE_` 변수는 브라우저에 공개되므로 비밀키를 넣지 않는다.
 
 shared/api/client의 api("/members/me")처럼 버전 이후의 경로를 전달한다. JSON 요청에 세션 쿠키를 포함하며 변경 요청마다 /csrf를 먼저 조회한다. 토큰과 회원 정보를 브라우저 저장소에 기록하지 않는다. ApiError의 kind, status, code로 처리하고 응답 형식은 기능별로 검증한다. 거래 응답이 끊기면 거래 내역부터 확인하고 자동으로 재전송하지 않는다.
 

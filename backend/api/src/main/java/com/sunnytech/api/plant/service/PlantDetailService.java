@@ -63,6 +63,7 @@ public class PlantDetailService {
         plant.name(),
         plant.description(),
         plant.region(),
+        plant.marketRegion(),
         plant.capacityKw(),
         plant.operationStartDate(),
         plant.operationEndDate(),

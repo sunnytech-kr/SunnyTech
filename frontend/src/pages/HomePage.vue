@@ -1,94 +1,246 @@
 <script setup lang="ts">
-import { won, shares, percent } from "@/shared/format";
+import { ref, watch, computed } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { Search, Sparkles } from "@lucide/vue";
+import { ApiError } from "@/shared/api/client";
+import StState from "@/shared/ui/StState.vue";
 import PlantCard from "@/features/plants/PlantCard.vue";
-const examples = [
-  {
-    id: 1,
-    region: "전남 해남",
-    name: "해남 햇살발전소",
-    risk: "낮음",
-    annualYield: percent(6.4),
-    dividend: won(640),
-    price: won(10000),
+import { search, sorts, type Catalog } from "@/features/plants/catalog";
+
+const route = useRoute(),
+  router = useRouter();
+const keyword = ref(""),
+  ai = ref(false),
+  retry = ref(0);
+const result = ref<Catalog>(),
+  error = ref("");
+const sort = computed(() => String(route.query.sort ?? "NAME_ASC"));
+function submit() {
+  const q = keyword.value.trim();
+  if (ai.value && !q) return;
+  router.push({
+    path: "/",
+    query: {
+      keyword: q || undefined,
+      ai: ai.value ? "1" : undefined,
+      sort: ai.value ? undefined : route.query.sort,
+    },
+  });
+}
+function update(changes: { page?: string; sort?: string }) {
+  router.push({ path: "/", query: { ...route.query, ...changes } });
+}
+watch(
+  [() => route.fullPath, retry],
+  (_, __, cleanup) => {
+    if (route.name !== "home") return;
+    const controller = new AbortController();
+    cleanup(() => controller.abort());
+    keyword.value = String(route.query.keyword ?? "").slice(0, 255);
+    ai.value = route.query.ai === "1" && !!keyword.value.trim();
+    const page = Number(route.query.page);
+    error.value = "";
+    result.value = undefined;
+    search(
+      keyword.value,
+      ai.value,
+      sort.value,
+      Number.isSafeInteger(page) && page >= 0 ? page : 0,
+      controller.signal,
+    )
+      .then((data) => {
+        if (!controller.signal.aborted) result.value = data;
+      })
+      .catch((e) => {
+        if (controller.signal.aborted) return;
+        error.value =
+          e instanceof ApiError && e.code === "UNSUPPORTED_SEARCH_CONDITION"
+            ? "지원하지 않는 조건이에요. 지역, 배당률 또는 위험도로 검색해 주세요."
+            : e instanceof ApiError && e.code === "AI_SEARCH_UNAVAILABLE"
+              ? "AI 검색을 이용할 수 없어요. 이름 검색을 이용해 주세요."
+              : "연결을 확인하고 다시 시도해 주세요.";
+      });
   },
-  {
-    id: 2,
-    region: "제주 서부",
-    name: "제주 햇살발전소",
-    risk: "보통",
-    annualYield: percent(7.2),
-    dividend: won(720),
-    price: won(10000),
-  },
-] as const;
+  { immediate: true },
+);
 </script>
 <template>
   <section class="intro">
     <h1>태양광에 투자하기</h1>
-    <div class="summary">
-      <p>가상 태양광 · 모의투자로 시작하기</p>
-      <strong>{{ shares(1) }} {{ won(10000) }}</strong>
-      <small>예상 수익과 변동 위험을 함께 비교하세요.</small>
-    </div>
+    <form role="search" @submit.prevent="submit">
+      <div class="mode">
+        <button type="button" :aria-pressed="!ai" @click="ai = false">
+          이름 검색
+        </button>
+        <button type="button" :aria-pressed="ai" @click="ai = true">
+          <Sparkles :size="15" />AI 검색
+        </button>
+      </div>
+      <div class="field">
+        <input
+          v-model="keyword"
+          aria-label="상품 검색"
+          type="search"
+          maxlength="255"
+          :required="ai"
+          :placeholder="
+            ai ? '전남에서 배당률 8% 이상' : '발전소 이름을 입력하세요'
+          "
+        />
+        <button
+          type="submit"
+          aria-label="검색하기"
+          :disabled="ai && !keyword.trim()"
+        >
+          <Search :size="20" />
+        </button>
+      </div>
+    </form>
   </section>
   <section class="products" aria-label="투자상품 목록">
     <div class="heading">
       <h2>
-        투자상품 <span>{{ examples.length }}</span>
+        투자상품 <span v-if="result">{{ result.totalElements }}</span>
       </h2>
-      <small>모의투자 예시</small>
+      <RouterLink v-if="route.fullPath !== '/'" to="/">초기화</RouterLink>
+      <select
+        v-if="route.query.ai !== '1'"
+        aria-label="정렬"
+        :value="sort"
+        @change="
+          update({
+            sort: ($event.target as HTMLSelectElement).value,
+            page: undefined,
+          })
+        "
+      >
+        <option v-for="(label, key) in sorts" :key="key" :value="key">
+          {{ label }}
+        </option>
+      </select>
     </div>
-    <PlantCard v-for="item in examples" :key="item.id" v-bind="item" />
-    <p class="note">
-      예상 배당수익률은 확정 수익이 아닙니다.<br />가상 태양광의 모의투자
-      예시입니다.
+    <StState
+      v-if="error"
+      status="error"
+      :description="error"
+      @retry="retry++"
+    />
+    <StState v-else-if="!result" status="loading" />
+    <template v-else>
+      <StState
+        v-if="!result.items.length"
+        status="empty"
+        title="검색 결과가 없어요"
+        description="다른 이름이나 조건으로 검색해 주세요."
+      />
+      <PlantCard
+        v-for="item in result.items"
+        :key="item.plantId"
+        :item="item"
+      />
+      <div v-if="result.totalPages > 1 || result.page > 0" class="pages">
+        <button
+          :disabled="!result.page"
+          @click="update({ page: String(result.page - 1) })"
+        >
+          이전
+        </button>
+        <span>{{ result.page + 1 }} / {{ result.totalPages }}</span>
+        <button
+          :disabled="!result.hasNext"
+          @click="update({ page: String(result.page + 1) })"
+        >
+          다음
+        </button>
+      </div>
+    </template>
+    <p>
+      예상 배당수익률은 확정 수익이 아니며, 모의투자 금액은 실제 자산이
+      아닙니다.
     </p>
   </section>
 </template>
 <style scoped>
 .intro {
-  padding: 20px var(--gutter) var(--space-4);
+  padding: 20px var(--gutter);
   background: var(--sun-soft);
 }
-.summary {
-  margin-top: var(--space-5);
+form {
+  margin-top: 16px;
   background: var(--deep);
-  color: white;
+  padding: 4px 12px 12px;
   border-radius: var(--radius-md);
-  padding: var(--space-4);
-  font-size: 13px;
 }
-.summary strong {
-  display: block;
-  font-size: 26px;
-  line-height: 1.25;
-  margin: 6px 0;
-  color: var(--sun);
-  letter-spacing: -0.025em;
-}
-.summary small {
-  font-size: 12px;
-}
-.products {
-  padding: var(--space-4) var(--gutter);
-  display: grid;
-  gap: var(--space-3);
-}
-.heading {
+.mode,
+.field,
+.heading,
+.pages,
+button,
+.heading a {
   display: flex;
   align-items: center;
+  gap: 6px;
+}
+.mode button {
+  font-weight: 700;
+  color: white;
+  padding: 0 8px;
+}
+.mode [aria-pressed="true"] {
+  color: var(--sun);
+}
+.field {
+  background: white;
+  border-radius: var(--radius-sm);
+  padding-left: 12px;
+}
+input {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  font-size: 15px;
+  background: none;
+}
+button,
+.heading a,
+select {
+  min-height: 44px;
+  min-width: 44px;
+  justify-content: center;
+  color: var(--brand);
+  font-size: 14px;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.products {
+  padding: 12px var(--gutter) 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.heading {
   justify-content: space-between;
+  flex-wrap: wrap;
 }
 .heading span {
-  margin-left: var(--space-1);
+  color: var(--brand);
 }
-.heading small,
-.note {
-  font-size: 13px;
+select {
+  font: inherit;
+  font-size: 14px;
+  background: none;
+  border: none;
+}
+.pages {
+  justify-content: center;
+  gap: 24px;
+}
+p {
   color: var(--muted);
-}
-.note {
+  font-size: 13px;
   line-height: 1.55;
-  margin: var(--space-1) var(--space-3) 0;
+  padding: 6px 8px;
 }
 </style>
