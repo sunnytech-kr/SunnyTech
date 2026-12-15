@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunnytech.api.dividend.repository.DividendListMapper">
+  <sql id="ownedDividends">
+    FROM dividend d
+    JOIN account a ON a.id=d.account_id
+    JOIN settlement s ON s.id=d.settlement_id
+    JOIN plant p ON p.id=s.plant_id
+    WHERE a.member_id=#{filter.memberId} AND a.kind='USER'
+      AND s.snapshot_fixed_at IS NOT NULL
+    <if test="filter.plantId != null">AND p.id=#{filter.plantId}</if>
+    <if test="filter.fromMonth != null">AND s.settlement_month &gt;= #{filter.fromMonth}</if>
+    <if test="filter.toMonth != null">AND s.settlement_month &lt; #{filter.toMonth}</if>
+    <if test="filter.status != null">AND d.status=#{filter.status}</if>
+  </sql>
+  <select id="count" resultType="long">SELECT COUNT(*) <include refid="ownedDividends"/></select>
+  <select id="findPage" resultType="com.sunnytech.api.dividend.repository.DividendListMapper$Row">
+    SELECT d.id AS dividendId, p.id AS plantId, p.name AS plantName, s.settlement_month AS settlementMonth,
+      d.scheduled_amount_krw AS scheduledAmountKrw,
+      CASE WHEN d.status='PAID' THEN d.paid_amount_krw END AS paidAmountKrw,
+      d.status, CASE WHEN d.status='PAID' THEN d.paid_at END AS paidAt,
+      d.holding_unit_seconds AS holdingUnitSeconds,
+      s.period_start_at AS periodStartAt, s.period_end_at AS periodEndAt
+    <include refid="ownedDividends"/>
+    ORDER BY s.settlement_month DESC, d.id DESC
+    LIMIT #{size} OFFSET #{offset}
+  </select>
+</mapper>
