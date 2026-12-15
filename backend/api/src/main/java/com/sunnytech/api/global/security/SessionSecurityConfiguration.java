@@ -74,6 +74,9 @@ public class SessionSecurityConfiguration {
                 .matcher(HttpMethod.PATCH, "/api/v1/admin/plants/{plantId}"),
             PathPatternRequestMatcher.withDefaults()
                 .matcher(HttpMethod.DELETE, "/api/v1/admin/plants/{plantId}"));
+    var importRequest =
+        PathPatternRequestMatcher.withDefaults()
+            .matcher(HttpMethod.POST, "/api/v1/admin/data/imports");
     var issuanceRequest =
         PathPatternRequestMatcher.withDefaults()
             .matcher(HttpMethod.POST, "/api/v1/admin/plants/{plantId}/issuance");
@@ -104,6 +107,7 @@ public class SessionSecurityConfiguration {
                         request ->
                             (logoutRequest.matches(request)
                                     || plantAdminRequest.matches(request)
+                                    || importRequest.matches(request)
                                     || issuanceRequest.matches(request)
                                     || tradeRequest.matches(request)
                                     || settlementRunRequest.matches(request))
@@ -161,7 +165,9 @@ public class SessionSecurityConfiguration {
                     .hasRole("ADMIN")
                     .requestMatchers(settlementRunRequest)
                     .hasRole("ADMIN")
-                    .requestMatchers(plantAdminRequest, issuanceRequest)
+                    .requestMatchers(HttpMethod.GET, "/api/v1/admin/data/imports/*")
+                    .hasRole("ADMIN")
+                    .requestMatchers(plantAdminRequest, issuanceRequest, importRequest)
                     .hasRole("ADMIN")
                     .requestMatchers(HttpMethod.GET, "/api/v1/admin/settlement-runs/*")
                     .hasRole("ADMIN")
