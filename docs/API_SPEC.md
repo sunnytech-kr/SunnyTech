@@ -6,7 +6,7 @@
 | --- | --- | --- | --- | --- |
 | 회원 | POST /members | email, password | 201 · memberId | 제안 |
 | 로그인 | POST /sessions | email, password | 200 · memberId, 세션 쿠키 | 제안 |
-| 상품 목록 | GET /plants | 없음 | 200 · items 배열. 각 항목은 plantId, name, region, capacityKw, unitPriceKrw | 제안 |
+| 상품 목록 | GET /plants | keyword, region, minDividendYieldPct, riskLevel, sortBy, sortDirection, page, size | 200 · 발행 상품 목록과 페이지 정보 | 계약 있음 |
 | 상품 상세 | GET /plants/{plantId} | 양의 Long plantId | 200 · 발전소·운영비·현재 가격·재고·기대배당률·거래 가능 여부 | 계약 있음 |
 | 발전 실적 | GET /plants/{plantId}/generation | plantId, from, to, granularity | 200 · totalGenerationKwh, dataStatus, dataAsOf, items | 계약 있음 |
 | AI 분석 | GET /plants/{plantId}/analysis | plantId, horizonMonths(1·3·6·12), units(양의 정수) | 200 · asOf, forecastGenerationKwh, estimatedDividendKrw, estimatedUnitValueKrw, explanation | 제안 |
