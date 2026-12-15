@@ -32,3 +32,29 @@ Vue 3, Vite, TypeScript, Composition API와 `<script setup lang="ts">`를 사용
 | shared/           | ui, api, styles, assets, lib                                                       |
 
 페이지는 기능을 조합하고 기능은 공통 모듈을 사용한다. 공통 모듈은 개별 화면에 의존하지 않는다. 같은 구조의 발전소 화면은 plantId로 재사용한다. 금융 수치는 서버 응답을 기준으로 하며 결측과 0을 구분한다.
+
+## 실행과 검증
+
+Node.js 22.12 이상과 npm을 사용한다. frontend에서 실행한다.
+
+```sh
+npm ci
+npm run dev
+```
+
+Vite 개발 서버는 /api 요청을 기본 http://localhost:8080 으로 전달한다. 다른 백엔드는 API_PROXY_TARGET 환경 변수로 지정한다. 운영 서버는 /api를 Spring으로 보내고 나머지 앱 경로의 직접 접속은 index.html로 연결해야 한다.
+
+```sh
+npm run lint
+npm run format:check
+npm test
+npm run build
+npx playwright install --only-shell chromium
+npm run test:e2e
+```
+
+build에 vue-tsc 검사가 포함된다. Playwright는 빌드된 앱을 4173 포트에서 실행하고 회원 조회 응답을 대체한다. 홈의 상품은 Figma 예시이며 계정 확인 외의 실제 데이터 연동은 각 기능 이슈에서 진행한다.
+
+## 모듈 의존 규칙
+
+src 내부 경로는 @/ 별칭으로 참조한다. app은 라우터와 세션을 연결하고 layouts는 화면 공통 영역과 RouterView를 제공한다. pages는 features와 shared를, features는 shared를 사용할 수 있다. shared에서 pages나 features를 가져오지 않는다. 다른 기능의 내부 구현에 의존하는 대신 페이지에서 조합한다.

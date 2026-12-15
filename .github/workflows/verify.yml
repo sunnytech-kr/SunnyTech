@@ -149,6 +149,7 @@ jobs:
       - run: npm ci
       - run: npm run format:check
       - run: npm run lint
-      - name: Run frontend tests for release
-        if: env.RELEASE == 'true'
-        run: npm run test --if-present
+      - run: npm run test
+      - run: npm run build
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:e2e
