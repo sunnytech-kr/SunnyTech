@@ -134,6 +134,8 @@ public class SessionSecurityConfiguration {
                     .hasAnyRole("USER", "ADMIN")
                     .requestMatchers(tradeRequest)
                     .hasRole("USER")
+                    .requestMatchers("/api/v1/admin/reconciliation")
+                    .hasRole("ADMIN")
                     .requestMatchers(HttpMethod.PATCH, "/api/v1/admin/plants/*/trading-status")
                     .hasRole("ADMIN")
                     .requestMatchers(issuanceRequest)

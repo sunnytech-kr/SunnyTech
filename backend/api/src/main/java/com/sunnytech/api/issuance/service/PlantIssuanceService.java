@@ -63,10 +63,9 @@ public class PlantIssuanceService {
     issuance.insertIssueEvent(issueEvent, plantId, now);
     issuance.insertUnitEntry(issueEvent.getId(), plantId, tradingId, units, now);
 
-    var fundingEvent = new GeneratedId();
-    issuance.insertFundingEvent(fundingEvent, tradingId, now);
-    // The cash ledger disallows zero deltas; the funding event still marks this one-time action.
     if (reserve > 0) {
+      var fundingEvent = new GeneratedId();
+      issuance.insertFundingEvent(fundingEvent, tradingId, now);
       issuance.insertCashEntry(fundingEvent.getId(), tradingId, reserve, now);
     }
     issuance.insertPrice(plantId, valuation.id(), price, now);
