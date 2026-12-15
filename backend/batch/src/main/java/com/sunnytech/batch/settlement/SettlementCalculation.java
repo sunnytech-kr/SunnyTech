@@ -41,13 +41,41 @@ final class SettlementCalculation {
 
   record Change(LocalDateTime at, long sequence, long account, long quantity) {}
 
+  record Fraction(BigInteger numerator, BigInteger denominator) {
+    static Fraction of(BigDecimal numerator, BigDecimal denominator) {
+      if (denominator.signum() <= 0) {
+        throw new SettlementReconciliationException(
+            "Dividend basis must have a positive denominator");
+      }
+      int scale = Math.max(numerator.scale(), denominator.scale());
+      BigInteger n = numerator.scaleByPowerOfTen(scale).toBigIntegerExact();
+      BigInteger d = denominator.scaleByPowerOfTen(scale).toBigIntegerExact();
+      BigInteger gcd = n.gcd(d);
+      return new Fraction(n.divide(gcd), d.divide(gcd));
+    }
+
+    BigDecimal display() {
+      return new BigDecimal(numerator)
+          .divide(new BigDecimal(denominator), SCALE, RoundingMode.HALF_UP);
+    }
+  }
+
   record Allocation(
       long account,
       long unitSeconds,
       BigDecimal smp,
       BigDecimal rec,
       BigDecimal cost,
-      long scheduled) {
+      Fraction rawPnl,
+      Fraction payout) {
+    long scheduled() {
+      return payout.numerator().divide(payout.denominator()).longValueExact();
+    }
+
+    BigDecimal accountingAdjustment() {
+      return pnl().subtract(rawPnl.display());
+    }
+
     BigDecimal pnl() {
       return smp.add(rec).subtract(cost);
     }
@@ -113,12 +141,13 @@ final class SettlementCalculation {
         BigDecimal pool,
         BigDecimal positive) {
       BigDecimal eligible = numerator.pnl().max(ZERO);
-      BigDecimal payout =
+      Fraction rawPnl = Fraction.of(numerator.pnl(), denominator);
+      Fraction payout =
           positive.compareTo(pool.multiply(denominator)) > 0
-              ? eligible.multiply(pool).divide(positive, 0, RoundingMode.DOWN)
-              : eligible.divide(denominator, 0, RoundingMode.DOWN);
+              ? Fraction.of(eligible.multiply(pool), positive)
+              : Fraction.of(eligible, denominator);
       return new Allocation(
-          account, unitSeconds, display.smp, display.rec, display.cost, payout.longValueExact());
+          account, unitSeconds, display.smp, display.rec, display.cost, rawPnl, payout);
     }
   }
 
@@ -287,7 +316,7 @@ final class SettlementCalculation {
     Allocation platform = allocations.remove(platformAccount);
     var users = List.copyOf(allocations.values());
     long scheduled = users.stream().map(Allocation::scheduled).reduce(0L, Math::addExact);
-    long remainder = Math.subtractExact(income, Math.addExact(platform.scheduled, scheduled));
+    long remainder = Math.subtractExact(income, Math.addExact(platform.scheduled(), scheduled));
     if (remainder < 0) {
       throw new SettlementReconciliationException("Distribution reconciliation failed");
     }
@@ -300,7 +329,7 @@ final class SettlementCalculation {
         cost,
         income,
         factor,
-        platform.scheduled,
+        platform.scheduled(),
         remainder,
         platform,
         users);

@@ -133,6 +133,13 @@ class SettlementCalculationPrecisionTest {
                     new Change(redemption, 4, 2, -2),
                     new Change(redemption, 4, 3, 2)));
 
+    assertEquals("2", result.users().get(0).rawPnl().numerator().toString());
+    assertEquals("1", result.users().get(0).rawPnl().denominator().toString());
+    assertEquals("1", result.users().get(0).payout().numerator().toString());
+    assertEquals("1", result.users().get(0).payout().denominator().toString());
+    assertEquals("-3", result.platform().rawPnl().numerator().toString());
+    assertEquals("0", result.platform().payout().numerator().toString());
+    assertEquals("1", result.platform().payout().denominator().toString());
     assertEquals(3, result.income());
     assertEquals(1, result.users().get(0).scheduled());
     assertEquals(2, result.users().get(1).scheduled());
