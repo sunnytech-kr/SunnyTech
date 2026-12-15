@@ -6,6 +6,7 @@ import com.sunnytech.api.generation.repository.GenerationRepository;
 import com.sunnytech.api.generation.repository.GenerationRepository.Bucket;
 import com.sunnytech.api.global.exception.BusinessException;
 import com.sunnytech.api.global.exception.ErrorCode;
+import com.sunnytech.api.global.validation.QueryPeriodValidator;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -27,11 +28,9 @@ public class GenerationService {
   @Transactional(readOnly = true)
   public GenerationResponse read(
       long plantId, LocalDate from, LocalDate to, GenerationGranularity granularity) {
-    if (plantId <= 0
-        || from.getYear() < 1000
-        || to.getYear() > 9999
-        || !from.isBefore(to)
-        || to.isAfter(granularity.maxEndDate(from))) {
+    if (plantId <= 0) throw new BusinessException(ErrorCode.INVALID_PERIOD);
+    QueryPeriodValidator.validateDates(from, to);
+    if (to.isAfter(granularity.maxEndDate(from))) {
       throw new BusinessException(ErrorCode.INVALID_PERIOD);
     }
     if (!repository.plantExists(plantId)) {

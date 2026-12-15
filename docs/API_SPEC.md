@@ -1,13 +1,13 @@
 # SunnyTech API 명세 초안
 
-기본 경로는 `/api/v1`이다. 아래의 ‘계약 있음’은 OpenAPI에 요청과 응답 예제가 있다는 뜻이다. 나머지는 팀 검토용 제안이다. 모든 사용자는 같은 모의 날짜를 공유한다. Spring 백엔드가 관리하는 공통 모의 시각(KST)을 기준으로 데이터 공개 범위, 거래 시각, 월말 보유량을 결정한다.
+기본 경로는 `/api/v1`이다. 아래의 ‘계약 있음’은 OpenAPI에 요청과 응답 예제가 있다는 뜻이다. 나머지는 팀 검토용 제안이다. 서비스는 서버 현재 시각을 기준으로 동작하며 조회·월 경계는 한국 시간(KST)으로 해석한다.
 
 | 영역 | 메서드와 경로 | 입력 | 성공 응답의 주요 필드 | 상태 |
 | --- | --- | --- | --- | --- |
 | 회원 | POST /members | email, password | 201 · memberId | 제안 |
 | 로그인 | POST /sessions | email, password | 200 · memberId, 세션 쿠키 | 제안 |
 | 상품 목록 | GET /plants | 없음 | 200 · items 배열. 각 항목은 plantId, name, region, capacityKw, unitPriceKrw | 제안 |
-| 상품 상세 | GET /plants/{plantId} | plantId | 200 · plantId, name, region, capacityKw, unitPriceKrw, priceVersion, availableUnits | 제안 |
+| 상품 상세 | GET /plants/{plantId} | 양의 Long plantId | 200 · 발전소·운영비·현재 가격·재고·기대배당률·거래 가능 여부 | 계약 있음 |
 | 발전 실적 | GET /plants/{plantId}/generation | plantId, from, to, granularity | 200 · totalGenerationKwh, dataStatus, dataAsOf, items | 계약 있음 |
 | AI 분석 | GET /plants/{plantId}/analysis | plantId, horizonMonths(1·3·6·12), units(양의 정수) | 200 · asOf, forecastGenerationKwh, estimatedDividendKrw, estimatedUnitValueKrw, explanation | 제안 |
 | 매수·환매 | POST /trades | Idempotency-Key 헤더, plantId, side, quantity, priceVersion | 201 · tradeId, executedAt, quantity, unitPriceKrw, amountKrw | 제안 |
@@ -37,6 +37,10 @@ GET /api/v1/plants/2/generation?from=2026-11-01&to=2026-12-01&granularity=DAILY
 ```
 
 기본 TOTAL은 기간 합계와 빈 items를 반환한다. HOURLY(최대 31일), DAILY(1년), MONTHLY 및 TOTAL(5년)을 지원한다. 실측값을 합산하며 하루 중 일부 시간이 비면 PARTIAL, 전체가 비면 UNAVAILABLE과 null, 실제 무발전은 0이다. dataAsOf는 조회 범위에서 마지막 유효 관측의 한국 날짜다.
+
+## 발전 수익 조회
+
+발전 수익 조회 `GET /plants/{plantId}/revenue`의 `fromMonth`, `toMonth`는 `YYYY-MM`이며 KST 시작월 포함·종료월 제외다. 연도 1000~9999에서 시작월보다 뒤인 종료월을 지정하고, 최대 5년(60개월)까지 조회한다. 정확히 60개월은 허용하며 61개월 이상은 `400 INVALID_PERIOD`다. 발행 시각은 UTC 저장값을 KST로 변환한 뒤 최초 정산 대상 정각과 발행월을 판단한다.
 
 ## 거래 요청 예시
 

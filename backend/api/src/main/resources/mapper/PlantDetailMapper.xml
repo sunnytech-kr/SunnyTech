@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunnytech.api.plant.repository.PlantDetailMapper">
+    <select id="find" resultType="com.sunnytech.api.plant.repository.PlantDetailRepository$Detail">
+        SELECT p.id AS plantId, p.name, p.description, p.region, p.capacity_kw AS capacityKw,
+               p.operation_start_date AS operationStartDate, p.operation_end_date AS operationEndDate,
+               p.rec_weight AS recWeight, p.monthly_cost_krw AS monthlyOperatingCostKrw,
+               pp.unit_price_krw AS unitPriceKrw, pp.version AS priceVersion,
+               p.total_issued_units AS totalUnits, h.quantity AS availableUnits,
+               v.annual_dividend_per_unit_krw AS annualDividendPerUnitKrw,
+               pp.trading_status AS tradingStatus, pp.effective_at AS effectiveAt,
+               pp.valid_until_at AS validUntilAt, p.operation_status AS operationStatus,
+               f.data_as_of AS dataAsOf, p.issued_at AS issuedAt
+          FROM plant p
+          LEFT JOIN plant_price pp ON pp.plant_id = p.id AND pp.version = p.current_version
+          LEFT JOIN valuation v ON v.plant_id = p.id AND v.id = pp.valuation_id
+          LEFT JOIN forecast f ON f.plant_id = p.id AND f.id = v.forecast_id
+          LEFT JOIN account a ON a.plant_id = p.id AND a.kind = 'TRADING'
+          LEFT JOIN holding h ON h.account_id = a.id AND h.plant_id = p.id
+         WHERE p.id = #{plantId}
+    </select>
+</mapper>

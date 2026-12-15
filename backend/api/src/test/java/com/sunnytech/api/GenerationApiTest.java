@@ -17,26 +17,20 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:generation;MODE=MySQL")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Sql(scripts = "/db/read-api-schema.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 class GenerationApiTest {
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate db;
 
   @BeforeEach
   void prepareTables() {
-    db.execute("CREATE TABLE IF NOT EXISTS plant (id BIGINT PRIMARY KEY)");
-    db.execute(
-        """
-        CREATE TABLE IF NOT EXISTS generation_hourly (
-          plant_id BIGINT NOT NULL, hour_at DATETIME NOT NULL, generation_kwh DECIMAL(24,9),
-          data_status VARCHAR(32) NOT NULL, PRIMARY KEY (plant_id, hour_at)
-        )
-        """);
     db.update("DELETE FROM generation_hourly");
     db.update("DELETE FROM plant");
     db.update("INSERT INTO plant(id) VALUES (1), (2)");
@@ -120,7 +114,10 @@ class GenerationApiTest {
     "2026-01-01,2026-02-02,HOURLY",
     "2024-01-01,2025-01-02,DAILY",
     "2020-01-01,2025-01-02,MONTHLY",
-    "2020-01-01,2025-01-02,TOTAL"
+    "2020-01-01,2025-01-02,TOTAL",
+    "0999-12-31,1000-01-01,TOTAL",
+    "9999-12-31,+10000-01-01,TOTAL",
+    "+999999999-12-31,+999999999-12-31,TOTAL"
   })
   void rejectsInvalidPeriod(String from, String to, String granularity) throws Exception {
     mvc.perform(period(1, from, to).param("granularity", granularity))
@@ -141,6 +138,17 @@ class GenerationApiTest {
     mvc.perform(period(3, "2026-01-01", "2026-01-02"))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("PLANT_NOT_FOUND"));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"abc", "9223372036854775808", "0", "-1"})
+  void invalidPlantIdsKeepPeriodErrorCode(String id) throws Exception {
+    mvc.perform(
+            get("/api/v1/plants/" + id + "/generation")
+                .param("from", "2026-01-01")
+                .param("to", "2026-01-02"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_PERIOD"));
   }
 
   private MockHttpServletRequestBuilder period(long plant, String from, String to) {

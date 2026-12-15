@@ -11,6 +11,253 @@
     }
   },
   "paths": {
+    "/api/v1/plants/{plantId}": {
+      "get": {
+        "operationId": "getPlantDetail",
+        "summary": "API-PLT-02 발전소 상세",
+        "description": "PUBLIC. 서버 현재 시각을 요청당 한 번 읽는다. 현재 버전 가격의 유효 범위는 [effective_at, valid_until_at)이며 종료 null은 상한 없음. ACTIVE+유효 가격은 true/true, SUSPENDED+유효 가격은 false/true, 만료·미래 가격·CLOSED·DRAFT는 false/false. 운영 종료(ENDED/CLOSED 또는 KST 운영 종료일 도달) 시 신규 매수는 false. buyable/redeemable은 일반 거래 상태이며 사용자 잔액·재고·보유량·준비금은 거래 시 재검증한다. 미발행 상품 정보는 null이며 일반 거래 가능 여부는 false/false.",
+        "security": [],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plantId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9223372036854775807
+            },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "발전소 상세. 수치는 계약 설명용 예시이며 실제 측정값이 아니다. 미설정 상품 정보는 null.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "plantId",
+                    "name",
+                    "description",
+                    "region",
+                    "capacityKw",
+                    "operationStartDate",
+                    "operationEndDate",
+                    "recWeight",
+                    "monthlyOperatingCostKrw",
+                    "unitPriceKrw",
+                    "priceVersion",
+                    "totalUnits",
+                    "availableUnits",
+                    "expectedAnnualDividendYieldPct",
+                    "status",
+                    "buyable",
+                    "redeemable",
+                    "priceUpdatedAt",
+                    "validUntilAt",
+                    "operationStatus",
+                    "dataAsOf",
+                    "dataType"
+                  ],
+                  "properties": {
+                    "plantId": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 1
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "region": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "capacityKw": {
+                      "type": "number",
+                      "nullable": true,
+                      "minimum": 0
+                    },
+                    "operationStartDate": {
+                      "type": "string",
+                      "nullable": true,
+                      "format": "date"
+                    },
+                    "operationEndDate": {
+                      "type": "string",
+                      "nullable": true,
+                      "format": "date"
+                    },
+                    "recWeight": {
+                      "type": "number",
+                      "nullable": true,
+                      "minimum": 0
+                    },
+                    "monthlyOperatingCostKrw": {
+                      "type": "integer",
+                      "nullable": true,
+                      "format": "int64",
+                      "minimum": 0,
+                      "description": "현재 plant.monthly_cost_krw 설정값. 미설정이면 null."
+                    },
+                    "unitPriceKrw": {
+                      "type": "integer",
+                      "nullable": true,
+                      "format": "int64",
+                      "minimum": 1
+                    },
+                    "priceVersion": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "totalUnits": {
+                      "type": "integer",
+                      "nullable": true,
+                      "format": "int64",
+                      "minimum": 1
+                    },
+                    "availableUnits": {
+                      "type": "integer",
+                      "nullable": true,
+                      "format": "int64",
+                      "minimum": 0,
+                      "description": "상품의 TRADING 계좌 보유량. 계좌 또는 보유 기록이 없으면 null."
+                    },
+                    "expectedAnnualDividendYieldPct": {
+                      "type": "number",
+                      "nullable": true,
+                      "description": "현재 가격에 연결된 가치평가의 조각당 연 배당금 / 조각 가격 × 100. 소수 8자리 HALF_UP. 자료가 없으면 null."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "DRAFT",
+                        "ACTIVE",
+                        "SUSPENDED",
+                        "CLOSED"
+                      ],
+                      "description": "미발행 또는 가격 버전 없음은 DRAFT. 발행 후 현재 가격 버전의 거래 상태."
+                    },
+                    "buyable": {
+                      "type": "boolean"
+                    },
+                    "redeemable": {
+                      "type": "boolean"
+                    },
+                    "priceUpdatedAt": {
+                      "type": "string",
+                      "nullable": true,
+                      "format": "date-time",
+                      "description": "현재 가격 버전의 effective_at을 KST 오프셋으로 반환."
+                    },
+                    "validUntilAt": {
+                      "type": "string",
+                      "nullable": true,
+                      "format": "date-time",
+                      "description": "현재 가격의 유효 종료 시각(KST). null이면 종료 상한 없음."
+                    },
+                    "operationStatus": {
+                      "type": "string"
+                    },
+                    "dataAsOf": {
+                      "type": "string",
+                      "nullable": true,
+                      "format": "date",
+                      "description": "현재 가격에 연결된 가치평가의 예측 입력 기준 시각을 KST 날짜로 변환. 자료가 없으면 null."
+                    },
+                    "dataType": {
+                      "type": "string",
+                      "enum": [
+                        "ESTIMATED"
+                      ],
+                      "description": "기대배당과 가격에 대한 예측 기반 데이터 구분."
+                    }
+                  }
+                },
+                "example": {
+                  "plantId": 1,
+                  "name": "써니솔라 1호",
+                  "description": "공개 발전실적 기반 가상 발전소",
+                  "region": "JEONNAM",
+                  "capacityKw": 100,
+                  "operationStartDate": "2026-11-01",
+                  "operationEndDate": "2046-11-01",
+                  "recWeight": 1,
+                  "monthlyOperatingCostKrw": 300000,
+                  "unitPriceKrw": 10000,
+                  "priceVersion": "v12",
+                  "totalUnits": 20000,
+                  "availableUnits": 15000,
+                  "expectedAnnualDividendYieldPct": 9.8,
+                  "status": "ACTIVE",
+                  "buyable": true,
+                  "redeemable": true,
+                  "priceUpdatedAt": "2026-12-01T09:00:00+09:00",
+                  "validUntilAt": "2026-12-02T09:00:00+09:00",
+                  "operationStatus": "ACTIVE",
+                  "dataAsOf": "2026-08-31",
+                  "dataType": "ESTIMATED"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "양의 정수 Long 범위가 아닌 plantId",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_PLANT_ID"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "INVALID_PLANT_ID"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "존재하지 않는 발전소",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "PLANT_NOT_FOUND"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "PLANT_NOT_FOUND"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/settlements/{plantId}/{month}/runs": {
       "post": {
         "operationId": "startSettlementRun",
@@ -3813,6 +4060,7 @@
       "get": {
         "operationId": "getPlantRevenue",
         "summary": "발전소 월별 추정 발전 수익",
+        "description": "조회 범위는 KST 시작월 포함·종료월 제외이며 최대 5년(60개월)이다. 연도는 1000~9999이고 시작월은 종료월보다 앞서야 한다. UTC로 저장한 발행 시각을 KST로 변환해 발행월과 최초 정산 대상 정각을 계산한다. 정각 발행은 즉시, 정각 사이는 다음 정각부터 포함한다.",
         "security": [],
         "parameters": [
           {
@@ -3829,20 +4077,20 @@
             "name": "fromMonth",
             "in": "query",
             "required": true,
-            "description": "시작월 포함",
+            "description": "KST 시작월 포함. 연도 1000~9999.",
             "schema": {
               "type": "string",
-              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+              "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$"
             }
           },
           {
             "name": "toMonth",
             "in": "query",
             "required": true,
-            "description": "종료월 미포함",
+            "description": "KST 종료월 미포함. 시작월보다 뒤이며 시작월 + 60개월 이하. 연도 1000~9999. 초과 시 400 INVALID_PERIOD.",
             "schema": {
               "type": "string",
-              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+              "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$"
             }
           }
         ],
@@ -3871,6 +4119,8 @@
                     },
                     "items": {
                       "type": "array",
+                      "minItems": 1,
+                      "maxItems": 60,
                       "items": {
                         "type": "object",
                         "required": [
@@ -3891,7 +4141,7 @@
                         "properties": {
                           "month": {
                             "type": "string",
-                            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+                            "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$"
                           },
                           "generationKwh": {
                             "type": "number",
@@ -3980,7 +4230,7 @@
             }
           },
           "400": {
-            "description": "INVALID_PERIOD",
+            "description": "INVALID_PERIOD: 입력 형식·연도 범위·시작 종료 순서 오류 또는 60개월 초과",
             "content": {
               "application/json": {
                 "schema": {

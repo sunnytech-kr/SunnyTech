@@ -79,18 +79,41 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - run: ./gradlew spotlessCheck
+          cache: gradle
+          cache-dependency-path: |
+            backend/**/*.gradle*
+            backend/**/gradle-wrapper.properties
+            backend/**/libs.versions.toml
+      - name: Prepare Gradle dependency download retries
+        run: |
+          cat > "$RUNNER_TEMP/gradle-retry.sh" <<'SCRIPT'
+          set -eu
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          for delay in 30 90 0; do
+            ./gradlew "$@" 2>&1 | tee "$log"
+            status=( "${PIPESTATUS[@]}" )
+            if (( status[1] != 0 )); then exit 1; fi
+            if (( status[0] == 0 )); then exit 0; fi
+            if (( delay == 0 )) || ! grep -Eq "Could not (GET|HEAD) .*Received status code (429|502|503|504)( |$)" "$log"; then
+              exit "${status[0]}"
+            fi
+            echo "Gradle dependency download failed. Retrying in ${delay}s."
+            sleep "$delay"
+          done
+          SCRIPT
+      - run: bash "$RUNNER_TEMP/gradle-retry.sh" spotlessCheck
         if: env.RELEASE != 'true'
       - name: Run all backend verification tasks for release
         if: env.RELEASE == 'true'
-        run: ./gradlew check
+        run: bash "$RUNNER_TEMP/gradle-retry.sh" check
       - name: Test API
         if: steps.tests.outputs.api == 'true'
-        run: ./gradlew :api:test
+        run: bash "$RUNNER_TEMP/gradle-retry.sh" :api:test
       - name: Test batch
         if: steps.tests.outputs.batch == 'true'
-        run: ./gradlew :batch:test
-      - run: ./gradlew :api:bootJar :batch:bootJar
+        run: bash "$RUNNER_TEMP/gradle-retry.sh" :batch:test
+      - run: bash "$RUNNER_TEMP/gradle-retry.sh" :api:bootJar :batch:bootJar
 
   frontend-format:
     runs-on: ubuntu-latest

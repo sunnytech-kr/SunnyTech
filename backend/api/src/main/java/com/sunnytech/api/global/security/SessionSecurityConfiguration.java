@@ -127,6 +127,7 @@ public class SessionSecurityConfiguration {
                     .requestMatchers(
                         HttpMethod.GET,
                         "/api/v1/csrf",
+                        "/api/v1/plants/*",
                         "/api/v1/plants/*/generation",
                         "/api/v1/plants/*/revenue")
                     .permitAll()

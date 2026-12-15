@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus;
 
 public enum ErrorCode {
   INVALID_PERIOD(HttpStatus.BAD_REQUEST),
+  INVALID_PLANT_ID(HttpStatus.BAD_REQUEST),
   INVALID_SETTLEMENT_MONTH(HttpStatus.BAD_REQUEST),
   SETTLEMENT_MONTH_NOT_CLOSED(HttpStatus.CONFLICT),
   PLANT_NOT_ISSUED_FOR_PERIOD(HttpStatus.CONFLICT),
