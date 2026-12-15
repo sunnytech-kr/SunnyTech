@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunnytech.api.analysis.repository.AnalysisMapper">
+    <select id="latest" resultType="com.sunnytech.api.analysis.repository.AnalysisMapper$Row">
+        SELECT p.id, p.rec_weight, p.monthly_cost_krw, p.total_issued_units,
+               p.current_version, pp.unit_price_krw, v.id AS valuation_id,
+               v.estimated_plant_value_krw, v.discount_rate_pct, v.annual_dividend_per_unit_krw, v.risk_level,
+               f.as_of, f.data_as_of, f.start_month, f.model_version, f.warnings_json,
+               m.target_month, m.generation_kwh, m.smp_price_krw_per_kwh, m.rec_price_krw
+          FROM plant p
+          LEFT JOIN plant_price pp ON pp.plant_id = p.id AND pp.version = p.current_version
+          LEFT JOIN valuation v ON v.plant_id = p.id AND v.id = (
+              SELECT x.id FROM valuation x
+               WHERE x.plant_id = p.id AND x.valuation_status = 'SUCCESS'
+               ORDER BY x.valued_at DESC, x.id DESC LIMIT 1
+          )
+          LEFT JOIN forecast f ON f.plant_id = p.id AND f.id = v.forecast_id AND f.horizon_months = 12
+          LEFT JOIN forecast_month m ON m.forecast_id = f.id
+         WHERE p.id = #{plantId}
+         ORDER BY m.target_month
+    </select>
+    <update id="cacheRisk">
+        UPDATE valuation SET risk_level = #{risk}, risk_json = #{json}
+         WHERE id = #{id} AND risk_level IS NULL
+    </update>
+</mapper>

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunnytech.api.valuation.repository.ValuationMapper">
+    <select id="find" resultType="com.sunnytech.api.valuation.repository.ValuationMapper$Plant">
+        SELECT id, discount_rate_pct, rec_weight, monthly_cost_krw, operation_start_date,
+               operation_end_date, issued_at, total_issued_units, current_version, market_region, updated_at
+        FROM plant WHERE id = #{id}
+        <if test="lock">FOR UPDATE</if>
+    </select>
+    <select id="price" resultType="com.sunnytech.api.valuation.repository.ValuationMapper$Price">
+        SELECT pp.unit_price_krw, COALESCE(p.admin_trading_status, pp.trading_status), pp.effective_at
+        FROM plant p JOIN plant_price pp ON pp.plant_id = p.id
+        WHERE p.id = #{id} AND pp.version = #{version}
+    </select>
+    <select id="latest" resultType="com.sunnytech.api.valuation.repository.ValuationMapper$Saved">
+        SELECT v.id, v.analysis_status,
+               (SELECT old.unit_price_krw FROM plant_price old WHERE old.plant_id = v.plant_id
+                AND old.effective_at &lt; pp.effective_at ORDER BY old.effective_at DESC LIMIT 1),
+               pp.unit_price_krw, pp.version, v.estimated_plant_value_krw, v.discount_rate_pct,
+               v.remaining_years_decimal, f.data_as_of, v.valued_at
+        FROM valuation v JOIN forecast f ON f.id = v.forecast_id AND f.plant_id = v.plant_id
+        LEFT JOIN plant_price pp ON pp.valuation_id = v.id AND pp.plant_id = v.plant_id
+            AND pp.change_reason = 'DCF_REVALUATION'
+        WHERE v.plant_id = #{id} AND v.valuation_status = 'SUCCESS'
+          AND v.valued_at >= #{start} AND v.valued_at &lt; #{end}
+        ORDER BY v.valued_at DESC, v.id DESC LIMIT 1
+    </select>
+    <insert id="insertForecast" useGeneratedKeys="true" keyProperty="key.id" keyColumn="id">
+        INSERT INTO forecast (plant_id, as_of, data_as_of, start_month, horizon_months,
+                              model_version, input_hash, inputs_json, assumptions_json, warnings_json)
+        VALUES (#{f.plantId}, #{f.now}, #{f.dataAsOf}, #{f.month}, 12, #{f.model}, #{f.hash},
+                #{f.inputs}, #{f.assumptions}, #{f.warnings})
+    </insert>
+    <insert id="insertMonth">
+        INSERT INTO forecast_month (forecast_id, target_month, generation_kwh, smp_price_krw_per_kwh, rec_price_krw)
+        VALUES (#{id}, #{month}, #{generation}, #{smp}, #{rec})
+    </insert>
+    <insert id="insertValuation" useGeneratedKeys="true" keyProperty="key.id" keyColumn="id">
+        INSERT INTO valuation (plant_id, forecast_id, estimated_plant_value_krw, discount_rate_pct,
+                               remaining_years_decimal, annual_dividend_per_unit_krw, risk_level, assumptions_json,
+                               valuation_status, analysis_status, valued_at)
+        VALUES (#{v.plantId}, #{v.forecastId}, #{v.value}, #{v.rate}, #{v.years}, #{v.dividend}, #{v.risk},
+                #{v.assumptions}, 'SUCCESS', 'NOT_REQUESTED', #{v.now})
+    </insert>
+    <insert id="insertPrice">
+        INSERT INTO plant_price (plant_id, version, valuation_id, unit_price_krw, trading_status,
+                                 change_reason, effective_at, valid_until_at)
+        VALUES (#{plantId}, #{version}, #{valuationId}, #{amount}, #{status}, 'DCF_REVALUATION', #{now}, #{expiry})
+    </insert>
+    <update id="activate">
+        UPDATE plant SET current_version = #{version}, updated_at = #{now} WHERE id = #{plantId}
+    </update>
+</mapper>

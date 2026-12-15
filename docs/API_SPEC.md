@@ -9,7 +9,10 @@
 | 상품 목록 | GET /plants | keyword, region, minDividendYieldPct, riskLevel, sortBy, sortDirection, page, size | 200 · 발행 상품 목록과 페이지 정보 | 계약 있음 |
 | 상품 상세 | GET /plants/{plantId} | 양의 Long plantId | 200 · 발전소·운영비·현재 가격·재고·기대배당률·거래 가능 여부 | 계약 있음 |
 | 발전 실적 | GET /plants/{plantId}/generation | plantId, from, to, granularity | 200 · totalGenerationKwh, dataStatus, dataAsOf, items | 계약 있음 |
-| AI 분석 | GET /plants/{plantId}/analysis | plantId, horizonMonths(1·3·6·12), units(양의 정수) | 200 · asOf, forecastGenerationKwh, estimatedDividendKrw, estimatedUnitValueKrw, explanation | 제안 |
+| AI 분석 | GET /plants/{plantId}/analysis | plantId, horizonMonths(1·3·6·12), units(양의 정수) | 200 · asOf, forecastGenerationKwh, estimatedDividendKrw, estimatedUnitValueKrw, explanation | 계약 있음 |
+| 투자 시뮬레이션 | POST /plants/{plantId}/simulation | 선택 세션, 금액 또는 수량, 기간, 매도가 | 200 · 예상 배당과 매매 손익 | 계약 있음 |
+| 자연어 검색 | POST /ai/search | query, page, size | 200 · 조건과 검색 결과 | 계약 있음 |
+| DCF 가치평가 | POST /admin/plants/{plantId}/valuations | ADMIN, CSRF | 200 · 평가액과 가격 버전 | 계약 있음 |
 | 매수·환매 | POST /trades | Idempotency-Key 헤더, plantId, side, quantity, priceVersion | 201 · tradeId, executedAt, quantity, unitPriceKrw, amountKrw | 제안 |
 | 거래 내역 | GET /trades | 로그인 계좌 | 200 · items 배열. tradeId, plantId, side, quantity, amountKrw, executedAt | 제안 |
 | 자산 요약 | GET /portfolio | 로그인 계좌 | 200 · availableCashKrw, paidDividendsKrw, realizedPnlKrw, unrealizedPnlKrw | 계약 있음 |
@@ -23,15 +26,22 @@
 | 지급 배치 실행 | POST /admin/settlements/{plantId}/{month}/runs | 관리자 권한, month(YYYY-MM) | 202 · runId, status | 제안 |
 | 배치 상태 | GET /admin/settlement-runs/{runId} | 관리자 권한 | 200 · runId, plantId, settlementMonth, status, failureCode | 제안 |
 
-## AI 서버 연동 제안
+## AI 서버 연동
 
-프론트엔드는 Spring의 상품 분석 API를 호출한다. Spring은 요청을 시작할 때 공통 모의 시각을 한 번 읽고, AI 서버에 내부 요청을 보낸다.
+Spring과 FastAPI에 동일한 `AI_SERVICE_TOKEN`을 주입하고 Spring의 `AI_SERVICE_URL`에 내부 주소를 설정한다.
+기본 URL은 `http://127.0.0.1:8000`이다. 외부에 노출하지 않고 프로세스 간 통신은 사설망 또는 TLS를 사용한다.
+내부 요청에는 Bearer 인증이 필요하다. 저장소 루트에서 `python -c 'from ai.main import app; print(app.openapi())'`로 내부 계약을 확인한다.
 
-| 호출 주체 | 메서드와 경로 | 요청 | 응답 |
-| --- | --- | --- | --- |
-| Spring → AI 서버 | POST /internal/v1/plant-analysis | plantId, asOf, horizonMonths, units | asOf, forecastGenerationKwh, estimatedDividendKrw, estimatedUnitValueKrw, explanation |
+| 메서드와 경로 | 용도 |
+| --- | --- |
+| GET /health | 프로세스 상태 |
+| POST /internal/v1/forecasts | 완료월 실적을 사용한 발전량 및 시장가격 예측 |
+| POST /internal/v1/plant-analysis | Spring 계산 결과 설명 |
+| POST /internal/v1/risk-analysis | 위험도 분석 |
+| POST /internal/v1/search-conditions | 자연어 검색 조건 추출 |
 
-AI 서버는 asOf까지 공개된 자료로 예측하고 산식으로 예상 배당과 조각 가치를 계산한다. 설명 생성에 실패하면 계산값을 유지한 채 기본 설명을 반환한다. 실제 모의 배당 지급에는 확정 월 자료를 사용한다.
+Spring이 배당과 DCF를 계산한다. 설명 생성 실패 시 계산값을 유지하고 기본 설명을 제공한다.
+실제 배당 지급에는 확정 월 자료만 사용한다.
 
 ## 발전 실적 조회
 

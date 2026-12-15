@@ -66,8 +66,15 @@ public class SessionSecurityConfiguration {
     var logoutRequest =
         PathPatternRequestMatcher.withDefaults()
             .matcher(HttpMethod.DELETE, "/api/v1/sessions/current");
+    var aiReadRequest =
+        new OrRequestMatcher(
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/ai/search"),
+            PathPatternRequestMatcher.withDefaults()
+                .matcher(HttpMethod.POST, "/api/v1/plants/{plantId}/simulation"));
     var plantAdminRequest =
         new OrRequestMatcher(
+            PathPatternRequestMatcher.withDefaults()
+                .matcher(HttpMethod.POST, "/api/v1/admin/plants/{plantId}/valuations"),
             PathPatternRequestMatcher.withDefaults()
                 .matcher(HttpMethod.POST, "/api/v1/admin/plants"),
             PathPatternRequestMatcher.withDefaults()
@@ -93,6 +100,7 @@ public class SessionSecurityConfiguration {
                 config
                     .csrfTokenRepository(csrfTokens)
                     .ignoringRequestMatchers(
+                        aiReadRequest,
                         request ->
                             "POST".equals(request.getMethod())
                                 && "/api/v1/members"
@@ -136,7 +144,10 @@ public class SessionSecurityConfiguration {
         .authorizeHttpRequests(
             config ->
                 config
-                    .requestMatchers(HttpMethod.GET, "/api/v1/market/smp")
+                    .requestMatchers(aiReadRequest)
+                    .permitAll()
+                    .requestMatchers(
+                        HttpMethod.GET, "/api/v1/plants/*/analysis", "/api/v1/market/smp")
                     .permitAll()
                     .requestMatchers("/error")
                     .permitAll()

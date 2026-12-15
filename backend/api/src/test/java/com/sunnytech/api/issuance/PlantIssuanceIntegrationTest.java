@@ -55,6 +55,12 @@ class PlantIssuanceIntegrationTest {
         .andExpect(jsonPath("$.priceVersion").value("v1"));
     var initialPrice = db.queryForMap("SELECT * FROM plant_price WHERE plant_id=101");
 
+    assertThat(
+            scalar(
+                "SELECT COUNT(*) FROM plant_price WHERE plant_id=101"
+                    + " AND valid_until_at=TIMESTAMPADD(HOUR,24,effective_at)"))
+        .isEqualTo(1);
+
     String statusPath = "/api/v1/admin/plants/{plantId}/trading-status";
     mvc.perform(
             authenticate(patch(statusPath, 101), "ADMIN")

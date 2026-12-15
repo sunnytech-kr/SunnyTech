@@ -66,6 +66,17 @@ VALUES ('DATA_IMPORT',?,'MANUAL','2024-01-01','2024-01-02','active',?,'QUEUED')
   }
 
   @Test
+  void confirmedNonTradingDayCountsAsCompleteWithoutInventingAPrice() throws Exception {
+    run("REC", ImportJob.Source.REC.header + "\nNATIONAL,2024-01-01,,0", "COMPLETED");
+    assertEquals(
+        1,
+        db.queryForObject(
+            "SELECT COUNT(*) FROM rec_daily WHERE trade_volume=0 AND average_price_krw IS NULL"
+                + " AND data_status='COMPLETE'",
+            Integer.class));
+  }
+
+  @Test
   void recReplayCorrectionAndMissing() throws Exception {
     String header = ImportJob.Source.REC.header + "\nNATIONAL,2024-01-01,";
     run("REC", header + "70000,3", "COMPLETED");
