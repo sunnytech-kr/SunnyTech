@@ -1,0 +1,64 @@
+name: Publish SunnyTech images
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish tested ARM64 images to GHCR
+        type: boolean
+        default: false
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ghcr-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  images:
+    if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and test the release locally on ARM64
+        run: |
+          ./scripts/local-release.sh check
+          ./scripts/local-release.sh up
+      - name: Tag the exact images from the tested containers
+        shell: bash
+        run: |
+          set -euo pipefail
+          for service in web api ai; do
+            container=$(docker compose -f infra/local/compose.yaml ps -q "$service")
+            image=$(docker inspect -f '{{.Image}}' "$container")
+            test "$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$image")" = linux/arm64
+            tag="ghcr.io/${GITHUB_REPOSITORY,,}/$service:$GITHUB_SHA"
+            docker tag "$image" "$tag"
+            echo "$tag" >> "$RUNNER_TEMP/release-tags"
+            echo "- Tested $tag" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Push the tested images and record immutable references
+        if: inputs.publish
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          trap 'docker logout ghcr.io' EXIT
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          while read -r tag; do
+            docker push "$tag" </dev/null | tee "$RUNNER_TEMP/push.log"
+            digest=$(awk '/digest: sha256:/ {print $3}' "$RUNNER_TEMP/push.log")
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+            echo "- ${tag%:*}@$digest" >> "$GITHUB_STEP_SUMMARY"
+          done < "$RUNNER_TEMP/release-tags"
+      - name: Stop the isolated Compose project
+        if: always()
+        run: ./scripts/local-release.sh down
