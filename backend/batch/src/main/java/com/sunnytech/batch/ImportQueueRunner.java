@@ -88,6 +88,8 @@ class ImportQueueRunner implements ApplicationRunner {
       fail(job, "INTERRUPTED");
       Thread.currentThread().interrupt();
       throw e;
+    } catch (KpxRecClient.KeyRejected e) {
+      fail(job, "KPX_KEY_REJECTED");
     } catch (IOException e) {
       fail(job, "DATA_UNAVAILABLE");
     } catch (IllegalArgumentException | java.time.DateTimeException | ArithmeticException e) {

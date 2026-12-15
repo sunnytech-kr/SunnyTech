@@ -56,8 +56,12 @@
                SUM(CASE WHEN data_status = 'COMPLETE' AND
                       (trade_volume = 0 OR (trade_volume &gt; 0 AND average_price_krw IS NOT NULL))
                       THEN 0 ELSE 1 END) AS invalid_days
-          FROM rec_daily
-         WHERE market_region = #{region} AND trade_date &gt;= #{start} AND trade_date &lt; #{end}
+          FROM rec_daily r
+          WHERE (r.market_region = 'NATIONAL' OR
+                (r.market_region = #{region} AND NOT EXISTS (
+                  SELECT 1 FROM rec_daily n
+                  WHERE n.trade_date = r.trade_date AND n.market_region = 'NATIONAL'
+                ))) AND trade_date &gt;= #{start} AND trade_date &lt; #{end}
          GROUP BY YEAR(trade_date), MONTH(trade_date)
     </select>
 </mapper>

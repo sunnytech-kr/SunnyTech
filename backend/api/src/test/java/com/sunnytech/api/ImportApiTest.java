@@ -78,6 +78,11 @@ class ImportApiTest {
   }
 
   @Test
+  void smpNeedsNoAdapterOrServiceKey() throws Exception {
+    assertThat(queue(request().put("dataSource", "SMP"))).isPositive();
+  }
+
+  @Test
   void concurrentRequestsShareOneActiveRange() throws Exception {
     var pool = java.util.concurrent.Executors.newFixedThreadPool(4);
     var gate = new java.util.concurrent.CountDownLatch(1);
@@ -149,7 +154,7 @@ class ImportApiTest {
     mvc.perform(postAsAdmin(request().put("to", "2024-01-01")))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_PERIOD"));
-    mvc.perform(postAsAdmin(request().put("dataSource", "SMP")))
+    mvc.perform(postAsAdmin(request().put("dataSource", "GENERATION")))
         .andExpect(status().isServiceUnavailable())
         .andExpect(jsonPath("$.code").value("DATA_UNAVAILABLE"));
     assertThat(db.queryForObject("SELECT COUNT(*) FROM operation_log", Integer.class)).isZero();

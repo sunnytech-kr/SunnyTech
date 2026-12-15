@@ -80,7 +80,10 @@ record ImportJob(long id, Source source, LocalDate from, LocalDate to, String re
           && (price.precision() - (long) price.scale() > 15
               || price.scale() > 9 && price.stripTrailingZeros().scale() > 9))
         throw new IllegalArgumentException("Outside DECIMAL(24,9)");
-      boolean missing = price == null || job.source() == Source.REC && volume == null;
+      boolean missing =
+          job.source() == Source.REC
+              ? volume == null || (volume > 0 && price == null)
+              : price == null;
       if (records.size() >= 500000
           || records.putIfAbsent(
                   new Key(scope, time),

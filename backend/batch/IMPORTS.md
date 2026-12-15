@@ -44,11 +44,20 @@ REC는 전국 거래일별 원/REC와 거래량(REC)을 사용한다. 지역 가
 
 ## API 수집
 
-두 프로세스 모두 사용 가능한 원천만 `imports.api.{generation|smp|rec}.enabled=true`로 켠다.
-나머지는 503 DATA_UNAVAILABLE이다. 인증키와 토큰은 배치 실행 환경에서만 제공한다.
+SMP는 기본 활성화된다. REC는 API와 배치 양쪽에 `IMPORTS_API_REC_ENABLED=true`를 설정한다.
+발전량은 `IMPORTS_API_GENERATION_ENABLED=true`로 켠다. 비활성 원천은 503 DATA_UNAVAILABLE을 반환한다.
+인증키는 배치 환경에만 주입한다. .env 파일을 사용하는 경우 배치 실행 환경에 변수가 전달되는지 확인한다.
+
+```json
+{"dataSource":"REC","from":"2024-11-05","to":"2024-11-07","importMethod":"API"}
+```
+
+- SMP는 [전력거래소 EPSIS](https://epsis.kpx.or.kr/epsisnew/selectEkmaSmpShdChart.do?menuId=040202)에서 월별로 육지와 제주를 조회한다. 01시~24시를 KST 00시~23시 시작으로 저장한다. 화면 응답 형식이 바뀌어 24개 가격을 식별할 수 없으면 실패한다.
+- REC는 [전력거래소 REC 현물시장 정보](https://www.data.go.kr/data/15099762/openapi.do)에 승인된 KPX_SERVICE_KEY를 사용하며 미설정 시 KOEN_SERVICE_KEY를 사용한다. 인코딩 키와 디코딩 키를 모두 지원한다. 인증 거절 시 KPX_KEY_REJECTED를 기록한다. 날짜별로 한 번씩 조회하므로 호출 한도에 맞게 기간을 나눈다. 거래가 없는 날은 건너뛴다.
+- 육지와 제주 평균가를 각 체결물량으로 가중평균하여 NATIONAL로 저장한다. 수익·정산은 같은 날짜의 전국 자료를 우선하며 전국 행이 없으면 기존 지역 자료를 사용한다.
 
 - GENERATION은 [남동발전](KOEN.md)의 KOEN_SERVICE_KEY와 koen.source-unit이 필요하다. 등록된 KOEN 설비별로 날짜와 호기를 대조한다. 설비 수와 일수에 비례해 호출하므로 제공기관 쿼터에 맞게 기간을 나눈다.
-- SMP·REC는 별도 정규화 API가 있을 때만 사용한다. `imports.api.smp.url` 또는 `imports.api.rec.url`에 쿼리가 없는 HTTPS 주소를 지정한다. 선택적인 .token 속성은 Bearer 인증에 쓴다. GET 쿼리는 from, to, page(1부터), size(1000)다. 응답은 위 CSV 형식이며 페이지마다 헤더와 X-Has-Next(true/false)가 필요하다. 최대 1000페이지다. 공공데이터포털의 원본 JSON 주소는 이 형식과 다르므로 직접 지정하지 않는다. 별도 API가 없으면 FILE을 사용한다.
+- 선택적으로 SMP·REC의 직접 호출을 CSV API로 대체할 수 있다. `imports.api.smp.url` 또는 `imports.api.rec.url`에 쿼리가 없는 HTTPS 주소를 지정한다. 선택적인 .token 속성은 Bearer 인증에 쓴다. GET 쿼리는 from, to, page(1부터), size(1000)다. 응답은 위 CSV 형식이며 페이지마다 헤더와 X-Has-Next(true/false)가 필요하다. 최대 1000페이지다. 공공데이터포털의 원본 JSON 주소는 이 형식과 다르므로 직접 지정하지 않는다. 직접 연동 시 url 설정을 비워 둔다.
 
 ## 결과와 복구
 

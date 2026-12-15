@@ -42,7 +42,8 @@ public class ImportService {
     if (r.fileId() != null) {
       if (env.getProperty("imports.files." + source + "." + r.fileId(), "").isBlank())
         throw new BusinessException(ErrorCode.INVALID_REQUEST);
-    } else if (!env.getProperty("imports.api." + source + ".enabled", Boolean.class, false)) {
+    } else if (!env.getProperty(
+        "imports.api." + source + ".enabled", Boolean.class, "smp".equals(source))) {
       throw new BusinessException(ErrorCode.DATA_UNAVAILABLE);
     }
     String range = "DATA_IMPORT:" + r.dataSource() + ":" + r.from() + ":" + r.to();

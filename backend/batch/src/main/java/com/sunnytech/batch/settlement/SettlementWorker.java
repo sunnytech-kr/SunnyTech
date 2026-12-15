@@ -370,7 +370,12 @@ public class SettlementWorker {
                   jdbc.query(
                       """
           SELECT trade_date,average_price_krw,trade_volume,import_log_id
-          FROM rec_daily WHERE market_region=? AND trade_date>=? AND trade_date<?
+          FROM rec_daily r
+          WHERE (r.market_region = 'NATIONAL' OR
+                (r.market_region = ? AND NOT EXISTS (
+                  SELECT 1 FROM rec_daily n
+                  WHERE n.trade_date = r.trade_date AND n.market_region = 'NATIONAL'
+                ))) AND trade_date>=? AND trade_date<?
             AND data_status='COMPLETE' AND trade_volume IS NOT NULL AND trade_volume>=0
             AND (trade_volume=0 OR (average_price_krw IS NOT NULL AND average_price_krw>=0))
           ORDER BY trade_date

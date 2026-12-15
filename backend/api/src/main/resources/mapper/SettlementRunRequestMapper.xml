@@ -88,8 +88,12 @@
     ) smp
     CROSS JOIN (
       SELECT COUNT(*) AS rec_days, COALESCE(SUM(trade_volume), 0) AS rec_volume
-      FROM rec_daily
-      WHERE market_region = #{region} AND data_status = 'COMPLETE'
+      FROM rec_daily r
+          WHERE (r.market_region = 'NATIONAL' OR
+                (r.market_region = #{region} AND NOT EXISTS (
+                  SELECT 1 FROM rec_daily n
+                  WHERE n.trade_date = r.trade_date AND n.market_region = 'NATIONAL'
+                ))) AND data_status = 'COMPLETE'
         AND trade_date &gt;= #{fromDay} AND trade_date &lt; #{toDay}
         AND (trade_volume = 0 OR (trade_volume &gt; 0 AND average_price_krw IS NOT NULL))
     ) rec

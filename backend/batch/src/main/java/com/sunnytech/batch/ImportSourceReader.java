@@ -37,10 +37,20 @@ final class ImportSourceReader {
         parse(reader, job, rows);
       }
     } else if ("API".equals(method)) {
-      if (!config.getProperty("imports.api." + source + ".enabled", Boolean.class, false))
-        throw new IOException("API disabled");
+      if (!config.getProperty(
+          "imports.api." + source + ".enabled",
+          Boolean.class,
+          job.source() == ImportJob.Source.SMP)) throw new IOException("API disabled");
       if (job.source() == ImportJob.Source.GENERATION) generation(job, rows);
-      else market(job, rows, source);
+      else if (!config.getProperty("imports.api." + source + ".url", "").isBlank())
+        market(job, rows, source);
+      else if (job.source() == ImportJob.Source.SMP) new KpxSmpClient().read(job, rows);
+      else if (!new KpxRecClient()
+          .read(
+              job,
+              rows,
+              config.getProperty("KPX_SERVICE_KEY", config.getProperty("KOEN_SERVICE_KEY", ""))))
+        return Map.of();
     } else throw new IllegalArgumentException();
     return rows.validated();
   }
