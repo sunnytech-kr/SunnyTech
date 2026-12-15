@@ -15,6 +15,9 @@
 | 자산 요약 | GET /portfolio | 로그인 계좌 | 200 · availableCashKrw, paidDividendsKrw, realizedPnlKrw, unrealizedPnlKrw | 계약 있음 |
 | 보유 조각 | GET /portfolio/holdings | 로그인 계좌 | 200 · items 배열. plantId, quantity, acquisitionCostKrw, marketValueKrw | 제안 |
 | 배당 내역 | GET /dividends | 로그인 계좌 | 200 · items 배열. plantId, settlementMonth, snapshotUnits, paidAmountKrw, paidAt | 제안 |
+| 발전소 등록 | POST /admin/plants | ADMIN, CSRF, 원본 식별자와 설비·운영 조건 | 201 · 미발행 DRAFT | 계약 있음 |
+| 발전소 수정 | PATCH /admin/plants/{plantId} | ADMIN, CSRF, 표시 정보 및 발행 전 운영비 | 200 · 수정된 설명·운영비·수정 시각 | 계약 있음 |
+| 발전소 삭제 | DELETE /admin/plants/{plantId} | ADMIN, CSRF, 참조 없는 미발행 발전소 | 204 · 본문 없음 | 계약 있음 |
 | 지급 배치 실행 | POST /admin/settlements/{plantId}/{month}/runs | 관리자 권한, month(YYYY-MM) | 202 · runId, status | 제안 |
 | 배치 상태 | GET /admin/settlement-runs/{runId} | 관리자 권한 | 200 · runId, plantId, settlementMonth, status, failureCode | 제안 |
 

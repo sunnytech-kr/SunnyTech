@@ -12,9 +12,11 @@ FIELD_TYPES = {"integer": (int,), "number": (int, float), "boolean": (bool,), "s
 
 def check_example(schema, example):
     properties = schema["properties"]
-    if not isinstance(example, dict) or not set(schema["required"]) <= example.keys() <= properties.keys():
+    if not isinstance(example, dict) or not set(schema.get("required", [])) <= example.keys() <= properties.keys():
         raise ValueError("example fields must satisfy required and declared properties")
 
+    if len(example) < schema.get("minProperties", 0):
+        raise ValueError("example has too few properties")
     for name, value in example.items():
         field = properties[name]
         if value is None and field.get("nullable"):

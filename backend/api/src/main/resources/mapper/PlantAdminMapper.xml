@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunnytech.api.plantadmin.repository.PlantAdminMapper">
+    <insert id="insert" useGeneratedKeys="true" keyProperty="key.id" keyColumn="id">
+        INSERT INTO plant (source_code, external_id, name, description, region, market_region,
+                           capacity_kw, rec_weight, monthly_cost_krw, operation_start_date,
+                           operation_end_date, target_initial_price_krw, discount_rate_pct,
+                           created_at, updated_at)
+        VALUES (#{p.sourceCode}, #{p.externalId}, #{p.name}, #{p.description}, #{p.region},
+                #{p.marketRegion}, #{p.capacityKw}, #{p.recWeight}, #{p.monthlyOperatingCostKrw},
+                #{p.operationStartDate}, #{p.operationEndDate}, #{p.targetInitialPriceKrw},
+                #{p.discountRatePct}, #{now}, #{now})
+    </insert>
+    <select id="lock" resultType="com.sunnytech.api.plantadmin.repository.PlantAdminMapper$State">
+        SELECT id, issued_at, current_version, total_issued_units, description, monthly_cost_krw
+        FROM plant WHERE id = #{id} FOR UPDATE
+    </select>
+    <update id="update">
+        UPDATE plant
+        <set>
+            <if test="p.name != null">name = #{p.name},</if>
+            <if test="p.hasDescription">description = #{p.description},</if>
+            <if test="p.region != null">region = #{p.region},</if>
+            <if test="p.monthlyOperatingCostKrw != null">monthly_cost_krw = #{p.monthlyOperatingCostKrw},</if>
+            updated_at = #{now}
+        </set>
+        WHERE id = #{id}
+    </update>
+    <delete id="delete">
+        DELETE FROM plant WHERE id = #{id} AND issued_at IS NULL
+          AND current_version IS NULL AND total_issued_units IS NULL
+    </delete>
+</mapper>
