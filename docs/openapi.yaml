@@ -4056,6 +4056,167 @@
         }
       }
     },
+    "/api/v1/market/rec": {
+      "get": {
+        "operationId": "getRecTrend",
+        "summary": "DAT-04 REC 가격 추이",
+        "description": "KST 시작일 포함 종료일 제외. 거래량 가중평균. 원본 행 없음 NO_DATA, 명시된 비거래일 NON_TRADING, 결측 MISSING. 일별 1년, 월별 60개월 이내.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "NATIONAL"
+              ],
+              "default": "NATIONAL"
+            }
+          },
+          {
+            "name": "granularity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MONTHLY",
+                "DAILY"
+              ],
+              "default": "MONTHLY"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "region",
+                    "unit",
+                    "granularity",
+                    "aggregationMethod",
+                    "dataType",
+                    "items"
+                  ],
+                  "properties": {
+                    "region": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "granularity": {
+                      "type": "string"
+                    },
+                    "aggregationMethod": {
+                      "type": "string"
+                    },
+                    "dataType": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "period",
+                          "priceKrwPerRec",
+                          "tradeVolume",
+                          "tradingDays",
+                          "dataStatus"
+                        ],
+                        "properties": {
+                          "period": {
+                            "type": "string"
+                          },
+                          "priceKrwPerRec": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "tradeVolume": {
+                            "type": "integer",
+                            "nullable": true,
+                            "format": "int64"
+                          },
+                          "tradingDays": {
+                            "type": "integer"
+                          },
+                          "dataStatus": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "region": "NATIONAL",
+                  "unit": "KRW_PER_REC",
+                  "granularity": "MONTHLY",
+                  "aggregationMethod": "VOLUME_WEIGHTED_MEAN",
+                  "dataType": "SOURCE",
+                  "items": [
+                    {
+                      "period": "2026-08",
+                      "priceKrwPerRec": 70000,
+                      "tradeVolume": 850000,
+                      "tradingDays": 8,
+                      "dataStatus": "COMPLETE"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "code": "INVALID_PERIOD"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/plants/{plantId}/revenue": {
       "get": {
         "operationId": "getPlantRevenue",
