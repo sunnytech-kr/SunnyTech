@@ -188,7 +188,7 @@ class PlantIssuanceIntegrationTest {
   }
 
   @Test
-  void recordsOneTimeFundingEvenWhenReserveRoundsToZero() throws Exception {
+  void omitsFundingWhenReserveRoundsToZero() throws Exception {
     seed(9, 1L, 9L);
     mvc.perform(authenticatedPost(9, "ADMIN"))
         .andExpect(status().isCreated())
@@ -199,7 +199,7 @@ class PlantIssuanceIntegrationTest {
         SELECT COUNT(*) FROM ledger_event l JOIN account a ON a.id=l.funded_account_id
         WHERE a.plant_id=9 AND l.kind='TRADING_FUNDING' AND a.balance_krw=0
         """))
-        .isOne();
+        .isZero();
     assertThat(
             scalar(
                 """

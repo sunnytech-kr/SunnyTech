@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunnytech.api.trade.repository.TradeHistoryMapper">
+  <sql id="filters">
+    WHERE t.member_id = #{memberId}
+    <if test="plantId != null">AND t.plant_id = #{plantId}</if>
+    <if test="side != null">AND t.side = #{side}</if>
+    <if test="query.fromUtc != null">AND t.executed_at &gt;= #{query.fromUtc}</if>
+    <if test="query.toUtc != null">AND t.executed_at &lt; #{query.toUtc}</if>
+  </sql>
+
+  <select id="countByMember" resultType="long">
+    SELECT COUNT(*) FROM trade t
+    <include refid="filters"/>
+  </select>
+
+  <select id="findByMember" resultType="com.sunnytech.api.trade.repository.TradeHistoryMapper$TradeRow">
+    SELECT t.id, t.trade_seq, t.plant_id, p.name, t.side, t.quantity, t.unit_price_krw,
+           t.amount_krw, t.acquisition_cost_krw, t.realized_pnl_krw, t.price_version, t.executed_at
+    FROM trade t
+    JOIN plant p ON p.id = t.plant_id
+    <include refid="filters"/>
+    ORDER BY t.executed_at DESC, t.id DESC
+    LIMIT #{query.size} OFFSET #{query.offset}
+  </select>
+</mapper>
