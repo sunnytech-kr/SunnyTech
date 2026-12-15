@@ -6,12 +6,12 @@
 
 하단 탭은 다음 네 개를 왼쪽부터 순서대로 표시한다. 첫 진입 경로는 상품이다.
 
-| 탭 | 기본 경로 | 같은 탭으로 표시할 화면 |
-| --- | --- | --- |
-| 상품 | `/` | 상품 검색, 발전소 상세, AI 분석, 시간별 실적, 투자 시뮬레이션 |
-| 내 조각 | `/portfolio` | 첫 투자 안내, 보유 상품, 거래 내역 |
-| 배당 | `/dividends` | 배당 상태별 목록, 개인 정산 명세 |
-| 계정 | `/account` | 로그인, 회원가입, 회원 정보, 예수금 입출금 내역 |
+| 탭      | 기본 경로    | 같은 탭으로 표시할 화면                                       |
+| ------- | ------------ | ------------------------------------------------------------- |
+| 상품    | `/`          | 상품 검색, 발전소 상세, AI 분석, 시간별 실적, 투자 시뮬레이션 |
+| 내 조각 | `/portfolio` | 첫 투자 안내, 보유 상품, 거래 내역                            |
+| 배당    | `/dividends` | 배당 상태별 목록, 개인 정산 명세                              |
+| 계정    | `/account`   | 로그인, 회원가입, 회원 정보, 예수금 입출금 내역               |
 
 - Vue Router의 `meta.tab`에 각각 `products`, `portfolio`, `dividends`, `account`를 지정한다. 현재 경로에서 선택 상태를 읽고 Pinia에 중복 저장하지 않는다.
 - 매수·환매 시트는 진입 화면의 탭을 유지한다. 거래 확인·완료 전용 화면에서는 탭을 숨긴다. 뒤로 가면 이전 화면의 검색 조건과 스크롤 위치를 복원한다.
@@ -23,12 +23,12 @@
 
 Vue 3, Vite, TypeScript, Composition API와 `<script setup lang="ts">`를 사용한다. Pinia에는 세션 등 화면 간 공유 상태만 둔다. 공통 디자인 값은 CSS 변수로 관리하고 컴포넌트 스타일에는 scoped CSS를 쓴다.
 
-| frontend/src 경로 | 책임 |
-| --- | --- |
-| app/ | 앱 초기화, 라우터, 세션 복구와 접근 제어 |
-| layouts/ | MobileLayout, AdminLayout |
-| pages/ | 경로별 화면 조립과 URL 상태 |
-| features/ | auth, plants, analysis, trade, portfolio, dividends, admin별 API·타입·상태·전용 UI |
-| shared/ | ui, api, styles, assets, lib |
+| frontend/src 경로 | 책임                                                                               |
+| ----------------- | ---------------------------------------------------------------------------------- |
+| app/              | 앱 초기화, 라우터, 세션 복구와 접근 제어                                           |
+| layouts/          | MobileLayout, AdminLayout                                                          |
+| pages/            | 경로별 화면 조립과 URL 상태                                                        |
+| features/         | auth, plants, analysis, trade, portfolio, dividends, admin별 API·타입·상태·전용 UI |
+| shared/           | ui, api, styles, assets, lib                                                       |
 
 페이지는 기능을 조합하고 기능은 공통 모듈을 사용한다. 공통 모듈은 개별 화면에 의존하지 않는다. 같은 구조의 발전소 화면은 plantId로 재사용한다. 금융 수치는 서버 응답을 기준으로 하며 결측과 0을 구분한다.
