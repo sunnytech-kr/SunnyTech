@@ -89,13 +89,72 @@ for (const width of [360, 390]) {
     } finally {
       release();
     }
-    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(page.getByRole("alert")).toContainText("서버 오류");
     await capture(page, "account-error", width);
     await page.getByRole("button", { name: "다시 시도" }).click();
     await expect(page.getByRole("button", { name: "로그인" })).toBeVisible();
     await expect(page.getByRole("button", { name: "회원가입" })).toBeVisible();
     await expect(page.getByRole("alert")).toHaveCount(0);
     await capture(page, "account-guest", width);
+  });
+
+  test("account permission and network errors " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    await page.route("**/api/v1/members/me", (route) =>
+      route.abort("internetdisconnected"),
+    );
+    await page.route(
+      "**/api/v1/members/me",
+      (route) => route.fulfill({ status: 403, json: { code: "FORBIDDEN" } }),
+      { times: 1 },
+    );
+    await page.goto("/account");
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("접근 권한이 없어요");
+    await capture(page, "account-forbidden", width);
+    await page.getByRole("button", { name: "다시 시도" }).click();
+    await expect(alert).toContainText("네트워크 연결");
+    await capture(page, "account-offline", width);
+  });
+
+  test("logout only retries on user action " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    await page.route("**/api/v1/members/me", (route) =>
+      route.fulfill({
+        json: { memberId: 1, email: "demo@example.com", role: "USER" },
+      }),
+    );
+    await page.route("**/api/v1/csrf", (route) =>
+      route.fulfill({
+        json: { headerName: "X-CSRF-TOKEN", token: "example-csrf-token" },
+      }),
+    );
+    let attempts = 0;
+    await page.route("**/api/v1/sessions/current", async (route) => {
+      expect(route.request().method()).toBe("DELETE");
+      expect(route.request().headers()["x-csrf-token"]).toBe(
+        "example-csrf-token",
+      );
+      attempts++;
+      if (attempts === 1)
+        await route.fulfill({
+          status: 503,
+          json: { code: "SERVICE_UNAVAILABLE" },
+        });
+      else await route.fulfill({ status: 204 });
+    });
+    await page.goto("/account");
+    const logout = page.getByRole("button", { name: "로그아웃" });
+    await logout.click();
+    await expect(page.getByRole("alert")).toContainText(
+      "로그아웃을 확인하지 못했어요",
+    );
+    await capture(page, "account-logout-error", width);
+    expect(attempts).toBe(1);
+    await logout.click();
+    await expect(page.getByRole("button", { name: "로그인" })).toBeVisible();
+    await expect(page.getByText("demo@example.com")).toHaveCount(0);
+    expect(attempts).toBe(2);
   });
 }
 test("admin session checks", async ({ page }) => {

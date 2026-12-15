@@ -58,3 +58,11 @@ build에 vue-tsc 검사가 포함된다. Playwright는 빌드된 앱을 4173 포
 ## 모듈 의존 규칙
 
 src 내부 경로는 @/ 별칭으로 참조한다. app은 라우터와 세션을 연결하고 layouts는 화면 공통 영역과 RouterView를 제공한다. pages는 features와 shared를, features는 shared를 사용할 수 있다. shared에서 pages나 features를 가져오지 않는다. 다른 기능의 내부 구현에 의존하는 대신 페이지에서 조합한다.
+
+## API와 세션
+
+기본 주소는 /api/v1이다. 별도 서버에 연결할 때는 빌드 환경에서 VITE*API_BASE_URL에 버전까지 포함한 주소를 설정한다. 쿠키를 허용하는 CORS와 SameSite 설정이 필요하다. VITE* 변수는 브라우저에 공개되므로 비밀키를 넣지 않는다.
+
+shared/api/client의 api("/members/me")처럼 버전 이후의 경로를 전달한다. JSON 요청에 세션 쿠키를 포함하며 변경 요청마다 /csrf를 먼저 조회한다. 토큰과 회원 정보를 브라우저 저장소에 기록하지 않는다. ApiError의 kind, status, code로 처리하고 응답 형식은 기능별로 검증한다. 거래 응답이 끊기면 거래 내역부터 확인하고 자동으로 재전송하지 않는다.
+
+세션은 계정과 보호 경로에 진입할 때 refresh()로 복원한다. logout()은 204 또는 이미 만료된 401에서 초기화한다. shared/format의 percent는 퍼센트 단위 값, kst는 Z 또는 오프셋이 있는 시각을 받는다.

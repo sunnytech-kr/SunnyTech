@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { won, shares, percent } from "@/shared/format";
 import PlantCard from "@/features/plants/PlantCard.vue";
 const examples = [
   {
@@ -6,18 +7,18 @@ const examples = [
     region: "전남 해남",
     name: "해남 햇살발전소",
     risk: "낮음",
-    annualYield: "6.4%",
-    dividend: "640원",
-    price: "10,000원",
+    annualYield: percent(6.4),
+    dividend: won(640),
+    price: won(10000),
   },
   {
     id: 2,
     region: "제주 서부",
     name: "제주 햇살발전소",
     risk: "보통",
-    annualYield: "7.2%",
-    dividend: "720원",
-    price: "10,000원",
+    annualYield: percent(7.2),
+    dividend: won(720),
+    price: won(10000),
   },
 ] as const;
 </script>
@@ -26,7 +27,7 @@ const examples = [
     <h1>태양광에 투자하기</h1>
     <div class="summary">
       <p>가상 태양광 · 모의투자로 시작하기</p>
-      <strong>1조각 10,000원</strong>
+      <strong>{{ shares(1) }} {{ won(10000) }}</strong>
       <small>예상 수익과 변동 위험을 함께 비교하세요.</small>
     </div>
   </section>

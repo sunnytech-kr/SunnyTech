@@ -1,3 +1,4 @@
+import { api, ApiError } from "@/shared/api/client";
 import { defineStore } from "pinia";
 import { ref } from "vue";
 
@@ -36,35 +37,33 @@ export const useSessionStore = defineStore("session", () => {
     current?.abort();
     const request = new AbortController();
     current = request;
-    const timeout = setTimeout(
-      () => request.abort(new Error("회원 정보 요청 시간 초과")),
-      8000,
-    );
     try {
-      const response = await fetch("/api/v1/members/me", {
-        credentials: "include",
-        cache: "no-store",
-        signal: request.signal,
-      });
-      const data: unknown =
-        response.status === 401 ? null : await response.json();
+      const data = await api("/members/me", { signal: request.signal });
       request.signal.throwIfAborted();
-      if (response.status === 401) {
-        member.value = null;
-        return null;
-      }
-      if (response.status !== 200 || !isMember(data))
-        throw new Error("회원 정보를 확인할 수 없습니다.");
+      if (!isMember(data)) throw new ApiError("invalid");
       member.value = data;
       return data;
-    } catch (e) {
-      if (current === request) member.value = null;
-      throw e;
+    } catch (error) {
+      request.signal.throwIfAborted();
+      member.value = null;
+      if (error instanceof ApiError && error.kind === "unauthorized")
+        return null;
+      throw error;
     } finally {
-      clearTimeout(timeout);
       if (current === request) current = undefined;
     }
   }
 
-  return { member, refresh, clear };
+  async function logout() {
+    try {
+      const result = await api("/sessions/current", { method: "DELETE" });
+      if (result !== undefined) throw new ApiError("invalid");
+    } catch (error) {
+      if (!(error instanceof ApiError && error.kind === "unauthorized"))
+        throw error;
+    }
+    clear();
+  }
+
+  return { member, refresh, clear, logout };
 });

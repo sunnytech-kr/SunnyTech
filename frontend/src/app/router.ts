@@ -1,3 +1,4 @@
+import { ApiError } from "@/shared/api/client";
 import type { Pinia } from "pinia";
 import {
   createRouter,
@@ -109,6 +110,8 @@ export function createAppRouter(
         return { name: "forbidden" };
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") return false;
+      if (error instanceof ApiError && error.kind === "forbidden")
+        return { name: "forbidden" };
       return { name: "unavailable", query };
     }
   });

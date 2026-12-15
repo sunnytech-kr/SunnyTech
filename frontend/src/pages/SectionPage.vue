@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRoute, useRouter } from "vue-router";
 import { useSessionStore } from "@/features/auth/session";
+import { ApiError } from "@/shared/api/client";
 import { onMounted, ref } from "vue";
 import StState from "@/shared/ui/StState.vue";
 import StRow from "@/shared/ui/StRow.vue";
@@ -10,14 +11,46 @@ const route = useRoute();
 const router = useRouter();
 const session = useSessionStore();
 const checking = ref(route.name === "account");
-const failed = ref(false);
+const loadError = ref("");
+const loggingOut = ref(false);
+const logoutError = ref("");
+
+function describeError(error: unknown) {
+  if (error instanceof ApiError) {
+    switch (error.kind) {
+      case "network":
+        return "네트워크 연결을 확인해 주세요.";
+      case "server":
+        return "서버 오류가 발생했어요. 잠시 후 다시 시도해 주세요.";
+      case "forbidden":
+        return "접근 권한이 없어요.";
+      case "csrf":
+        return "보안 확인이 만료됐어요. 다시 시도해 주세요.";
+    }
+  }
+  return "잠시 후 다시 시도해 주세요.";
+}
+
+async function logout() {
+  if (loggingOut.value) return;
+  loggingOut.value = true;
+  logoutError.value = "";
+  try {
+    await session.logout();
+  } catch (error) {
+    logoutError.value = describeError(error);
+  } finally {
+    loggingOut.value = false;
+  }
+}
+
 async function loadAccount() {
   checking.value = true;
-  failed.value = false;
+  loadError.value = "";
   try {
     await session.refresh();
-  } catch {
-    failed.value = true;
+  } catch (error) {
+    loadError.value = describeError(error);
   } finally {
     checking.value = false;
   }
@@ -51,12 +84,21 @@ function retry() {
       /></RouterLink>
       <template v-else-if="route.name === 'account'">
         <StState v-if="checking" status="loading" />
-        <StState v-else-if="failed" status="error" @retry="loadAccount" />
-        <StRow
-          v-else-if="session.member"
-          label="이메일"
-          :value="session.member.email"
+        <StState
+          v-else-if="loadError"
+          status="error"
+          :description="loadError"
+          @retry="loadAccount"
         />
+        <template v-else-if="session.member">
+          <StRow label="이메일" :value="session.member.email" />
+          <p v-if="logoutError" role="alert">
+            로그아웃을 확인하지 못했어요. {{ logoutError }}
+          </p>
+          <StButton variant="secondary" :loading="loggingOut" @click="logout"
+            >로그아웃</StButton
+          >
+        </template>
         <template v-else>
           <StButton @click="router.push('/login')">로그인</StButton>
           <StButton variant="secondary" @click="router.push('/signup')"
@@ -109,6 +151,11 @@ a {
   align-items: center;
   color: var(--brand);
   font-weight: 700;
+}
+p[role="alert"] {
+  color: var(--danger);
+  font-size: 15px;
+  word-break: keep-all;
 }
 a + a {
   border-top: 1px solid var(--line);
