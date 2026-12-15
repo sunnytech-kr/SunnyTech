@@ -2854,6 +2854,157 @@
         }
       }
     },
+    "/api/v1/market/smp": {
+      "get": {
+        "operationId": "getSmpTrend",
+        "summary": "DAT-03 SMP 가격 추이",
+        "description": "KST 시작일 포함 종료일 제외. 시간별 원본 산술평균. 누락 구간은 가격 null. 시간별 31일, 일별 1년, 월별 60개월 이내.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MAINLAND",
+                "JEJU"
+              ],
+              "default": "MAINLAND"
+            }
+          },
+          {
+            "name": "granularity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MONTHLY",
+                "DAILY",
+                "HOURLY"
+              ],
+              "default": "MONTHLY"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "region",
+                    "unit",
+                    "granularity",
+                    "aggregationMethod",
+                    "dataType",
+                    "items"
+                  ],
+                  "properties": {
+                    "region": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "granularity": {
+                      "type": "string"
+                    },
+                    "aggregationMethod": {
+                      "type": "string"
+                    },
+                    "dataType": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "period",
+                          "priceKrwPerKwh",
+                          "dataStatus"
+                        ],
+                        "properties": {
+                          "period": {
+                            "type": "string"
+                          },
+                          "priceKrwPerKwh": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "dataStatus": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "region": "MAINLAND",
+                  "unit": "KRW_PER_KWH",
+                  "granularity": "MONTHLY",
+                  "aggregationMethod": "ARITHMETIC_MEAN",
+                  "dataType": "SOURCE",
+                  "items": [
+                    {
+                      "period": "2026-08",
+                      "priceKrwPerKwh": 125.4,
+                      "dataStatus": "COMPLETE"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "code": "INVALID_PERIOD"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/plants/{plantId}/generation": {
       "get": {
         "operationId": "getPlantGeneration",

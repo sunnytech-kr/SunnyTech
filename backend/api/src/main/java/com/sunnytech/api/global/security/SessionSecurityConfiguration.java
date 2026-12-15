@@ -122,6 +122,8 @@ public class SessionSecurityConfiguration {
         .authorizeHttpRequests(
             config ->
                 config
+                    .requestMatchers(HttpMethod.GET, "/api/v1/market/smp")
+                    .permitAll()
                     .requestMatchers("/error")
                     .permitAll()
                     .requestMatchers(
