@@ -11,6 +11,246 @@
     }
   },
   "paths": {
+    "/api/v1/plants": {
+      "get": {
+        "operationId": "listPlants",
+        "summary": "PLT-01 발전소 목록 및 검색",
+        "description": "발행된 공개 상품의 현재 버전만 조회. 검색어는 이름 부분 일치, 지역은 정확히 일치. 예상 연 배당률은 소수 8자리 반올림. 미산출 값은 정렬 시 마지막. 위험도는 저장값 사용.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          },
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          },
+          {
+            "name": "minDividendYieldPct",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "riskLevel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortBy",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "NAME",
+                "PRICE",
+                "DIVIDEND_YIELD"
+              ],
+              "default": "NAME"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ASC",
+                "DESC"
+              ],
+              "default": "ASC"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "page",
+                    "size",
+                    "totalElements",
+                    "totalPages",
+                    "hasNext"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "plantId",
+                          "name",
+                          "region",
+                          "capacityKw",
+                          "unitPriceKrw",
+                          "totalUnits",
+                          "availableUnits",
+                          "expectedAnnualDividendYieldPct",
+                          "riskLevel",
+                          "status",
+                          "dataAsOf"
+                        ],
+                        "properties": {
+                          "plantId": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "region": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "capacityKw": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "unitPriceKrw": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "totalUnits": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "availableUnits": {
+                            "type": "integer",
+                            "nullable": true,
+                            "format": "int64"
+                          },
+                          "expectedAnnualDividendYieldPct": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "riskLevel": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "dataAsOf": {
+                            "type": "string",
+                            "nullable": true,
+                            "format": "date"
+                          }
+                        }
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "size": {
+                      "type": "integer"
+                    },
+                    "totalElements": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "hasNext": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "example": {
+                  "items": [
+                    {
+                      "plantId": 1,
+                      "name": "써니솔라 1호",
+                      "region": "JEONNAM",
+                      "capacityKw": 100,
+                      "unitPriceKrw": 10000,
+                      "totalUnits": 20000,
+                      "availableUnits": 15000,
+                      "expectedAnnualDividendYieldPct": 9.8,
+                      "riskLevel": null,
+                      "status": "ACTIVE",
+                      "dataAsOf": "2026-08-31"
+                    }
+                  ],
+                  "page": 0,
+                  "size": 20,
+                  "totalElements": 1,
+                  "totalPages": 1,
+                  "hasNext": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "code": "INVALID_REQUEST"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/plants/{plantId}": {
       "get": {
         "operationId": "getPlantDetail",
