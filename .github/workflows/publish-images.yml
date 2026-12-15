@@ -1,23 +1,19 @@
 name: Publish SunnyTech images
 on:
-  workflow_dispatch:
-    inputs:
-      publish:
-        description: Publish tested ARM64 images to GHCR
-        type: boolean
-        default: false
-        required: true
+  pull_request:
+    branches: [main]
+    types: [closed]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ghcr-${{ github.sha }}
+  group: ghcr-${{ github.event.pull_request.merge_commit_sha }}
   cancel-in-progress: false
 
 jobs:
   images:
-    if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
+    if: github.event.pull_request.merged == true
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     permissions:
@@ -26,11 +22,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
           persist-credentials: false
       - name: Build and test the release locally on ARM64
         run: |
           ./scripts/local-release.sh check
           ./scripts/local-release.sh up
+      - name: Record post-test resource usage
+        run: ./scripts/local-release.sh stats | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Tag the exact images from the tested containers
         shell: bash
         run: |
@@ -40,13 +39,12 @@ jobs:
             container=$(docker compose -f infra/local/compose.yaml ps -q "$service")
             image=$(docker inspect -f '{{.Image}}' "$container")
             test "$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$image")" = linux/arm64
-            tag="ghcr.io/$repository/$service:$GITHUB_SHA"
+            tag="ghcr.io/$repository/$service:$(git rev-parse HEAD)"
             docker tag "$image" "$tag"
             echo "$tag" >> "$RUNNER_TEMP/release-tags"
             echo "- Tested $tag" >> "$GITHUB_STEP_SUMMARY"
           done
       - name: Push the tested images and record immutable references
-        if: inputs.publish
         shell: bash
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -60,6 +58,9 @@ jobs:
             [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
             echo "- ${tag%:*}@$digest" >> "$GITHUB_STEP_SUMMARY"
           done < "$RUNNER_TEMP/release-tags"
+      - name: Show service health on failure
+        if: failure()
+        run: ./scripts/local-release.sh status
       - name: Stop the isolated Compose project
         if: always()
         run: ./scripts/local-release.sh down
