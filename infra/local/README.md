@@ -34,4 +34,4 @@ down은 컨테이너와 네트워크만 정리한다. DB 볼륨은 유지한다.
 - 토큰 없는 로그인 요청에서 403과 INVALID_CSRF_TOKEN을 확인한다. AI 검색은 CSRF 검증 예외이므로 별도로 검색 조건을 검사한다.
 - 실행을 유지하려면 `up` 이후 `./scripts/local-release.sh stats`로 네 서비스의 CPU와 메모리를 확인한다. 통합 검사 직후의 단일 표본이며 부하 테스트나 최대 사용량 측정 결과로 해석하지 않는다.
 
-GitHub Actions의 Local release smoke test는 관련 PR에서 같은 검사를 실행하고 작업 요약에 리소스 사용량을 남긴다.
+자동 Docker 빌드와 통합 검사는 main 대상 PR이 병합된 후 이미지 게시 워크플로에서 한 번 실행한다. 개발 중에는 위 verify 명령으로 직접 확인할 수 있다.
