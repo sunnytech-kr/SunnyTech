@@ -10,6 +10,7 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface PlantAdminMapper {
   record State(
+      long id,
       LocalDateTime issuedAt,
       String currentVersion,
       Long totalUnits,

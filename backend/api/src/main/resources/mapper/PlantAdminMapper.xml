@@ -12,7 +12,7 @@
                 #{p.discountRatePct}, #{now}, #{now})
     </insert>
     <select id="lock" resultType="com.sunnytech.api.plantadmin.repository.PlantAdminMapper$State">
-        SELECT issued_at, current_version, total_issued_units, description, monthly_cost_krw
+        SELECT id, issued_at, current_version, total_issued_units, description, monthly_cost_krw
         FROM plant WHERE id = #{id} FOR UPDATE
     </select>
     <update id="update">

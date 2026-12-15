@@ -134,6 +134,30 @@ AND discount_rate_pct=8 AND rec_weight=1.25 AND capacity_kw=100.375
     assertThat(db.queryForObject("SELECT COUNT(*) FROM plant", Integer.class)).isZero();
   }
 
+  private void insertImportedDraft() {
+    db.update(
+        "INSERT INTO plant (id,source_code,external_id,name) VALUES (901,'KOEN','A:1','테스트 발전소')");
+  }
+
+  @Test
+  void patchImportedDraftWithNullOptionalFields() throws Exception {
+    insertImportedDraft();
+    mvc.perform(admin(patch(ITEM, 901), json.createObjectNode().put("description", "updated")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.plantId").value(901))
+        .andExpect(jsonPath("$.description").value("updated"));
+    assertThat(db.queryForObject("SELECT description FROM plant WHERE id=901", String.class))
+        .isEqualTo("updated");
+  }
+
+  @Test
+  void deleteImportedDraftWithNullOptionalFields() throws Exception {
+    insertImportedDraft();
+    mvc.perform(authenticate(delete(ITEM, 901), "ADMIN")).andExpect(status().isNoContent());
+    assertThat(db.queryForObject("SELECT COUNT(*) FROM plant WHERE id=901", Integer.class))
+        .isZero();
+  }
+
   @Test
   void partialUpdateAndClearDescription() throws Exception {
     long id = register();
