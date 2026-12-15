@@ -11,8 +11,6 @@ import com.sunnytech.api.revenue.repository.RevenueRepository.Plant;
 import com.sunnytech.api.revenue.util.RevenueCalculationUtil;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import org.springframework.stereotype.Service;
@@ -20,7 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class RevenueService {
-  private static final ZoneId KST = ZoneId.of("Asia/Seoul");
   private static final Energy NO_ENERGY = new Energy(0, 0, null, null);
   private final RevenueRepository repository;
 
@@ -51,7 +48,6 @@ public class RevenueService {
         issuedInKst == null ? start : issuedInKst.truncatedTo(ChronoUnit.HOURS);
 
     if (issuedInKst != null && eligibleFrom.isBefore(issuedInKst))
-      eligibleFrom = eligibleFrom.plusHours(1);
       eligibleFrom = eligibleFrom.plusHours(1);
     var energy =
         repository.monthlyEnergy(
