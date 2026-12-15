@@ -12,6 +12,307 @@
   },
   "paths": {
     "/api/v1/trades": {
+      "get": {
+        "operationId": "getTradeHistory",
+        "summary": "API-INV-02 매매 내역",
+        "description": "USER 본인의 성공 체결을 체결 시각, 거래 ID 내림차순으로 조회한다. 가격과 손익은 체결 당시 기준이다. 기간은 KST 기준이며 시작일을 포함하고 종료일은 제외한다. 기간 오류는 INVALID_PERIOD, 그 외 잘못된 조회 조건은 INVALID_REQUEST로 응답한다.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plantId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "side",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "BUY",
+                "REDEEM"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "조회 성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "page",
+                    "size",
+                    "totalElements",
+                    "totalPages",
+                    "hasNext"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "tradeId",
+                          "tradeSeq",
+                          "plantId",
+                          "plantName",
+                          "side",
+                          "quantity",
+                          "unitPriceKrw",
+                          "amountKrw",
+                          "acquisitionCostKrw",
+                          "realizedPnlKrw",
+                          "priceVersion",
+                          "executedAt"
+                        ],
+                        "properties": {
+                          "tradeId": {
+                            "type": "integer",
+                            "format": "int64",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "tradeSeq": {
+                            "type": "integer",
+                            "format": "int64",
+                            "minimum": 1
+                          },
+                          "plantId": {
+                            "type": "integer",
+                            "format": "int64",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "plantName": {
+                            "type": "string"
+                          },
+                          "side": {
+                            "type": "string",
+                            "enum": [
+                              "BUY",
+                              "REDEEM"
+                            ]
+                          },
+                          "quantity": {
+                            "type": "integer",
+                            "format": "int64",
+                            "minimum": 1
+                          },
+                          "unitPriceKrw": {
+                            "type": "integer",
+                            "format": "int64",
+                            "minimum": 1
+                          },
+                          "amountKrw": {
+                            "type": "integer",
+                            "format": "int64",
+                            "minimum": 1
+                          },
+                          "acquisitionCostKrw": {
+                            "type": "integer",
+                            "format": "int64",
+                            "minimum": 0
+                          },
+                          "realizedPnlKrw": {
+                            "type": "integer",
+                            "format": "int64",
+                            "nullable": true,
+                            "description": "매수는 null, 환매는 체결 금액에서 배분한 취득원가를 뺀 금액"
+                          },
+                          "priceVersion": {
+                            "type": "string"
+                          },
+                          "executedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2147483647
+                    },
+                    "size": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100
+                    },
+                    "totalElements": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 0
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 0
+                    },
+                    "hasNext": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "example": {
+                  "items": [
+                    {
+                      "tradeId": 2,
+                      "tradeSeq": 2,
+                      "plantId": 1,
+                      "plantName": "써니솔라 1호",
+                      "side": "REDEEM",
+                      "quantity": 1,
+                      "unitPriceKrw": 10500,
+                      "amountKrw": 10500,
+                      "acquisitionCostKrw": 10000,
+                      "realizedPnlKrw": 500,
+                      "priceVersion": "v13",
+                      "executedAt": "2026-12-03T10:00:00+09:00"
+                    }
+                  ],
+                  "page": 0,
+                  "size": 20,
+                  "totalElements": 1,
+                  "totalPages": 1,
+                  "hasNext": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_PERIOD / INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_PERIOD",
+                        "INVALID_REQUEST"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "code": "INVALID_PERIOD"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "UNAUTHORIZED"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "FORBIDDEN"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "code": "FORBIDDEN"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "operationId": "executeTrade",
         "summary": "API-INV-01 조각 매수·환매",

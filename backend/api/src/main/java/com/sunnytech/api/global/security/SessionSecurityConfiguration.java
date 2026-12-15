@@ -145,6 +145,12 @@ public class SessionSecurityConfiguration {
                     .requestMatchers(HttpMethod.HEAD, "/api/v1/accounts/me")
                     .hasRole("USER")
                     .requestMatchers(
+                        HttpMethod.GET, "/api/v1/trades", "/api/v1/accounts/me/transactions")
+                    .hasRole("USER")
+                    .requestMatchers(
+                        HttpMethod.HEAD, "/api/v1/trades", "/api/v1/accounts/me/transactions")
+                    .hasRole("USER")
+                    .requestMatchers(
                         HttpMethod.GET, "/api/v1/portfolio", "/api/v1/portfolio/holdings")
                     .hasRole("USER")
                     .requestMatchers(
