@@ -1,4 +1,15 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+async function capture(page: Page, screen: string, width: number) {
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBe(width);
+  await page.screenshot({
+    path: "test-results/screens/" + screen + "-" + width + ".png",
+    fullPage: true,
+    animations: "disabled",
+  });
+}
+
 for (const width of [360, 390]) {
   test("mobile " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 812 });
@@ -16,16 +27,10 @@ for (const width of [360, 390]) {
       "배당",
       "계정",
     ]);
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(width);
     await page
       .locator("header img")
       .evaluate((img: HTMLImageElement) => img.decode());
-    await page.screenshot({
-      path: "test-results/screens/home-" + width + ".png",
-      fullPage: true,
-    });
+    await capture(page, "home", width);
     for (const link of await page.locator("nav a").all()) {
       const rect = await link.boundingBox();
       expect(rect?.width).toBeGreaterThanOrEqual(44);
@@ -35,16 +40,62 @@ for (const width of [360, 390]) {
     await expect(page).toHaveURL(/plants\/1$/);
     await page.reload();
     await expect(selected).toHaveText("상품");
+    await expect(page.locator("main a")).toHaveText([
+      "AI 분석",
+      "시간별 실적",
+      "투자 수익 시뮬레이션",
+    ]);
+    await capture(page, "plant", width);
     await page.goBack();
     await expect(page).toHaveURL(/page=2$/);
     for (const label of ["내 조각", "배당", "계정"]) {
       await page.locator("nav").getByText(label, { exact: true }).click();
       await expect(selected).toHaveText(label);
     }
+    await expect(page.getByText("demo@example.com")).toBeVisible();
+    await capture(page, "account", width);
     await page.goto("/missing");
     await expect(page.getByRole("heading")).toHaveText(
       "페이지를 찾을 수 없습니다",
     );
+    await capture(page, "not-found", width);
+  });
+
+  test("account loading, error and guest retry " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    // Keep the first response pending until the loading frame has been saved.
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/v1/members/me", (route) =>
+      route.fulfill({ status: 401, json: { code: "UNAUTHORIZED" } }),
+    );
+    await page.route(
+      "**/api/v1/members/me",
+      async (route) => {
+        await pending;
+        await route.fulfill({
+          status: 503,
+          json: { code: "SERVICE_UNAVAILABLE" },
+        });
+      },
+      { times: 1 },
+    );
+    try {
+      await page.goto("/account");
+      await expect(page.getByRole("status")).toContainText("불러오는 중이에요");
+      await capture(page, "account-loading", width);
+    } finally {
+      release();
+    }
+    await expect(page.getByRole("alert")).toBeVisible();
+    await capture(page, "account-error", width);
+    await page.getByRole("button", { name: "다시 시도" }).click();
+    await expect(page.getByRole("button", { name: "로그인" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "회원가입" })).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await capture(page, "account-guest", width);
   });
 }
 test("admin session checks", async ({ page }) => {
