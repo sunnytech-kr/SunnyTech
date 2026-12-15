@@ -146,3 +146,58 @@ export function explain(error: unknown) {
   }
   return "처리 결과를 확인할 수 없습니다. 다시 요청하기 전에 처리 여부를 확인하세요.";
 }
+
+export const statusLabels = {
+  DRAFT: "미발행",
+  ACTIVE: "거래 활성",
+  SUSPENDED: "거래 중단",
+  CLOSED: "운영 종료",
+};
+export type AdminPlant = {
+  plantId: number;
+  name: string;
+  issued: boolean;
+  totalUnits: number | null;
+  availableUnits: number | null;
+  unitPriceKrw: number | null;
+  status: keyof typeof statusLabels;
+};
+export type ListFilter = {
+  keyword: string;
+  issuance: "" | "DRAFT" | "ISSUED";
+  page: number;
+};
+function parsePlant(row: unknown): AdminPlant {
+  if (!row || typeof row !== "object") invalid();
+  const item = row as Record<string, unknown>;
+  if (
+    !integer(item.plantId) ||
+    typeof item.name !== "string" ||
+    typeof item.issued !== "boolean" ||
+    typeof item.status !== "string" ||
+    !Object.hasOwn(statusLabels, item.status)
+  )
+    invalid();
+  for (const key of ["totalUnits", "availableUnits", "unitPriceKrw"])
+    if (item[key] !== null) integer(item[key]);
+  return row as AdminPlant;
+}
+export async function listPlants(filter: ListFilter, signal: AbortSignal) {
+  const params = new URLSearchParams({ page: String(filter.page), size: "20" });
+  if (filter.keyword) params.set("keyword", filter.keyword);
+  if (filter.issuance) params.set("issuance", filter.issuance);
+  const data = await api(`/admin/plants?${params}`, { signal });
+  if (!data || typeof data !== "object") invalid();
+  const result = data as Record<string, unknown>;
+  if (!Array.isArray(result.items) || typeof result.hasNext !== "boolean")
+    invalid();
+  return {
+    items: result.items.map(parsePlant),
+    page: integer(result.page),
+    totalPages: integer(result.totalPages),
+    hasNext: result.hasNext,
+    totalElements: integer(result.totalElements),
+    issuedCount: integer(result.issuedCount),
+    draftCount: integer(result.draftCount),
+  };
+}

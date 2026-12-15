@@ -5,6 +5,7 @@ import com.sunnytech.api.global.GeneratedId;
 import com.sunnytech.api.global.exception.BusinessException;
 import com.sunnytech.api.global.exception.ErrorCode;
 import com.sunnytech.api.global.time.KoreanTime;
+import com.sunnytech.api.plantadmin.dto.PlantAdminListResponse;
 import com.sunnytech.api.plantadmin.dto.PlantAdminResponse.Created;
 import com.sunnytech.api.plantadmin.dto.PlantAdminResponse.Updated;
 import com.sunnytech.api.plantadmin.repository.PlantAdminMapper;
@@ -27,6 +28,32 @@ public class PlantAdminService {
   PlantAdminService(PlantAdminMapper mapper, Clock clock) {
     this.mapper = mapper;
     this.clock = clock;
+  }
+
+  @Transactional(readOnly = true)
+  public PlantAdminListResponse list(String keyword, String issuance, int page, int size) {
+    if (page < 0
+        || size < 1
+        || size > 100
+        || (keyword != null && keyword.length() > 255)
+        || (issuance != null && !"ISSUED".equals(issuance) && !"DRAFT".equals(issuance))) {
+      throw new BusinessException(ErrorCode.INVALID_REQUEST);
+    }
+    long offset = (long) page * size;
+    var filter =
+        new PlantAdminMapper.Filter(
+            keyword == null || keyword.isBlank() ? null : keyword.strip(), issuance, offset, size);
+    var counts = mapper.count(filter);
+    long total = counts.total();
+    return new PlantAdminListResponse(
+        mapper.search(filter),
+        page,
+        size,
+        total,
+        (total + size - 1) / size,
+        offset + size < total,
+        counts.issued(),
+        total - counts.issued());
   }
 
   public Created register(JsonNode body) {

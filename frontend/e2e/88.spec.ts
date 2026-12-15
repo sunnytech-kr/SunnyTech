@@ -1,14 +1,11 @@
+import { fullScreen } from "./screen";
 import { test, expect, type Page } from "@playwright/test";
 
 async function capture(page: Page, screen: string, width: number) {
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
     .toBe(width);
-  await page.screenshot({
-    path: `test-results/screens/trade-${screen}-${width}.png`,
-    fullPage: true,
-    animations: "disabled",
-  });
+  await fullScreen(page, `test-results/screens/trade-${screen}-${width}.png`);
 }
 for (const width of [360, 390]) {
   for (const side of ["BUY", "REDEEM"] as const) {

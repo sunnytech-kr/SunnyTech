@@ -8,7 +8,8 @@
                pp.unit_price_krw AS unitPriceKrw, pp.version AS priceVersion,
                p.total_issued_units AS totalUnits, h.quantity AS availableUnits,
                v.annual_dividend_per_unit_krw AS annualDividendPerUnitKrw,
-               pp.trading_status AS tradingStatus, pp.effective_at AS effectiveAt,
+               <include refid="com.sunnytech.api.plant.repository.PlantListMapper.effectiveStatus"/> AS tradingStatus,
+               pp.effective_at AS effectiveAt,
                pp.valid_until_at AS validUntilAt, p.operation_status AS operationStatus,
                f.data_as_of AS dataAsOf, p.issued_at AS issuedAt
           FROM plant p

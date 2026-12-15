@@ -21,7 +21,10 @@ import org.springframework.transaction.annotation.Transactional;
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:plantdetail;MODE=MySQL")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Sql(scripts = "/db/read-api-schema.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
+@Sql(
+    scripts = "/db/read-api-schema.sql",
+    statements = "ALTER TABLE plant ADD COLUMN admin_trading_status VARCHAR(32)",
+    executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 @Transactional
 class PlantDetailApiTest {
   @Autowired MockMvc mvc;

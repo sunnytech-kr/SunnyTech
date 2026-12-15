@@ -40,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Sql(
     scripts = "/db/read-api-schema.sql",
     statements = {
+      "ALTER TABLE plant ADD COLUMN admin_trading_status VARCHAR(32)",
       "ALTER TABLE account ADD COLUMN member_id BIGINT",
       "ALTER TABLE account ADD COLUMN balance_krw BIGINT",
       "ALTER TABLE account ADD COLUMN initial_cash_krw BIGINT"

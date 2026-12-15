@@ -53,7 +53,7 @@ npx playwright install --only-shell chromium
 npm run test:e2e
 ```
 
-build에 vue-tsc 검사가 포함된다. Playwright는 빌드된 앱을 4173 포트에서 실행하고 각 기능의 API 응답을 테스트 데이터로 대체한다. 실제 앱에서는 상품과 계정, 거래, 배당, 관리자 기능 모두 서버에 요청한다. 관리자 목록 API가 없어 등록 결과 또는 직접 입력한 발전소 ID로 작업한다.
+build에 vue-tsc 검사가 포함된다. Playwright는 빌드된 앱을 4173 포트에서 실행하고 각 기능의 API 응답을 테스트 데이터로 대체한다. 실제 앱에서는 상품과 계정, 거래, 배당, 관리자 기능 모두 서버에 요청한다. 관리자 전용 목록은 `GET /api/v1/admin/plants`에서 발행 여부와 이름으로 조회한다.
 
 ## 모듈 의존 규칙
 

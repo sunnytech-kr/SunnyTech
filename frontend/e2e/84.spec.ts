@@ -1,3 +1,4 @@
+import { fullScreen } from "./screen";
 import { test, expect } from "@playwright/test";
 import { example } from "./contract";
 
@@ -10,11 +11,10 @@ for (const width of [360, 390]) {
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),
         ).toBe(width);
-        await page.screenshot({
-          path: "test-results/screens/" + screen + "-" + width + ".png",
-          fullPage: true,
-          animations: "disabled",
-        });
+        await fullScreen(
+          page,
+          "test-results/screens/" + screen + "-" + width + ".png",
+        );
       }
       await page.route("**/api/v1/csrf", (r) =>
         r.fulfill({ json: example("/csrf") }),

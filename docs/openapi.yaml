@@ -2364,6 +2364,61 @@
       }
     },
     "/api/v1/admin/plants": {
+      "get": {
+        "operationId": "listAdminPlants",
+        "summary": "관리자 발전소 목록 및 발행 현황",
+        "description": "ADMIN 전용. 발전소 ID 내림차순. issued_at이 있으면 발행, 없으면 초안이다. 수량은 발전소와 보유량 기준이며 단가는 현재 버전의 가격만 사용한다. 관리자 거래 설정을 반영하며 초안의 수량과 가격은 null이다. 건수는 검색 및 발행 조건 적용 후 페이지 분할 전 기준이다.",
+        "security": [{"sessionCookie": []}],
+        "parameters": [
+          {"in": "query", "name": "keyword", "description": "발전소명 부분 일치", "schema": {"type": "string", "maxLength": 255}},
+          {"in": "query", "name": "issuance", "description": "생략하면 전체", "schema": {"type": "string", "enum": ["ISSUED", "DRAFT"]}},
+          {"in": "query", "name": "page", "schema": {"type": "integer", "minimum": 0, "default": 0}},
+          {"in": "query", "name": "size", "schema": {"type": "integer", "minimum": 1, "maximum": 100, "default": 20}}
+        ],
+        "responses": {
+          "200": {
+            "description": "발전소별 한 행과 조건별 총계",
+            "content": {"application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["items","page","size","totalElements","totalPages","hasNext","issuedCount","draftCount"],
+                "properties": {
+                  "items": {"type": "array", "items": {
+                    "type": "object",
+                    "required": ["plantId","name","issued","totalUnits","availableUnits","unitPriceKrw","status"],
+                    "properties": {
+                      "plantId": {"type": "integer","format": "int64"},
+                      "name": {"type": "string"},
+                      "issued": {"type": "boolean"},
+                      "totalUnits": {"type": "integer","format": "int64","nullable": true},
+                      "availableUnits": {"type": "integer","format": "int64","nullable": true},
+                      "unitPriceKrw": {"type": "integer","format": "int64","nullable": true},
+                      "status": {"type": "string","enum": ["DRAFT","ACTIVE","SUSPENDED","CLOSED"]}
+                    }
+                  }},
+                  "page": {"type": "integer"},
+                  "size": {"type": "integer"},
+                  "totalElements": {"type": "integer","format": "int64"},
+                  "totalPages": {"type": "integer"},
+                  "hasNext": {"type": "boolean"},
+                  "issuedCount": {"type": "integer","format": "int64"},
+                  "draftCount": {"type": "integer","format": "int64"}
+                }
+              },
+              "example": {
+                "items": [
+                  {"plantId": 2,"name": "제주 햇살발전소","issued": false,"totalUnits": null,"availableUnits": null,"unitPriceKrw": null,"status": "DRAFT"},
+                  {"plantId": 1,"name": "해남 햇살발전소","issued": true,"totalUnits": 20000,"availableUnits": 15000,"unitPriceKrw": 10000,"status": "ACTIVE"}
+                ],
+                "page": 0,"size": 20,"totalElements": 2,"totalPages": 1,"hasNext": false,"issuedCount": 1,"draftCount": 1
+              }
+            }}
+          },
+          "400": {"description": "유효하지 않은 조회 조건","content": {"application/json": {"schema": {"type": "object","required": ["code"],"properties": {"code": {"type": "string","enum": ["INVALID_REQUEST"]}}},"example": {"code": "INVALID_REQUEST"}}}},
+          "401": {"description": "인증 필요","content": {"application/json": {"schema": {"type": "object","required": ["code"],"properties": {"code": {"type": "string","enum": ["UNAUTHORIZED"]}}},"example": {"code": "UNAUTHORIZED"}}}},
+          "403": {"description": "관리자 권한 필요","content": {"application/json": {"schema": {"type": "object","required": ["code"],"properties": {"code": {"type": "string","enum": ["FORBIDDEN"]}}},"example": {"code": "FORBIDDEN"}}}}
+        }
+      },
       "post": {
         "operationId": "registerPlant",
         "summary": "ADM-01 발전소 등록",

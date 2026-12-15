@@ -1,6 +1,32 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.sunnytech.api.plantadmin.repository.PlantAdminMapper">
+    <sql id="filters">
+        <where>
+            <if test="keyword != null">AND LOCATE(LOWER(#{keyword}), LOWER(p.name)) > 0</if>
+            <if test="issuance == 'ISSUED'">AND p.issued_at IS NOT NULL</if>
+            <if test="issuance == 'DRAFT'">AND p.issued_at IS NULL</if>
+        </where>
+    </sql>
+    <select id="count" resultType="com.sunnytech.api.plantadmin.repository.PlantAdminMapper$Counts">
+        SELECT COUNT(*) AS total, COUNT(p.issued_at) AS issued
+        FROM plant p
+        <include refid="filters"/>
+    </select>
+    <select id="search" resultType="com.sunnytech.api.plantadmin.dto.PlantAdminListResponse$Item">
+        SELECT p.id AS plantId, p.name, (p.issued_at IS NOT NULL) AS issued,
+               CASE WHEN p.issued_at IS NOT NULL THEN p.total_issued_units END AS totalUnits,
+               h.quantity AS availableUnits, pp.unit_price_krw AS unitPriceKrw,
+               <include refid="com.sunnytech.api.plant.repository.PlantListMapper.effectiveStatus"/> AS status
+        FROM plant p
+        LEFT JOIN plant_price pp ON p.issued_at IS NOT NULL
+            AND pp.plant_id = p.id AND pp.version = p.current_version
+        LEFT JOIN account a ON p.issued_at IS NOT NULL AND a.plant_id = p.id AND a.kind = 'TRADING'
+        LEFT JOIN holding h ON h.account_id = a.id AND h.plant_id = p.id
+        <include refid="filters"/>
+        ORDER BY p.id DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
     <insert id="insert" useGeneratedKeys="true" keyProperty="key.id" keyColumn="id">
         INSERT INTO plant (source_code, external_id, name, description, region, market_region,
                            capacity_kw, rec_weight, monthly_cost_krw, operation_start_date,

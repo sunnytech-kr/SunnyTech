@@ -1,3 +1,4 @@
+import { fullScreen } from "./screen";
 import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 const { paths } = JSON.parse(readFileSync("../docs/openapi.yaml", "utf8"));
@@ -48,10 +49,10 @@ for (const width of [360, 390]) {
       await page.goto("/dividends?page=1");
       await expect(page.getByText("지급 예정")).toBeVisible();
       await expect(page.getByText("지급 완료")).toBeVisible();
-      await page.screenshot({
-        path: "test-results/screens/dividends-" + width + ".png",
-        fullPage: true,
-      });
+      await fullScreen(
+        page,
+        "test-results/screens/dividends-" + width + ".png",
+      );
       await page.getByText("지급 완료").click();
       await expect(page.getByRole("alert")).toContainText("접근할 수 없는");
       await page.getByRole("button", { name: "다시 시도" }).click();
@@ -62,10 +63,10 @@ for (const width of [360, 390]) {
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
         .toBe(width);
-      await page.screenshot({
-        path: "test-results/screens/dividend-detail-" + width + ".png",
-        fullPage: true,
-      });
+      await fullScreen(
+        page,
+        "test-results/screens/dividend-detail-" + width + ".png",
+      );
       await page.getByRole("button", { name: "배당 목록으로" }).click();
       await expect(page).toHaveURL(/dividends\?page=1$/);
       await expect(page.getByText("지급 완료")).toBeVisible();

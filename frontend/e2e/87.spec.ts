@@ -1,3 +1,4 @@
+import { fullScreen } from "./screen";
 import { test, expect } from "@playwright/test";
 import { example } from "./contract";
 for (const width of [360, 390]) {
@@ -37,10 +38,10 @@ for (const width of [360, 390]) {
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBe(width);
-      await page.screenshot({
-        path: `test-results/screens/simulation-${label}-${width}.png`,
-        fullPage: true,
-      });
+      await fullScreen(
+        page,
+        `test-results/screens/simulation-${label}-${width}.png`,
+      );
     };
     await expect(
       page.getByRole("button", { name: "로그인 후 매수 검토" }),

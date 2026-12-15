@@ -1,3 +1,4 @@
+import { fullScreen } from "./screen";
 import { test, expect, type Page } from "@playwright/test";
 test.use({ viewport: { width: 1440, height: 1100 } });
 const time = "2026-12-02T10:00:00+09:00";
@@ -12,17 +13,70 @@ test.beforeEach(async ({ page }) => {
       json: { headerName: "X-CSRF-TOKEN", token: "example-csrf-token" },
     }),
   );
+  await page.route(/\/api\/v1\/admin\/plants\?/, (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const params = new URL(route.request().url()).searchParams;
+    const rows = [
+      {
+        plantId: 41,
+        name: "해남 햇살발전소",
+        issued: true,
+        totalUnits: 10000,
+        availableUnits: 0,
+        unitPriceKrw: 10000,
+        status: "ACTIVE",
+      },
+      {
+        plantId: 42,
+        name: "영암 햇살발전소",
+        issued: false,
+        totalUnits: null,
+        availableUnits: null,
+        unitPriceKrw: null,
+        status: "DRAFT",
+      },
+      {
+        plantId: 43,
+        name: "제주 햇살발전소",
+        issued: true,
+        totalUnits: 8500,
+        availableUnits: 2300,
+        unitPriceKrw: 10500,
+        status: "SUSPENDED",
+      },
+    ];
+    const items = rows.filter(
+      (r) =>
+        r.name.includes(params.get("keyword") || "") &&
+        (!params.has("issuance") ||
+          params.get("issuance") === (r.issued ? "ISSUED" : "DRAFT")),
+    );
+    const issuedCount = items.filter((r) => r.issued).length;
+    return route.fulfill({
+      json: {
+        items,
+        page: 0,
+        size: 20,
+        totalElements: items.length,
+        totalPages: items.length ? 1 : 0,
+        hasNext: false,
+        issuedCount,
+        draftCount: items.length - issuedCount,
+      },
+    });
+  });
   await page.goto("/admin");
+  await expect(page.locator("tbody tr")).toHaveCount(3);
 });
 const capture = async (page: Page, screen: string) => {
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
     .toBe(1440);
-  await page.screenshot({
-    path: "test-results/screens/admin-" + screen + "-1440.png",
-    animations: "disabled",
-    fullPage: true,
-  });
+  await expect(page.getByRole("region", { name: "발행 목록" })).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
+  await fullScreen(page, "test-results/screens/admin-" + screen + "-1440.png");
 };
 test("registration result leads to valuation, confirmed issue and trading status", async ({
   page,
@@ -30,6 +84,7 @@ test("registration result leads to valuation, confirmed issue and trading status
   const calls: string[] = [];
   await page.route(/\/api\/v1\/admin\/plants(?:\/|$)/, async (route) => {
     const request = route.request();
+    if (request.method() === "GET") return route.fallback();
     expect(request.headers()["x-csrf-token"]).toBe("example-csrf-token");
     const path =
       request.method() +
@@ -100,7 +155,7 @@ test("registration result leads to valuation, confirmed issue and trading status
         throw new Error(path);
     }
   });
-  const form = page.locator("form");
+  const form = page.getByRole("form", { name: "발전소 작업" });
   for (const [label, value] of Object.entries({
     발전소명: "영암 햇살발전소",
     지역: "전남 영암",
@@ -153,6 +208,7 @@ test("edit only changed fields and preserve deletion target on failure", async (
   let attempts = 0;
   await page.route("**/api/v1/admin/plants/42", (route) => {
     const request = route.request();
+    if (request.method() === "GET") return route.fallback();
     expect(request.headers()["x-csrf-token"]).toBe("example-csrf-token");
     if (request.method() === "PATCH") {
       expect(request.postDataJSON()).toEqual({
@@ -175,7 +231,7 @@ test("edit only changed fields and preserve deletion target on failure", async (
       : route.fulfill({ status: 204 });
   });
   await page.getByRole("button", { name: "정보 수정" }).click();
-  const form = page.locator("form");
+  const form = page.getByRole("form", { name: "발전소 작업" });
   await form.getByLabel("발전소 ID").fill("42");
   await form.getByLabel("기존 설명 지우기").check();
   await form.getByLabel("월 운영비").fill("0");
@@ -199,4 +255,44 @@ test("edit only changed fields and preserve deletion target on failure", async (
   await dialog.getByLabel("발전소 ID 재입력").fill("42");
   await confirm.click();
   await expect(page.getByText("#42 · 삭제 완료")).toBeVisible();
+});
+
+test("search and select a draft from the administrator list", async ({
+  page,
+}) => {
+  const list = page.getByRole("region", { name: "발행 목록" });
+  await expect(list.getByText("0조각", { exact: true })).toBeVisible();
+  await expect(list.getByText("—", { exact: true })).toHaveCount(3);
+  await capture(page, "list");
+  await list.getByRole("button", { name: "미발행", exact: true }).click();
+  await expect(list.locator("tbody tr")).toHaveCount(1);
+  await list.getByRole("searchbox").fill("해남");
+  await list.getByRole("button", { name: "검색", exact: true }).click();
+  await expect(list.getByText("조건에 맞는 발전소가 없습니다.")).toBeVisible();
+  await list.getByRole("searchbox").fill("영암");
+  await list.getByRole("button", { name: "검색", exact: true }).click();
+  await list.getByRole("button", { name: "영암 햇살발전소 관리" }).click();
+  const form = page.getByRole("form", { name: "발전소 작업" });
+  await expect(form.getByLabel("발전소 ID")).toHaveValue("42");
+  await expect(form.getByLabel("월 운영비")).toBeEnabled();
+  await form.getByLabel("지역").fill("전남 영암");
+  await page.route("**/api/v1/admin/plants/42", (r) =>
+    r.fulfill({
+      json: {
+        plantId: 42,
+        description: null,
+        monthlyOperatingCostKrw: 0,
+        updatedAt: time,
+      },
+    }),
+  );
+  const refresh = page.waitForRequest(
+    (r) =>
+      r.method() === "GET" &&
+      new URL(r.url()).pathname === "/api/v1/admin/plants",
+  );
+  await form.locator('button[type="submit"]').click();
+  const params = new URL((await refresh).url()).searchParams;
+  expect(params.get("issuance")).toBe("DRAFT");
+  expect(params.get("keyword")).toBe("영암");
 });

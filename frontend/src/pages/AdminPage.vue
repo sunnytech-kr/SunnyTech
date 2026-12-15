@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, nextTick } from "vue";
+import PlantList from "@/features/admin/PlantList.vue";
 import { ShieldCheck, ClipboardCheck, ArrowRight } from "@lucide/vue";
 import {
   actions,
   operate,
   explain,
   type Action,
+  type AdminPlant,
   type Result,
 } from "@/features/admin/plant";
 import { won } from "@/shared/format";
@@ -13,6 +15,19 @@ import StButton from "@/shared/ui/StButton.vue";
 import StSheet from "@/shared/ui/StSheet.vue";
 import StField from "@/shared/ui/StField.vue";
 
+const revision = ref(0);
+const editor = ref<HTMLElement>();
+async function selectPlant(item: AdminPlant) {
+  if (busy.value) return;
+  resetTarget();
+  target.value = String(item.plantId);
+  issued.value = item.issued;
+  selectedName.value = item.name;
+  status.value = item.status === "SUSPENDED" ? "ACTIVE" : "SUSPENDED";
+  switchTo("edit");
+  await nextTick();
+  editor.value?.focus();
+}
 const action = ref<Action>("register");
 const target = ref("");
 const selectedName = ref("");
@@ -167,6 +182,7 @@ async function submit() {
   try {
     const result = await operate(action.value, id.value, payload());
     latest.value = result;
+    revision.value++;
     if (registering.value) {
       resetTarget();
       target.value = String(result.id);
@@ -214,7 +230,13 @@ async function submit() {
   <p class="intro">
     발전소 등록부터 가치평가, 최초 발행과 거래 상태까지 관리합니다.
   </p>
-  <div class="tabs" aria-label="발전소 작업">
+  <PlantList
+    :revision="revision"
+    :disabled="busy"
+    :selected="registering ? undefined : id"
+    @select="selectPlant"
+  />
+  <div class="tabs" aria-label="발전소 작업" ref="editor" tabindex="-1">
     <button
       v-for="(label, key) in actions"
       :key="key"
@@ -226,7 +248,7 @@ async function submit() {
     </button>
   </div>
   <div class="columns">
-    <form @submit.prevent="submit">
+    <form aria-label="발전소 작업" @submit.prevent="submit">
       <fieldset :disabled="busy">
         <h2>{{ actions[action] }}</h2>
         <p>{{ guidance[action] }}</p>

@@ -1,3 +1,4 @@
+import { fullScreen } from "./screen";
 import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 const { paths } = JSON.parse(readFileSync("../docs/openapi.yaml", "utf8"));
@@ -57,20 +58,20 @@ for (const width of [360, 390]) {
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
         .toBe(width);
-      await page.screenshot({
-        path: "test-results/screens/portfolio-" + width + ".png",
-        fullPage: true,
-      });
+      await fullScreen(
+        page,
+        "test-results/screens/portfolio-" + width + ".png",
+      );
       empty = true;
       await page.reload();
       await expect(page.getByText("첫 투자를 시작해요")).toBeVisible();
       await expect(
         page.getByRole("link", { name: "투자상품 둘러보기" }),
       ).toHaveAttribute("href", "/");
-      await page.screenshot({
-        path: "test-results/screens/portfolio-empty-" + width + ".png",
-        fullPage: true,
-      });
+      await fullScreen(
+        page,
+        "test-results/screens/portfolio-empty-" + width + ".png",
+      );
     },
   );
 }

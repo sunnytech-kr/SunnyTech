@@ -1,3 +1,4 @@
+import { fullScreen } from "./screen";
 import { test, expect } from "@playwright/test";
 for (const width of [360, 390]) {
   test("catalog search and pagination " + width, async ({ page }) => {
@@ -88,10 +89,6 @@ for (const width of [360, 390]) {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width);
-    await page.screenshot({
-      path: "test-results/screens/catalog-ai-" + width + ".png",
-      fullPage: true,
-      animations: "disabled",
-    });
+    await fullScreen(page, "test-results/screens/catalog-ai-" + width + ".png");
   });
 }

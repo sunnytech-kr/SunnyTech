@@ -1,3 +1,4 @@
+import { fullScreen } from "./screen";
 import { test, expect } from "@playwright/test";
 import { example } from "./contract";
 
@@ -65,11 +66,10 @@ for (const width of [360, 390]) {
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
         .toBe(width);
-      await page.screenshot({
-        path: "test-results/screens/" + name + "-" + width + ".png",
-        animations: "disabled",
-        fullPage: true,
-      });
+      await fullScreen(
+        page,
+        "test-results/screens/" + name + "-" + width + ".png",
+      );
     };
     await page.goto(path);
     await expect(page.locator("h1")).toHaveText(plant.name);
