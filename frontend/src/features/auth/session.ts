@@ -54,6 +54,19 @@ export const useSessionStore = defineStore("session", () => {
     }
   }
 
+  async function login(email: string, password: string, signal: AbortSignal) {
+    const data = await api("/sessions", {
+      method: "POST",
+      body: { email, password },
+      signal,
+    });
+    signal.throwIfAborted();
+    if (!isMember(data)) throw new ApiError("invalid");
+    clear();
+    member.value = data;
+    return data;
+  }
+
   async function logout() {
     try {
       const result = await api("/sessions/current", { method: "DELETE" });
@@ -65,5 +78,5 @@ export const useSessionStore = defineStore("session", () => {
     clear();
   }
 
-  return { member, refresh, clear, logout };
+  return { member, refresh, clear, login, logout };
 });

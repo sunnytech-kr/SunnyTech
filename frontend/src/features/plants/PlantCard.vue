@@ -1,38 +1,55 @@
 <script setup lang="ts">
 import { ChevronRight } from "@lucide/vue";
 import StBadge from "@/shared/ui/StBadge.vue";
-defineProps<{
-  id: number;
-  region: string;
-  name: string;
-  risk: "낮음" | "보통" | "높음" | null;
-  annualYield: string | null;
-  dividend: string | null;
-  price: string;
-}>();
+import { computed } from "vue";
+import { type Product, regionLabel } from "./catalog";
+import { percent, won, shares } from "@/shared/format";
+const props = defineProps<{ item: Product }>();
+const risk = computed(() => {
+  const labels: Record<string, string> = {
+    LOW: "낮음",
+    MEDIUM: "보통",
+    MODERATE: "보통",
+    HIGH: "높음",
+  };
+  return props.item.riskLevel
+    ? (labels[props.item.riskLevel] ?? props.item.riskLevel)
+    : null;
+});
 </script>
 <template>
-  <RouterLink :to="'/plants/' + id" class="plant">
+  <RouterLink :to="'/plants/' + item.plantId" class="plant">
     <div class="head">
       <div>
-        <small>{{ region }} · 가상 태양광</small>
-        <h3>{{ name }}</h3>
+        <small>{{ regionLabel(item.region) }} · 태양광</small>
+        <h3>{{ item.name }}</h3>
         <StBadge
           :tone="risk === '낮음' ? 'positive' : risk ? 'warning' : 'neutral'"
-          >{{ risk ? "변동성 " + risk : "위험도 미산출" }}</StBadge
+          >{{
+            risk
+              ? "변동성 " + risk
+              : item.riskLevel === undefined
+                ? "위험도 상세 확인"
+                : "위험도 미산출"
+          }}</StBadge
         >
       </div>
       <div class="rate">
         <small>예상 연 배당수익률</small>
-        <strong v-if="annualYield">{{ annualYield }}</strong>
+        <strong v-if="item.expectedAnnualDividendYieldPct != null">{{
+          percent(item.expectedAnnualDividendYieldPct)
+        }}</strong>
         <b v-else>미산출</b>
       </div>
     </div>
     <div class="row split">
-      <small>조각당 연 예상 배당</small><b>{{ dividend ?? "미산출" }}</b>
+      <small>매수 가능 수량</small
+      ><b>{{
+        item.status === "ACTIVE" ? shares(item.availableUnits) : "거래 불가"
+      }}</b>
     </div>
     <div class="row">
-      <small>기준가 {{ price }}</small
+      <small>조각 기준가 {{ won(item.unitPriceKrw) }}</small
       ><span>상세 보기<ChevronRight :size="15" aria-hidden="true" /></span>
     </div>
   </RouterLink>
@@ -68,10 +85,11 @@ h3 {
 }
 .rate {
   text-align: right;
-  flex: none;
+  max-width: 51%;
+  flex-shrink: 0;
 }
 .rate strong {
-  font-size: 32px;
+  font-size: clamp(24px, 7vw, 32px);
   line-height: 1.25;
   letter-spacing: -0.04em;
 }
