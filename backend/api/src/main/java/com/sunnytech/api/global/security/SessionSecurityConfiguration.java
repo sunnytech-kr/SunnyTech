@@ -129,6 +129,7 @@ public class SessionSecurityConfiguration {
                         "/api/v1/csrf",
                         "/api/v1/plants/*",
                         "/api/v1/plants/*/generation",
+                        "/api/v1/plants/*/prices",
                         "/api/v1/plants/*/revenue")
                     .permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/members", "/api/v1/sessions")

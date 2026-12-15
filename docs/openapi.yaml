@@ -3363,6 +3363,174 @@
         }
       }
     },
+    "/api/v1/plants/{plantId}/prices": {
+      "get": {
+        "operationId": "getPlantPrices",
+        "summary": "INV-03 조각 가격 이력",
+        "description": "KST 적용 시작일 기준 시작 포함 종료 제외, 최대 60개월. 적용 시각 순으로 상태 변경을 포함한 버전 이력 반환.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "plantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "plantId",
+                    "priceType",
+                    "items"
+                  ],
+                  "properties": {
+                    "plantId": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "priceType": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "valuedAt",
+                          "unitPriceKrw",
+                          "priceVersion",
+                          "effectiveAt",
+                          "validUntilAt",
+                          "tradingStatus"
+                        ],
+                        "properties": {
+                          "valuedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "unitPriceKrw": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "priceVersion": {
+                            "type": "string"
+                          },
+                          "effectiveAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "validUntilAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "tradingStatus": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "plantId": 1,
+                  "priceType": "DCF_VALUATION",
+                  "items": [
+                    {
+                      "valuedAt": "2026-11-01T09:00:00+09:00",
+                      "unitPriceKrw": 10000,
+                      "priceVersion": "v12",
+                      "effectiveAt": "2026-11-01T09:00:00+09:00",
+                      "validUntilAt": "2026-11-02T09:00:00+09:00",
+                      "tradingStatus": "ACTIVE"
+                    },
+                    {
+                      "valuedAt": "2026-12-01T09:00:00+09:00",
+                      "unitPriceKrw": 10500,
+                      "priceVersion": "v13",
+                      "effectiveAt": "2026-12-01T09:00:00+09:00",
+                      "validUntilAt": "2026-12-02T09:00:00+09:00",
+                      "tradingStatus": "ACTIVE"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "code": "INVALID_PERIOD"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown plant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "code": "PLANT_NOT_FOUND"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portfolio/holdings": {
       "get": {
         "operationId": "getPortfolioHoldings",
