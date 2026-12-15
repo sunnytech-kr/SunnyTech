@@ -19,6 +19,18 @@ for (const width of [360, 390]) {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width);
+    await page
+      .locator("header img")
+      .evaluate((img: HTMLImageElement) => img.decode());
+    await page.screenshot({
+      path: "test-results/screens/home-" + width + ".png",
+      fullPage: true,
+    });
+    for (const link of await page.locator("nav a").all()) {
+      const rect = await link.boundingBox();
+      expect(rect?.width).toBeGreaterThanOrEqual(44);
+      expect(rect?.height).toBeGreaterThanOrEqual(44);
+    }
     await page.getByText("해남 햇살발전소").click();
     await expect(page).toHaveURL(/plants\/1$/);
     await page.reload();
@@ -58,4 +70,5 @@ test("admin session checks", async ({ page }) => {
   await expect(page.getByRole("navigation", { name: "주요 메뉴" })).toHaveCount(
     0,
   );
+  await page.screenshot({ path: "test-results/screens/admin-1440.png" });
 });

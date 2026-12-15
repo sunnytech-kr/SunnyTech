@@ -23,17 +23,29 @@ function back() {
 </script>
 <template>
   <div class="mobile">
-    <header class="bar">
+    <header
+      class="bar"
+      :class="{ detail: !tabs.some((t) => t.to === route.path) }"
+    >
       <RouterLink
         v-if="tabs.some((t) => t.to === route.path)"
         to="/"
         aria-label="SunnyTech 상품 홈"
         ><img :src="logo" alt="SunnyTech" width="164" height="40"
       /></RouterLink>
-      <button v-else type="button" @click="back">
-        <ChevronLeft :size="22" /> {{ route.meta.title }}
-      </button>
-      <span>모의투자</span>
+      <template v-else>
+        <button type="button" aria-label="뒤로 가기" @click="back">
+          <ChevronLeft :size="22" />
+        </button>
+        <strong>{{ route.meta.title }}</strong>
+        <RouterLink
+          class="close"
+          :to="tabs.find((t) => t.key === route.meta.tab)?.to ?? '/'"
+          replace
+          >닫기</RouterLink
+        >
+      </template>
+      <span v-if="tabs.some((t) => t.to === route.path)">모의투자</span>
     </header>
     <main><RouterView :key="route.path" /></main>
     <nav aria-label="주요 메뉴">
@@ -59,3 +71,92 @@ function back() {
     </nav>
   </div>
 </template>
+<style scoped>
+.mobile {
+  max-width: 480px;
+  margin: auto;
+  min-height: 100dvh;
+  background: var(--canvas);
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 0 44px #183b3510;
+}
+main {
+  flex: 1;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: calc(64px + env(safe-area-inset-top, 0px));
+  padding: calc(9px + env(safe-area-inset-top, 0px)) var(--gutter) 9px;
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+.bar button,
+.bar a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  color: var(--brand);
+}
+.bar span {
+  color: white;
+  background: var(--brand);
+  border-radius: 24px;
+  padding: 5px 20px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.bar img {
+  max-width: 42vw;
+  height: auto;
+}
+.detail {
+  padding-inline: var(--space-4);
+}
+.detail button,
+.close {
+  flex: none;
+  width: 44px;
+  border-radius: var(--radius-md);
+  background: var(--canvas);
+  font-size: 13px;
+  font-weight: 600;
+}
+.detail strong {
+  text-align: center;
+  font-size: 17px;
+}
+nav {
+  display: flex;
+  background: white;
+  border-top: 1px solid var(--line);
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 5px 12px calc(7px + env(safe-area-inset-bottom, 0px));
+  min-height: var(--tab-height);
+}
+nav a {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-1);
+  color: var(--muted);
+  min-height: 56px;
+  font-size: 13px;
+}
+nav [aria-current] {
+  color: var(--brand);
+  font-weight: 700;
+}
+nav a:active {
+  background: var(--tint);
+  border-radius: var(--radius-md);
+}
+</style>

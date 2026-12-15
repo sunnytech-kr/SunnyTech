@@ -1,0 +1,20 @@
+import { test, expect } from "@playwright/test";
+test("입력 검증과 확인 시트의 키보드 포커스", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 812 });
+  await page.goto("http://127.0.0.1:4174/e2e/fixtures/index.html");
+  const field = page.getByLabel("수량");
+  await field.fill("0");
+  await expect(page.getByRole("alert")).toBeVisible();
+  const button = page.getByRole("button", { name: "거래 확인" });
+  await expect(button).toBeDisabled();
+  await field.fill("5");
+  await button.click();
+  await expect(page.getByText("5조각")).toBeVisible();
+  await expect(page.getByRole("button", { name: "취소" })).toBeFocused();
+  await page.screenshot({ path: "test-results/screens/sheet-390.png" });
+  await page.keyboard.press("Escape");
+  await expect(button).toBeFocused();
+  await button.click();
+  await page.getByRole("button", { name: "확인", exact: true }).click();
+  await expect(page.getByText("확인 완료")).toBeVisible();
+});

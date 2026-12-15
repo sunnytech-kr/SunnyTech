@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SunnyTech UI</title>
+  </head>
+  <body>
+    <div id="test"></div>
+    <script type="module">
+      import { createApp } from "vue";
+      import Preview from "./PreviewPage.vue";
+      import "@/shared/styles/base.css";
+      createApp(Preview).mount("#test");
+    </script>
+  </body>
+</html>
