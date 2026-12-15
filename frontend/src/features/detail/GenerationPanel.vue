@@ -18,14 +18,20 @@ const day = ref(plant.dataAsOf ?? todayKst());
 const month = computed(() => day.value.slice(0, 7));
 const period = computed(() => `from=${day.value}&to=${shift(day.value, 1)}`);
 const next = computed(() => shift(month.value + "-01", 0, 1).slice(0, 7));
-const region = plant.region === "JEJU" ? "JEJU" : "MAINLAND";
+const market = computed(() =>
+  plant.marketRegion === "MAINLAND" || plant.marketRegion === "JEJU"
+    ? plant.marketRegion
+    : null,
+);
 const output = useDetail<Generation>(
   () =>
     `/plants/${plant.plantId}/generation?${period.value}&granularity=HOURLY`,
   (v) => Array.isArray(v.items),
 );
-const smp = useSeries<{ period: string; priceKrwPerKwh: number | null }>(
-  () => `/market/smp?${period.value}&granularity=HOURLY&region=${region}`,
+const smp = useSeries<{ period: string; priceKrwPerKwh: number | null }>(() =>
+  market.value
+    ? `/market/smp?${period.value}&granularity=HOURLY&region=${market.value}`
+    : null,
 );
 const rec = useSeries<{ priceKrwPerRec: number | null; dataStatus: string }>(
   () => `/market/rec?${period.value}&granularity=DAILY&region=NATIONAL`,
@@ -106,7 +112,13 @@ function choose(e: Event) {
     </template>
   </section>
   <section v-if="output.value?.items.length">
-    <h2>시간별 발전량과 {{ region === "JEJU" ? "제주" : "육지" }} 전력 가격</h2>
+    <h2 v-if="market">
+      시간별 발전량과 {{ market === "JEJU" ? "제주" : "육지" }} 전력 가격
+    </h2>
+    <template v-else
+      ><h2>시간별 발전량</h2>
+      <p>전력 시장이 등록되지 않아 SMP를 표시할 수 없어요.</p></template
+    >
     <StState
       v-if="smp.error"
       status="error"
@@ -118,7 +130,7 @@ function choose(e: Event) {
         <tr>
           <th>시작 시각</th>
           <th>발전량 (kWh)</th>
-          <th>SMP (원/kWh)</th>
+          <th v-if="market">SMP (원/kWh)</th>
         </tr>
       </thead>
       <tbody>
@@ -131,7 +143,7 @@ function choose(e: Event) {
               }) ?? "결측"
             }}
           </td>
-          <td>
+          <td v-if="market">
             {{
               smp.error
                 ? "조회 실패"

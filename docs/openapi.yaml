@@ -283,6 +283,7 @@
                     "name",
                     "description",
                     "region",
+                    "marketRegion",
                     "capacityKw",
                     "operationStartDate",
                     "operationEndDate",
@@ -318,6 +319,12 @@
                     "region": {
                       "type": "string",
                       "nullable": true
+                    },
+                    "marketRegion": {
+                      "description": "SMP 조회에 사용하는 전력 시장. 표시용 region과 독립적이며 미등록 시 null이다.",
+                      "type": "string",
+                      "nullable": true,
+                      "enum": ["MAINLAND", "JEJU", null]
                     },
                     "capacityKw": {
                       "type": "number",
@@ -425,6 +432,7 @@
                   "name": "써니솔라 1호",
                   "description": "공개 발전실적 기반 가상 발전소",
                   "region": "JEONNAM",
+                  "marketRegion": "MAINLAND",
                   "capacityKw": 100,
                   "operationStartDate": "2026-11-01",
                   "operationEndDate": "2046-11-01",

@@ -12,7 +12,8 @@ for (const width of [360, 390]) {
       ...example(source),
       plantId: id,
       name: jeju ? "제주 햇살발전소" : "해남 햇살발전소",
-      region: jeju ? "JEJU" : "MAINLAND",
+      region: jeju ? "제주" : "전남 해남",
+      marketRegion: jeju ? "JEJU" : "MAINLAND",
       validUntilAt: null,
       status: jeju ? "SUSPENDED" : "ACTIVE",
       buyable: !jeju,
@@ -52,7 +53,7 @@ for (const width of [360, 390]) {
         }));
       }
       if (contract === "/market/smp") {
-        expect(query.get("region")).toBe(plant.region);
+        expect(query.get("region")).toBe(plant.marketRegion);
         data.items = [0, null, 91, 101, 115, 120].map((priceKrwPerKwh, i) => ({
           period: period(7 + i),
           priceKrwPerKwh,
@@ -96,7 +97,22 @@ for (const width of [360, 390]) {
     ]);
     await expect(page.getByText("1,900,000원")).toBeVisible();
     await expect(page.getByText("70,000원")).toBeVisible();
+    await expect(
+      page.getByRole("heading", {
+        name: jeju
+          ? "시간별 발전량과 제주 전력 가격"
+          : "시간별 발전량과 육지 전력 가격",
+      }),
+    ).toBeVisible();
     await capture("generation");
+    Object.assign(plant, { region: "JEJU", marketRegion: null });
+    await page.reload();
+    await expect(page.getByText(/전력 시장이 등록되지/)).toBeVisible();
+    await expect(page.locator("tbody tr").first().locator("td")).toHaveText([
+      "0",
+    ]);
+    await expect(page.getByText("70,000원")).toBeVisible();
+    await capture("generation-no-market");
     Object.assign(plant, { validUntilAt: "2001-01-01T00:00:00Z" });
     await page.route("**/api/v1/plants/*/analysis?*", (r) =>
       r.fulfill({ status: 503, json: { code: "FORECAST_UNAVAILABLE" } }),

@@ -2,7 +2,8 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.sunnytech.api.plant.repository.PlantDetailMapper">
     <select id="find" resultType="com.sunnytech.api.plant.repository.PlantDetailRepository$Detail">
-        SELECT p.id AS plantId, p.name, p.description, p.region, p.capacity_kw AS capacityKw,
+        SELECT p.id AS plantId, p.name, p.description, p.region,
+               p.market_region AS marketRegion, p.capacity_kw AS capacityKw,
                p.operation_start_date AS operationStartDate, p.operation_end_date AS operationEndDate,
                p.rec_weight AS recWeight, p.monthly_cost_krw AS monthlyOperatingCostKrw,
                pp.unit_price_krw AS unitPriceKrw, pp.version AS priceVersion,

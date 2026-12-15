@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.sunnytech.api.plantadmin.service.PlantAdminService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -23,12 +25,16 @@ import org.springframework.transaction.annotation.Transactional;
 @ActiveProfiles("test")
 @Sql(
     scripts = "/db/read-api-schema.sql",
-    statements = "ALTER TABLE plant ADD COLUMN admin_trading_status VARCHAR(32)",
+    statements = {
+      "ALTER TABLE plant ADD COLUMN admin_trading_status VARCHAR(32)",
+      "ALTER TABLE plant ADD COLUMN updated_at DATETIME(6)"
+    },
     executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 @Transactional
 class PlantDetailApiTest {
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate db;
+  @Autowired PlantAdminService admin;
 
   @BeforeEach
   void prepare() {
@@ -59,6 +65,8 @@ class PlantDetailApiTest {
         .andExpect(jsonPath("$.name").value("써니솔라 1호"))
         .andExpect(jsonPath("$.description").value("공개 발전실적 기반 가상 발전소"))
         .andExpect(jsonPath("$.region").value("JEONNAM"))
+        .andExpect(jsonPath("$.marketRegion").hasJsonPath())
+        .andExpect(jsonPath("$.marketRegion").value(nullValue()))
         .andExpect(jsonPath("$.capacityKw").value(100))
         .andExpect(jsonPath("$.operationStartDate").value("2026-11-01"))
         .andExpect(jsonPath("$.operationEndDate").value("2099-11-01"))
@@ -77,6 +85,21 @@ class PlantDetailApiTest {
         .andExpect(jsonPath("$.operationStatus").value("ACTIVE"))
         .andExpect(jsonPath("$.dataAsOf").value("2026-08-31"))
         .andExpect(jsonPath("$.dataType").value("ESTIMATED"));
+  }
+
+  @Test
+  void editingDisplayRegionDoesNotChangeTheSmpMarket() throws Exception {
+    db.update("UPDATE plant SET region='제주', market_region='JEJU' WHERE id=1");
+    mvc.perform(get("/api/v1/plants/1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.region").value("제주"))
+        .andExpect(jsonPath("$.marketRegion").value("JEJU"));
+
+    admin.update(1, JsonNodeFactory.instance.objectNode().put("region", "서귀포시"));
+    mvc.perform(get("/api/v1/plants/1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.region").value("서귀포시"))
+        .andExpect(jsonPath("$.marketRegion").value("JEJU"));
   }
 
   @ParameterizedTest
@@ -100,6 +123,8 @@ class PlantDetailApiTest {
     mvc.perform(get("/api/v1/plants/2"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("DRAFT"))
+        .andExpect(jsonPath("$.marketRegion").hasJsonPath())
+        .andExpect(jsonPath("$.marketRegion").value(nullValue()))
         .andExpect(jsonPath("$.unitPriceKrw").value(nullValue()))
         .andExpect(jsonPath("$.priceVersion").value(nullValue()))
         .andExpect(jsonPath("$.totalUnits").value(nullValue()))

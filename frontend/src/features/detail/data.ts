@@ -4,7 +4,8 @@ import { api, ApiError } from "@/shared/api/client";
 export interface Plant {
   plantId: number;
   name: string;
-  region: string;
+  region: string | null;
+  marketRegion: "JEJU" | "MAINLAND" | null;
   capacityKw: number;
   dataAsOf: string | null;
   status: string;
@@ -70,7 +71,7 @@ export function shift(date: string, days: number, months = 0) {
 }
 
 export function useDetail<T extends object>(
-  url: () => `/${string}`,
+  url: () => `/${string}` | null,
   check: (value: T) => boolean,
 ) {
   const value = shallowRef<T>();
@@ -83,6 +84,7 @@ export function useDetail<T extends object>(
     cleanup(() => controller.abort());
     value.value = undefined;
     error.value = undefined;
+    if (path === null) return;
     api(path, { signal: controller.signal })
       .then((data) => {
         if (controller.signal.aborted) return;
@@ -99,6 +101,6 @@ export function useDetail<T extends object>(
   return reactive({ value, error, retry: () => revision.value++ });
 }
 
-export function useSeries<T>(url: () => `/${string}`) {
+export function useSeries<T>(url: () => `/${string}` | null) {
   return useDetail<{ items: T[] }>(url, (data) => Array.isArray(data.items));
 }

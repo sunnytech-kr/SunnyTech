@@ -9,6 +9,7 @@ public record PlantDetailResponse(
     String name,
     String description,
     String region,
+    String marketRegion,
     BigDecimal capacityKw,
     LocalDate operationStartDate,
     LocalDate operationEndDate,

@@ -70,8 +70,12 @@ function trade(side: "BUY" | "REDEEM") {
       <div class="intro">
         <h1>{{ plant.name }}</h1>
         <p>
-          {{ regions[plant.region] ?? plant.region }} ·
-          {{ plant.capacityKw }} kW · 기준가
+          {{
+            plant.region
+              ? (regions[plant.region] ?? plant.region)
+              : "지역 미등록"
+          }}
+          · {{ plant.capacityKw }} kW · 기준가
           {{ won(plant.unitPriceKrw) }}
         </p>
       </div>
