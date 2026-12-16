@@ -1,0 +1,46 @@
+name: sunnytech-app
+services:
+  edge:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?required}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - config:/config
+  api:
+    image: ghcr.io/sunnytech-kr/sunnytech/api@${API_DIGEST:?required}
+    restart: unless-stopped
+    volumes:
+      - type: bind
+        source: /etc/sunnytech/truststore
+        target: /app/truststore
+        read_only: true
+        bind:
+          create_host_path: false
+    environment:
+      JAVA_TOOL_OPTIONS: "-Djavax.net.ssl.trustStore=/app/truststore -Djavax.net.ssl.trustStorePassword=changeit"
+      SPRING_DATASOURCE_URL: "jdbc:mysql://${RDS_HOST:?required}:3306/sunnytech?connectionTimeZone=Asia/Seoul&sslMode=VERIFY_IDENTITY&fallbackToSystemTrustStore=true"
+      SPRING_DATASOURCE_USERNAME: ${DB_USER:?required}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?required}
+      SPRING_FLYWAY_USER: ${FLYWAY_USER:?required}
+      SPRING_FLYWAY_PASSWORD: ${FLYWAY_PASSWORD:?required}
+      AI_SERVICE_URL: https://${AI_PRIVATE_IP:?required}:8000
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?required}
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      SERVER_SERVLET_SESSION_COOKIE_SECURE: "true"
+      SUNNYTECH_SECURITY_ALLOWED_ORIGINS: https://${WEB_DOMAIN:?required}
+      SUNNYTECH_RECONCILIATION_ENABLED: "true"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "-o", "/dev/null", "http://127.0.0.1:8080/api/v1/plants?size=1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+volumes:
+  certificates:
+  config:
