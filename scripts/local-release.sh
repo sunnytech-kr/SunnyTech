@@ -25,20 +25,20 @@ stats() {
 }
 compose config --quiet
 case "${1:-up}" in
-  check) compose config --services ;;
+  check) compose --profile worker config --services ;;
   verify)
     docker info >/dev/null
-    existing=$(compose ps --all --quiet)
+    existing=$(compose --profile worker ps --all --quiet)
     if [[ -n "$existing" ]]; then
       echo 'Existing local release detected. Use status or stats, or run down first.' >&2
       exit 1
     fi
-    trap 'compose down' EXIT
+    trap 'compose --profile worker down' EXIT
     ../../scripts/local-release.sh up
     stats
     ;;
   up)
-    compose up --build --detach --wait --wait-timeout 240
+    compose up --build --detach --wait --wait-timeout 240 mysql ai api web
     compose ps
     migrations=$(compose exec -T mysql sh -ec '
       export MYSQL_PWD="$MYSQL_PASSWORD"
@@ -51,12 +51,19 @@ case "${1:-up}" in
       exit 1
     }
     echo "Flyway: $migrations migrations applied"
+    # Refuse to start workers if a reused local volume already has pending jobs.
+    queued=$(compose exec -T mysql sh -ec '
+      export MYSQL_PWD="$MYSQL_PASSWORD"
+      mysql -h127.0.0.1 -u"$MYSQL_USER" -N -B sunnytech -e "$1"
+    ' sh "SELECT COUNT(*) FROM operation_log WHERE status='QUEUED';")
+    [[ "$queued" == 0 ]] || { echo 'Expected empty local batch queues' >&2; exit 1; }
+    compose up --build --no-deps --force-recreate --exit-code-from batch batch
     port=$(compose port web 80)
     python3 smoke.py "http://$port"
     ;;
   stats) stats ;;
-  down) compose down ;;
-  status) compose ps ;;
-  logs) compose logs --tail=80 ;;
+  down) compose --profile worker down ;;
+  status) compose --profile worker ps --all ;;
+  logs) compose --profile worker logs --tail=80 ;;
   *) echo 'Usage: scripts/local-release.sh [up|verify|check|status|stats|logs|down]' >&2; exit 2 ;;
 esac

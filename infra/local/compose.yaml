@@ -60,6 +60,18 @@ services:
       retries: 24
       start_period: 30s
 
+  batch:
+    profiles: [worker]
+    build:
+      context: ../..
+      dockerfile: infra/local/Dockerfile
+      target: batch
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/sunnytech?connectionTimeZone=Asia/Seoul"
+      SPRING_DATASOURCE_USERNAME: sunnytech
+      SPRING_DATASOURCE_PASSWORD: ${LOCAL_DB_PASSWORD:?Run scripts/local-release.sh first}
+    command: ["--imports.run.enabled=true", "--settlement.run.enabled=true"]
+
   web:
     build:
       context: ../..
