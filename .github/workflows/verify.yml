@@ -2,7 +2,7 @@ name: Verify contracts
 
 on:
   push:
-    branches: [dev, main]
+    branches: ['**']
   pull_request:
 
 env:
@@ -151,6 +151,25 @@ jobs:
       - run: npm run lint
       - run: npm run test
       - run: npm run build
+      - name: Verify Vercel prebuilt output without deploying
+        env:
+          API_DOMAIN: ${{ vars.API_DOMAIN || 'api.example.com' }}
+        run: |
+          node ../infra/production/vercel.mjs
+          diff -qr dist .vercel/output/static
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          const config = JSON.parse(readFileSync('.vercel/output/config.json', 'utf8'));
+          assert.equal(config.version, 3);
+          function destination(path) {
+            const route = config.routes.find(r => r.src && new RegExp(r.src).test(path));
+            assert.ok(route?.dest, path);
+            return path.replace(new RegExp(route.src), route.dest);
+          }
+          assert.equal(destination('/api/v1/plants'), `https://${process.env.API_DOMAIN}/api/v1/plants`);
+          assert.equal(destination('/plants/2/generation'), '/index.html');
+          JS
       - run: npx playwright install --with-deps --only-shell chromium
       - run: sudo apt-get install -y fonts-noto-cjk
       - run: npm run test:e2e
