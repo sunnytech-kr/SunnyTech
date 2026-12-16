@@ -71,7 +71,10 @@ export async function api(
   options: Options = {},
 ): Promise<unknown> {
   const { method = "GET", body, signal } = options;
-  const timeout = AbortSignal.timeout(8000);
+  // Risk and explanation can each wait 10s before the numeric fallback.
+  const analysis =
+    method === "GET" && /^\/plants\/\d+\/analysis(?:\?|$)/.test(path);
+  const timeout = AbortSignal.timeout(analysis ? 25_000 : 8_000);
   const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
   const headers = new Headers(options.headers);
   if (body !== undefined) headers.set("Content-Type", "application/json");
