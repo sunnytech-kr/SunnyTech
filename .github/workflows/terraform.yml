@@ -1,0 +1,30 @@
+name: Terraform checks
+on:
+  pull_request:
+    paths:
+      - 'infra/terraform/**'
+      - '.github/workflows/terraform.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+      - run: terraform fmt -check -recursive
+      - run: |
+          for root in . network; do
+            terraform -chdir="$root" init -input=false -backend=false -lockfile=readonly
+            terraform -chdir="$root" validate
+          done
+      - run: terraform -chdir=network test

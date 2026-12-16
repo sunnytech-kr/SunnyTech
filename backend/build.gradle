@@ -19,6 +19,7 @@ subprojects {
     }
 
     dependencies {
+        testImplementation 'com.tngtech.archunit:archunit-junit5:1.4.1'
         implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
     }
 

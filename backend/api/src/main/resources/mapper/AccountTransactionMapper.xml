@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunnytech.api.account.repository.AccountTransactionMapper">
+    <resultMap id="transactionRow" type="com.sunnytech.api.account.repository.AccountTransactionMapper$TransactionRow">
+        <constructor>
+            <idArg column="transaction_id" javaType="_long"/>
+            <arg column="kind" javaType="string"/>
+            <arg column="delta_krw" javaType="_long"/>
+            <arg column="balance_after_krw" javaType="_long"/>
+            <arg column="reference_id" javaType="_long"/>
+            <arg column="created_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <sql id="memberTransactions">
+        FROM account a
+        JOIN cash_entry c ON c.account_id = a.id
+        JOIN ledger_event e ON e.id = c.event_id
+        WHERE a.member_id = #{memberId} AND a.kind = 'USER'
+          AND e.kind IN ('INITIAL_CREDIT', 'BUY', 'REDEEM', 'DIVIDEND')
+        <if test="type != null">
+          AND e.kind = #{type}
+        </if>
+        <if test="query.fromUtc != null">
+          AND c.created_at >= #{query.fromUtc}
+        </if>
+        <if test="query.toUtc != null">
+          AND c.created_at &lt; #{query.toUtc}
+        </if>
+    </sql>
+
+    <select id="countByMember" resultType="long">
+        SELECT COUNT(*)
+        <include refid="memberTransactions"/>
+    </select>
+
+    <select id="findByMember" resultMap="transactionRow">
+        SELECT c.id AS transaction_id, e.kind, c.delta_krw, c.balance_after_krw,
+               COALESCE(e.trade_id, e.dividend_id, e.funded_account_id) AS reference_id, c.created_at
+        <include refid="memberTransactions"/>
+        ORDER BY c.created_at DESC, c.id DESC
+        LIMIT #{query.size} OFFSET #{query.offset}
+    </select>
+</mapper>

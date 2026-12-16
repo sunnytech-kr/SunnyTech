@@ -1,0 +1,92 @@
+name: sunnytech-local-release
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: sunnytech
+      MYSQL_USER: sunnytech
+      MYSQL_PASSWORD: ${LOCAL_DB_PASSWORD:?Run scripts/local-release.sh first}
+      MYSQL_ROOT_PASSWORD: ${LOCAL_ROOT_PASSWORD:?Run scripts/local-release.sh first}
+      TZ: Asia/Seoul
+    volumes:
+      - data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h127.0.0.1 -u\"$$MYSQL_USER\" sunnytech -e 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+      start_period: 30s
+
+  ai:
+    build:
+      context: ../..
+      dockerfile: infra/local/Dockerfile
+      target: ai
+    environment:
+      AI_SERVICE_TOKEN: ${LOCAL_AI_TOKEN:?Run scripts/local-release.sh first}
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/health', headers={'Authorization': 'Bearer '+os.environ['AI_SERVICE_TOKEN']}), timeout=3)"
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  api:
+    build:
+      context: ../..
+      dockerfile: infra/local/Dockerfile
+      target: api
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/sunnytech?connectionTimeZone=Asia/Seoul"
+      SPRING_DATASOURCE_USERNAME: sunnytech
+      SPRING_DATASOURCE_PASSWORD: ${LOCAL_DB_PASSWORD:?Run scripts/local-release.sh first}
+      AI_SERVICE_URL: http://ai:8000
+      AI_SERVICE_TOKEN: ${LOCAL_AI_TOKEN:?Run scripts/local-release.sh first}
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      SUNNYTECH_SECURITY_ALLOWED_ORIGINS: http://127.0.0.1:${LOCAL_WEB_PORT:-18080}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      ai:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/v1/plants?size=1"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+      start_period: 30s
+
+  batch:
+    profiles: [worker]
+    build:
+      context: ../..
+      dockerfile: infra/local/Dockerfile
+      target: batch
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/sunnytech?connectionTimeZone=Asia/Seoul"
+      SPRING_DATASOURCE_USERNAME: sunnytech
+      SPRING_DATASOURCE_PASSWORD: ${LOCAL_DB_PASSWORD:?Run scripts/local-release.sh first}
+    command: ["--imports.run.enabled=true", "--settlement.run.enabled=true"]
+
+  web:
+    build:
+      context: ../..
+      dockerfile: infra/local/Dockerfile
+      target: web
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${LOCAL_WEB_PORT:-18080}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1/api/v1/plants?size=1"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+volumes:
+  data:

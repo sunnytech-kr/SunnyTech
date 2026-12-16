@@ -1,42 +1,61 @@
 # SunnyTech API 명세 초안
 
-기본 경로는 `/api/v1`이다. 아래의 ‘계약 있음’은 OpenAPI에 요청과 응답 예제가 있다는 뜻이다. 나머지는 팀 검토용 제안이다. 모든 사용자는 같은 모의 날짜를 공유한다. Spring 백엔드가 관리하는 공통 모의 시각(KST)을 기준으로 데이터 공개 범위, 거래 시각, 월말 보유량을 결정한다.
+기본 경로는 `/api/v1`이다. 아래의 ‘계약 있음’은 OpenAPI에 요청과 응답 예제가 있다는 뜻이다. 나머지는 팀 검토용 제안이다. 서비스는 서버 현재 시각을 기준으로 동작하며 조회·월 경계는 한국 시간(KST)으로 해석한다.
 
 | 영역 | 메서드와 경로 | 입력 | 성공 응답의 주요 필드 | 상태 |
 | --- | --- | --- | --- | --- |
 | 회원 | POST /members | email, password | 201 · memberId | 제안 |
 | 로그인 | POST /sessions | email, password | 200 · memberId, 세션 쿠키 | 제안 |
-| 상품 목록 | GET /plants | 없음 | 200 · items 배열. 각 항목은 plantId, name, region, capacityKw, unitPriceKrw | 제안 |
-| 상품 상세 | GET /plants/{plantId} | plantId | 200 · plantId, name, region, capacityKw, unitPriceKrw, priceVersion, availableUnits | 제안 |
-| 발전 실적 | GET /plants/{plantId}/generation | plantId, from, to | 200 · plantId, from, to, generationKwh, source | 계약 있음 |
-| AI 분석 | GET /plants/{plantId}/analysis | plantId, horizonMonths(1·3·6·12), units(양의 정수) | 200 · asOf, forecastGenerationKwh, estimatedDividendKrw, estimatedUnitValueKrw, explanation | 제안 |
+| 상품 목록 | GET /plants | keyword, region, minDividendYieldPct, riskLevel, sortBy, sortDirection, page, size | 200 · 발행 상품 목록과 페이지 정보 | 계약 있음 |
+| 상품 상세 | GET /plants/{plantId} | 양의 Long plantId | 200 · 발전소·운영비·현재 가격·재고·기대배당률·거래 가능 여부 | 계약 있음 |
+| 발전 실적 | GET /plants/{plantId}/generation | plantId, from, to, granularity | 200 · totalGenerationKwh, dataStatus, dataAsOf, items | 계약 있음 |
+| AI 분석 | GET /plants/{plantId}/analysis | plantId, horizonMonths(1·3·6·12), units(양의 정수) | 200 · asOf, forecastGenerationKwh, estimatedDividendKrw, estimatedUnitValueKrw, explanation | 계약 있음 |
+| 투자 시뮬레이션 | POST /plants/{plantId}/simulation | 선택 세션, 금액 또는 수량, 기간, 매도가 | 200 · 예상 배당과 매매 손익 | 계약 있음 |
+| 자연어 검색 | POST /ai/search | query, page, size | 200 · 조건과 검색 결과 | 계약 있음 |
+| DCF 가치평가 | POST /admin/plants/{plantId}/valuations | ADMIN, CSRF | 200 · 평가액과 가격 버전 | 계약 있음 |
 | 매수·환매 | POST /trades | Idempotency-Key 헤더, plantId, side, quantity, priceVersion | 201 · tradeId, executedAt, quantity, unitPriceKrw, amountKrw | 제안 |
 | 거래 내역 | GET /trades | 로그인 계좌 | 200 · items 배열. tradeId, plantId, side, quantity, amountKrw, executedAt | 제안 |
 | 자산 요약 | GET /portfolio | 로그인 계좌 | 200 · availableCashKrw, paidDividendsKrw, realizedPnlKrw, unrealizedPnlKrw | 계약 있음 |
 | 보유 조각 | GET /portfolio/holdings | 로그인 계좌 | 200 · items 배열. plantId, quantity, acquisitionCostKrw, marketValueKrw | 제안 |
 | 배당 내역 | GET /dividends | 로그인 계좌 | 200 · items 배열. plantId, settlementMonth, snapshotUnits, paidAmountKrw, paidAt | 제안 |
+| 공공데이터 수집 | POST /admin/data/imports | ADMIN, CSRF, 원천·기간·방식 | 202 · 실행 ID와 상태 | 계약 있음 |
+| 수집 결과 | GET /admin/data/imports/{importId} | ADMIN, 실행 ID | 200 · 상태와 처리 건수 | 계약 있음 |
+| 발전소 등록 | POST /admin/plants | ADMIN, CSRF, 원본 식별자와 설비·운영 조건 | 201 · 미발행 DRAFT | 계약 있음 |
+| 발전소 수정 | PATCH /admin/plants/{plantId} | ADMIN, CSRF, 표시 정보 및 발행 전 운영비 | 200 · 수정된 설명·운영비·수정 시각 | 계약 있음 |
+| 발전소 삭제 | DELETE /admin/plants/{plantId} | ADMIN, CSRF, 참조 없는 미발행 발전소 | 204 · 본문 없음 | 계약 있음 |
 | 지급 배치 실행 | POST /admin/settlements/{plantId}/{month}/runs | 관리자 권한, month(YYYY-MM) | 202 · runId, status | 제안 |
 | 배치 상태 | GET /admin/settlement-runs/{runId} | 관리자 권한 | 200 · runId, plantId, settlementMonth, status, failureCode | 제안 |
 
-## AI 서버 연동 제안
+## AI 서버 연동
 
-프론트엔드는 Spring의 상품 분석 API를 호출한다. Spring은 요청을 시작할 때 공통 모의 시각을 한 번 읽고, AI 서버에 내부 요청을 보낸다.
+Spring과 FastAPI에 동일한 `AI_SERVICE_TOKEN`을 주입하고 Spring의 `AI_SERVICE_URL`에 내부 주소를 설정한다.
+기본 URL은 `http://127.0.0.1:8000`이다. 외부에 노출하지 않고 프로세스 간 통신은 사설망 또는 TLS를 사용한다.
+내부 요청에는 Bearer 인증이 필요하다. 저장소 루트에서 `python -c 'from ai.main import app; print(app.openapi())'`로 내부 계약을 확인한다.
 
-| 호출 주체 | 메서드와 경로 | 요청 | 응답 |
-| --- | --- | --- | --- |
-| Spring → AI 서버 | POST /internal/v1/plant-analysis | plantId, asOf, horizonMonths, units | asOf, forecastGenerationKwh, estimatedDividendKrw, estimatedUnitValueKrw, explanation |
+| 메서드와 경로 | 용도 |
+| --- | --- |
+| GET /health | 프로세스 상태 |
+| POST /internal/v1/forecasts | 완료월 실적을 사용한 발전량 및 시장가격 예측 |
+| POST /internal/v1/plant-analysis | Spring 계산 결과 설명 |
+| POST /internal/v1/risk-analysis | 위험도 분석 |
+| POST /internal/v1/search-conditions | 자연어 검색 조건 추출 |
 
-AI 서버는 asOf까지 공개된 자료로 예측하고 산식으로 예상 배당과 조각 가치를 계산한다. 설명 생성에 실패하면 계산값을 유지한 채 기본 설명을 반환한다. 실제 모의 배당 지급에는 확정 월 자료를 사용한다.
+Spring이 배당과 DCF를 계산한다. 설명 생성 실패 시 계산값을 유지하고 기본 설명을 제공한다.
+실제 배당 지급에는 확정 월 자료만 사용한다.
 
 ## 발전 실적 조회
 
-예시 요청은 `GET /api/v1/plants/demo-plant-01/generation?from=2025-04-01T00:00:00Z&to=2025-04-02T00:00:00Z`이다. 반환값은 기간 합계 한 건이다. 기간 경계는 시작 포함·종료 제외를 제안한다.
+공개 요청 예시 (한국시간 시작일 포함, 종료일 제외)
 
-```json
-{"plantId":"demo-plant-01","from":"2025-04-01T00:00:00Z","to":"2025-04-02T00:00:00Z","generationKwh":128.4,"source":"SIMULATED"}
+```http
+GET /api/v1/plants/2/generation?from=2026-11-01&to=2026-12-01&granularity=DAILY
 ```
 
-지역 실적으로 환산한 발전량은 SIMULATED, 개별 발전소에서 측정한 값은 MEASURED다. 결측은 null, 실제 발전량이 0이면 숫자 0을 사용한다. 발전소 10곳은 같은 경로에서 plantId로 구분한다.
+기본 TOTAL은 기간 합계와 빈 items를 반환한다. HOURLY(최대 31일), DAILY(1년), MONTHLY 및 TOTAL(5년)을 지원한다. 실측값을 합산하며 하루 중 일부 시간이 비면 PARTIAL, 전체가 비면 UNAVAILABLE과 null, 실제 무발전은 0이다. dataAsOf는 조회 범위에서 마지막 유효 관측의 한국 날짜다.
+
+## 발전 수익 조회
+
+발전 수익 조회 `GET /plants/{plantId}/revenue`의 `fromMonth`, `toMonth`는 `YYYY-MM`이며 KST 시작월 포함·종료월 제외다. 연도 1000~9999에서 시작월보다 뒤인 종료월을 지정하고, 최대 5년(60개월)까지 조회한다. 정확히 60개월은 허용하며 61개월 이상은 `400 INVALID_PERIOD`다. 발행 시각은 UTC 저장값을 KST로 변환한 뒤 최초 정산 대상 정각과 발행월을 판단한다.
 
 ## 거래 요청 예시
 

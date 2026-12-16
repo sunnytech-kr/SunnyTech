@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunnytech.api.trade.repository.TradeMapper">
+  <select id="findTrade" resultType="com.sunnytech.api.trade.repository.TradeMapper$Trade"
+          useCache="false" flushCache="true">
+    SELECT id, member_id, account_id, plant_id, price_version, trade_seq, request_hash, side,
+           quantity, unit_price_krw, amount_krw, acquisition_cost_krw, realized_pnl_krw,
+           remaining_cash_krw, holding_quantity, executed_at
+    FROM trade WHERE member_id = #{memberId} AND idempotency_key = #{key}
+  </select>
+
+  <select id="lockPlant" resultType="com.sunnytech.api.trade.repository.TradeMapper$Plant">
+    SELECT current_version, last_trade_seq, issued_at, admin_trading_status,
+           operation_start_date, operation_end_date
+    FROM plant WHERE id = #{plantId} FOR UPDATE
+  </select>
+
+  <select id="findPrice" resultType="com.sunnytech.api.trade.repository.TradeMapper$Price">
+    SELECT unit_price_krw, trading_status, effective_at, valid_until_at
+    FROM plant_price WHERE plant_id = #{plantId} AND version = #{version}
+  </select>
+
+  <select id="findAccountIds" resultType="long">
+    SELECT id FROM account
+    WHERE (member_id = #{memberId} AND kind = 'USER')
+       OR (plant_id = #{plantId} AND kind = 'TRADING')
+    ORDER BY id
+  </select>
+
+  <select id="lockAccount" resultType="com.sunnytech.api.trade.repository.TradeMapper$Account">
+    SELECT id, kind, balance_krw FROM account WHERE id = #{accountId} FOR UPDATE
+  </select>
+
+  <select id="lockHolding" resultType="com.sunnytech.api.trade.repository.TradeMapper$Holding">
+    SELECT quantity, acquisition_cost_krw FROM holding
+    WHERE account_id = #{accountId} AND plant_id = #{plantId} FOR UPDATE
+  </select>
+
+  <select id="currentUtcTime" resultType="java.time.LocalDateTime" useCache="false" flushCache="true">
+    SELECT UTC_TIMESTAMP(6)
+  </select>
+
+  <select id="previousExecution" resultType="java.time.LocalDateTime">
+    SELECT executed_at FROM trade WHERE plant_id = #{plantId} AND trade_seq = #{seq}
+  </select>
+
+  <select id="latestSettlementCutoff" resultType="java.time.LocalDateTime">
+    SELECT MAX(period_end_at) FROM settlement WHERE plant_id = #{plantId}
+      AND cutoff_trade_seq IS NOT NULL
+  </select>
+
+  <insert id="insertTrade" useGeneratedKeys="true" keyProperty="id.id" keyColumn="id">
+    INSERT INTO trade (member_id, account_id, plant_id, price_version, trade_seq,
+      idempotency_key, request_hash, side, quantity, unit_price_krw, amount_krw,
+      acquisition_cost_krw, realized_pnl_krw, remaining_cash_krw, holding_quantity, executed_at)
+    VALUES (#{trade.memberId}, #{trade.accountId}, #{trade.plantId}, #{trade.priceVersion},
+      #{trade.tradeSeq}, #{key}, #{trade.requestHash}, #{trade.side}, #{trade.quantity},
+      #{trade.unitPriceKrw}, #{trade.amountKrw}, #{trade.acquisitionCostKrw},
+      #{trade.realizedPnlKrw}, #{trade.remainingCashKrw}, #{trade.holdingQuantity}, #{trade.executedAt})
+  </insert>
+
+  <update id="setTradeSequence">
+    UPDATE plant SET last_trade_seq = #{seq}, updated_at = #{now} WHERE id = #{plantId}
+  </update>
+
+  <update id="setBalance">
+    UPDATE account SET balance_krw = #{balance}, updated_at = #{now} WHERE id = #{accountId}
+  </update>
+
+  <insert id="insertHolding">
+    INSERT INTO holding (account_id, plant_id, quantity, acquisition_cost_krw, updated_at)
+    VALUES (#{accountId}, #{plantId}, #{quantity}, #{cost}, #{now})
+  </insert>
+
+  <update id="setHolding">
+    UPDATE holding SET quantity = #{quantity}, acquisition_cost_krw = #{cost}, updated_at = #{now}
+    WHERE account_id = #{accountId} AND plant_id = #{plantId}
+  </update>
+
+  <insert id="insertEvent" useGeneratedKeys="true" keyProperty="id.id" keyColumn="id">
+    INSERT INTO ledger_event (kind, trade_id, created_at) VALUES (#{side}, #{tradeId}, #{now})
+  </insert>
+
+  <insert id="insertCashEntry">
+    INSERT INTO cash_entry (event_id, account_id, delta_krw, balance_after_krw, created_at)
+    VALUES (#{eventId}, #{accountId}, #{delta}, #{balance}, #{now})
+  </insert>
+
+  <insert id="insertUnitEntry">
+    INSERT INTO unit_entry (event_id, account_id, plant_id, delta_units, quantity_after, created_at)
+    VALUES (#{eventId}, #{accountId}, #{plantId}, #{delta}, #{quantity}, #{now})
+  </insert>
+</mapper>

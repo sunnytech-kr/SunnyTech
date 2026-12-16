@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS `member` (
+    id BIGINT PRIMARY KEY,
+    email VARCHAR(254) NOT NULL UNIQUE,
+    password_hash VARCHAR(255),
+    role VARCHAR(32) NOT NULL,
+    status VARCHAR(32) NOT NULL
+);
+DELETE FROM `member`;

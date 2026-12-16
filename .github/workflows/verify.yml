@@ -1,6 +1,12 @@
 name: Verify contracts
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+
+env:
+  RELEASE: ${{ github.base_ref == 'main' || github.ref == 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -10,7 +16,34 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Scan incoming commits for secrets
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl --fail --silent --show-error --location --retry 2 \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz -o "$archive"
+          echo "9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+          range="$HEAD_SHA"
+          if git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            range="$BASE..$HEAD_SHA"
+          fi
+          "$RUNNER_TEMP/gitleaks" git --redact --log-opts="$range" .
       - run: ./scripts/verify.sh
+
+  ai-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r ai/requirements.txt
+      - run: python -m unittest discover -s ai -t .
 
   backend-format:
     runs-on: ubuntu-latest
@@ -19,12 +52,89 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Select backend tests by changed paths
+        id: tests
+        if: env.RELEASE != 'true'
+        working-directory: .
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          api=false
+          batch=false
+          range="$BASE..$HEAD"
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            range="$BASE...$HEAD"
+          fi
+          if git diff --no-renames --name-only -z "$range" -- > "$RUNNER_TEMP/changed-paths"; then
+            while IFS= read -r -d '' path; do
+              case "$path" in
+                backend/api/src/main/resources/db/*) api=true; batch=true ;;
+                backend/api/*) api=true ;;
+                backend/batch/*) batch=true ;;
+                frontend/*) ;;
+                *) api=true; batch=true ;;
+              esac
+            done < "$RUNNER_TEMP/changed-paths"
+          else
+            # A first push or a force push may have no accessible comparison base.
+            api=true
+            batch=true
+          fi
+          echo "api=$api" >> "$GITHUB_OUTPUT"
+          echo "batch=$batch" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - run: ./gradlew spotlessCheck
-      - run: ./gradlew :api:bootJar :batch:bootJar
+          cache: gradle
+          cache-dependency-path: |
+            backend/**/*.gradle*
+            backend/**/gradle-wrapper.properties
+            backend/**/libs.versions.toml
+      - name: Prepare Gradle dependency download retries
+        run: |
+          cat > "$RUNNER_TEMP/gradle-retry.sh" <<'SCRIPT'
+          set -eu
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          for delay in 30 90 0; do
+            ./gradlew "$@" 2>&1 | tee "$log"
+            status=( "${PIPESTATUS[@]}" )
+            if (( status[1] != 0 )); then exit 1; fi
+            if (( status[0] == 0 )); then exit 0; fi
+            if (( delay == 0 )) || ! grep -Eq "Could not (GET|HEAD) .*Received status code (429|502|503|504)( |$)" "$log"; then
+              exit "${status[0]}"
+            fi
+            echo "Gradle dependency download failed. Retrying in ${delay}s."
+            sleep "$delay"
+          done
+          SCRIPT
+      - run: bash "$RUNNER_TEMP/gradle-retry.sh" spotlessCheck
+        if: env.RELEASE != 'true'
+      - name: Run all backend verification tasks for release
+        if: env.RELEASE == 'true'
+        run: bash "$RUNNER_TEMP/gradle-retry.sh" check
+      - name: Test API with local FastAPI
+        if: steps.tests.outputs.api == 'true'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ai"
+          source "$RUNNER_TEMP/ai/bin/activate"
+          python -m pip install -r ../ai/requirements.txt
+          export AI_SERVICE_TOKEN="$(openssl rand -hex 32)"
+          export AI_SERVICE_URL=http://127.0.0.1:18080
+          export TEST_LOCAL_AI=true
+          python -m uvicorn ai.main:app --app-dir .. --host 127.0.0.1 --port 18080 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS -H "Authorization: Bearer $AI_SERVICE_TOKEN" "$AI_SERVICE_URL/health"
+          bash "$RUNNER_TEMP/gradle-retry.sh" :api:test
+      - name: Test batch
+        if: steps.tests.outputs.batch == 'true'
+        run: bash "$RUNNER_TEMP/gradle-retry.sh" :batch:test
+      - run: bash "$RUNNER_TEMP/gradle-retry.sh" :api:bootJar :batch:bootJar
 
   frontend-format:
     runs-on: ubuntu-latest
@@ -39,3 +149,14 @@ jobs:
       - run: npm ci
       - run: npm run format:check
       - run: npm run lint
+      - run: npm run test
+      - run: npm run build
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: sudo apt-get install -y fonts-noto-cjk
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sunnytech-ui
+          path: frontend/test-results/screens/
+          if-no-files-found: error

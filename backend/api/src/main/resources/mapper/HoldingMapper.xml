@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunnytech.api.portfolio.repository.HoldingMapper">
+    <resultMap id="holdingRow" type="com.sunnytech.api.portfolio.repository.HoldingMapper$HoldingRow">
+        <constructor>
+            <idArg column="plant_id" javaType="_long"/>
+            <arg column="plant_name" javaType="string"/>
+            <arg column="quantity" javaType="_long"/>
+            <arg column="acquisition_cost_krw" javaType="_long"/>
+            <arg column="unit_price_krw" javaType="long"/>
+            <arg column="version" javaType="string"/>
+            <arg column="price_expired" javaType="_boolean"/>
+            <arg column="valid_until_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <select id="findByMember" resultMap="holdingRow">
+        SELECT p.id AS plant_id, p.name AS plant_name, h.quantity, h.acquisition_cost_krw,
+               pp.unit_price_krw, pp.version, pp.valid_until_at,
+               CASE WHEN pp.valid_until_at &lt;= UTC_TIMESTAMP(6)
+                    THEN TRUE ELSE FALSE END AS price_expired
+        FROM account a
+        JOIN holding h ON h.account_id = a.id
+        JOIN plant p ON p.id = h.plant_id
+        LEFT JOIN plant_price current_price
+          ON current_price.plant_id = p.id AND current_price.version = p.current_version
+          AND current_price.effective_at &lt;= UTC_TIMESTAMP(6)
+        LEFT JOIN plant_price pp
+          ON pp.plant_id = p.id AND pp.version = COALESCE(
+              current_price.version,
+              (
+                  SELECT previous_price.version
+                  FROM plant_price previous_price
+                  WHERE previous_price.plant_id = p.id AND p.current_version IS NOT NULL
+                    AND previous_price.effective_at &lt;= UTC_TIMESTAMP(6)
+                  ORDER BY previous_price.effective_at DESC, previous_price.version DESC
+                  LIMIT 1
+              )
+          )
+        WHERE a.member_id = #{memberId} AND a.kind = 'USER' AND h.quantity > 0
+        ORDER BY p.id
+    </select>
+</mapper>

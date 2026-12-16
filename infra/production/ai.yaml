@@ -1,0 +1,28 @@
+name: sunnytech-ai
+services:
+  ai:
+    image: ghcr.io/sunnytech-kr/sunnytech/ai@${AI_DIGEST:?required}
+    # Match the group allowed to traverse the root-owned /tls directory.
+    user: "10001:10001"
+    restart: unless-stopped
+    ports:
+      - "${AI_PRIVATE_IP:?required}:8000:8000"
+    environment:
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?required}
+    volumes:
+      - type: bind
+        source: /etc/sunnytech/ai-tls
+        target: /tls
+        read_only: true
+        bind:
+          create_host_path: false
+    command: ["python", "-m", "uvicorn", "ai.main:app", "--host", "0.0.0.0", "--port", "8000", "--ssl-certfile", "/tls/ai.crt", "--ssl-keyfile", "/tls/ai.key"]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, ssl, urllib.request as u; u.urlopen(u.Request('https://127.0.0.1:8000/health', headers={'Authorization': 'Bearer '+os.environ['AI_SERVICE_TOKEN']}), context=ssl.create_default_context(cafile='/tls/ai.crt'), timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 6

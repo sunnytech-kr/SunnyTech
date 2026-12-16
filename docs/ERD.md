@@ -86,7 +86,7 @@ erDiagram
 ```
 
 - plant는 실제 발전소다. 원천 제공자와 외부 발전소 ID에 UNIQUE(source_code, external_id)를 둔다. 발전소별 계측값을 직접 연결한다. 발행 전 발전소는 상품이 없어도 된다. 발행 후 물리 삭제 금지. 운영비는 대상 월 이하의 가장 최근 적용월을 선택하고 변경분은 기본 다음 달부터 적용한다.
-- 최초 DCF와 목표가는 양수다. 발행량은 max(1, round(DCF / 목표가)), 최초가는 round(DCF / 발행량). 발행량은 고정하고 최초 전량을 플랫폼 보유로 기록한다.
+- 최초 DCF와 목표가는 양수다. [API-ADM-04 상세 명세](https://app.notion.com/p/7dbb4605f12d83cf922c013aaef1e87d)에 따라 발행량은 floor(DCF / 목표가), 최초가는 floor(DCF / 발행량)으로 산정한다. 발행량이나 최초가가 0이면 발행을 거절한다. 발행량은 고정하고 최초 전량을 플랫폼 보유로 기록한다.
 - 복합 FK product(id, current_version) → product_price(product_id, version). DRAFT 생성 시 버전을 NULL로 두고 가격·초기 원장·계좌·준비금 확보 후 ACTIVE로 전환한다. 거래 가능한 가격은 양수다. 가격 또는 거래 조건이 바뀌면 버전을 새로 발급한다. SUSPENDED는 조건부 환매만, CLOSED는 기존 배당권만 유지한다.
 
 ## 회원 · 보유 · 체결
@@ -399,7 +399,7 @@ erDiagram
 | [API-ADM-01](https://app.notion.com/p/137b4605f12d82b88fc081ed47030e9e) | P1 | `POST /api/v1/admin/plants` | plant, plant_cost |
 | [API-ADM-02](https://app.notion.com/p/838b4605f12d82a69843019951f4e7a4) | P1 | `PATCH /api/v1/admin/plants/{plantId}` | plant, plant_cost |
 | [API-ADM-03](https://app.notion.com/p/1b6b4605f12d82438c04816f7c9709fc) | P1 | `DELETE /api/v1/admin/plants/{plantId}` | plant, product |
-| [API-ADM-04](https://app.notion.com/p/656b4605f12d8331b492813eba6f81e9) | P1 | `POST /api/v1/admin/products` | product, valuation, product_price, account, holding, ledger_event |
+| [API-ADM-04](https://app.notion.com/p/7dbb4605f12d83cf922c013aaef1e87d) | P0 | `POST /api/v1/admin/plants/{plantId}/issuance` | plant, valuation, plant_price, account, holding, ledger_event |
 | [API-ADM-05](https://app.notion.com/p/5ffb4605f12d82ae8c3681b290f4b115) | P1 | `PATCH /api/v1/admin/products/{productId}/status` | product, product_price |
 | [API-ADM-06](https://app.notion.com/p/c40b4605f12d833bac1501fea9aed6d5) | P0 | `POST /api/v1/admin/data/imports` | import_job, observation, generation_hour, plant_month |
 | [API-ADM-07](https://app.notion.com/p/c19b4605f12d838da6ab810ecdb11134) | P0 | `GET /api/v1/admin/data/imports/{importId}` | import_job |

@@ -1,4 +1,14 @@
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-batch'
+    implementation 'com.fasterxml.jackson.core:jackson-databind'
     runtimeOnly 'com.mysql:mysql-connector-j'
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation project(':api')
+    testImplementation 'org.mybatis.spring.boot:mybatis-spring-boot-starter:3.0.5'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testRuntimeOnly 'com.h2database:h2'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
 }

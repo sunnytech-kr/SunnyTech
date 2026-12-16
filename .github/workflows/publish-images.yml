@@ -1,0 +1,111 @@
+name: Publish SunnyTech images
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ghcr-${{ github.event.pull_request.merge_commit_sha }}
+  cancel-in-progress: false
+
+jobs:
+  images:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
+      - name: Build and test the release locally on ARM64
+        run: |
+          ./scripts/local-release.sh check
+          ./scripts/local-release.sh up
+      - name: Record post-test resource usage
+        run: ./scripts/local-release.sh stats | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Tag the exact images from the tested containers
+        shell: bash
+        run: |
+          set -euo pipefail
+          repository=$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
+          for service in api ai batch; do
+            container=$(docker compose --project-name sunnytech-local-release --env-file infra/local/.env -f infra/local/compose.yaml --profile worker ps --all -q "$service")
+            if [[ "$service" == batch ]]; then
+              test "$(docker inspect -f '{{.State.Status}}:{{.State.ExitCode}}' "$container")" = exited:0
+            else
+              test "$(docker inspect -f '{{.State.Running}}' "$container")" = true
+            fi
+            image=$(docker inspect -f '{{.Image}}' "$container")
+            test "$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$image")" = linux/arm64
+            tag="ghcr.io/$repository/$service:$(git rev-parse HEAD)"
+            docker tag "$image" "$tag"
+            echo "$tag" >> "$RUNNER_TEMP/release-tags"
+            echo "- Tested $tag" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Push the tested images and record immutable references
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          trap 'docker logout ghcr.io' EXIT
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          while read -r tag; do
+            docker push "$tag" </dev/null | tee "$RUNNER_TEMP/push.log"
+            digest=$(awk '/digest: sha256:/ {print $3}' "$RUNNER_TEMP/push.log")
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+            echo "- ${tag%:*}@$digest" >> "$GITHUB_STEP_SUMMARY"
+          done < "$RUNNER_TEMP/release-tags"
+      - name: Show service health on failure
+        if: failure()
+        run: ./scripts/local-release.sh status
+      - name: Stop the isolated Compose project
+        if: always()
+        run: ./scripts/local-release.sh down
+
+  frontend:
+    needs: images
+    if: github.event.pull_request.merged == true && vars.VERCEL_PROJECT_ID != '' && vars.API_DOMAIN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: vercel-production
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run lint && npm test && npm run build
+      - name: Prepare static site and same-origin API routes
+        env:
+          API_DOMAIN: ${{ vars.API_DOMAIN }}
+        run: node ../infra/production/vercel.mjs
+      - name: Deploy only the current main revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          : "${VERCEL_TOKEN:?required}" "${VERCEL_ORG_ID:?required}"
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$(git rev-parse HEAD)" ]]; then
+            echo "Skipping superseded release"
+            exit 0
+          fi
+          npx --yes vercel@69.2.0 deploy --prebuilt --prod --yes --token "$VERCEL_TOKEN"

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunnytech.api.revenue.repository.RevenueMapper">
+    <resultMap id="plant" type="com.sunnytech.api.revenue.repository.RevenueRepository$Plant">
+        <constructor>
+            <arg column="market_region" javaType="java.lang.String"/>
+            <arg column="rec_weight" javaType="java.math.BigDecimal"/>
+            <arg column="monthly_cost_krw" javaType="java.math.BigDecimal"/>
+            <arg column="issued_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="monthlyEnergy" type="com.sunnytech.api.revenue.repository.RevenueMapper$MonthlyEnergy">
+        <constructor>
+            <arg column="energy_year" javaType="_int"/>
+            <arg column="energy_month" javaType="_int"/>
+            <arg column="hours_known" javaType="_long"/>
+            <arg column="priced_hours" javaType="_long"/>
+            <arg column="kwh" javaType="java.math.BigDecimal"/>
+            <arg column="smp" javaType="java.math.BigDecimal"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="monthlyRec" type="com.sunnytech.api.revenue.repository.RevenueMapper$MonthlyRec">
+        <constructor>
+            <arg column="rec_year" javaType="_int"/>
+            <arg column="rec_month" javaType="_int"/>
+            <arg column="turnover" javaType="java.math.BigDecimal"/>
+            <arg column="volume" javaType="java.math.BigDecimal"/>
+            <arg column="invalid_days" javaType="_int"/>
+        </constructor>
+    </resultMap>
+
+    <select id="findPlant" resultMap="plant">
+        SELECT market_region, rec_weight, monthly_cost_krw, issued_at
+          FROM plant WHERE id = #{plantId}
+    </select>
+
+    <select id="monthlyEnergy" resultMap="monthlyEnergy">
+        SELECT YEAR(g.hour_at) AS energy_year, MONTH(g.hour_at) AS energy_month,
+               COUNT(g.generation_kwh) AS hours_known, COUNT(s.price_krw_per_kwh) AS priced_hours,
+               SUM(g.generation_kwh) AS kwh,
+               SUM(g.generation_kwh * s.price_krw_per_kwh) AS smp
+          FROM generation_hourly g
+          LEFT JOIN smp_hourly s ON s.market_region = #{region} AND s.hour_at = g.hour_at
+                               AND s.data_status = 'COMPLETE'
+         WHERE g.plant_id = #{plantId} AND g.hour_at &gt;= #{start} AND g.hour_at &lt; #{end}
+           AND (g.hour_at &lt; #{issueMonthStart} OR g.hour_at &gt;= #{eligibleFrom})
+           AND g.data_status = 'COMPLETE' AND g.generation_kwh IS NOT NULL
+         GROUP BY YEAR(g.hour_at), MONTH(g.hour_at)
+    </select>
+
+    <select id="monthlyRec" resultMap="monthlyRec">
+        SELECT YEAR(trade_date) AS rec_year, MONTH(trade_date) AS rec_month,
+               SUM(average_price_krw * trade_volume) AS turnover, SUM(trade_volume) AS volume,
+               SUM(CASE WHEN data_status = 'COMPLETE' AND
+                      (trade_volume = 0 OR (trade_volume &gt; 0 AND average_price_krw IS NOT NULL))
+                      THEN 0 ELSE 1 END) AS invalid_days
+          FROM rec_daily r
+          WHERE (r.market_region = 'NATIONAL' OR
+                (r.market_region = #{region} AND NOT EXISTS (
+                  SELECT 1 FROM rec_daily n
+                  WHERE n.trade_date = r.trade_date AND n.market_region = 'NATIONAL'
+                ))) AND trade_date &gt;= #{start} AND trade_date &lt; #{end}
+         GROUP BY YEAR(trade_date), MONTH(trade_date)
+    </select>
+</mapper>

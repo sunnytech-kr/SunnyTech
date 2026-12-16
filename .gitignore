@@ -3,3 +3,12 @@ frontend/dist/
 backend/.gradle/
 backend/build/
 backend/*/build/
+
+/backend/.env
+
+frontend/test-results/
+frontend/playwright-report/
+
+/infra/local/.env*
+
+.vercel/

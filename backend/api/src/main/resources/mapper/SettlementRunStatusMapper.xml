@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunnytech.api.settlementstatus.repository.SettlementRunStatusMapper">
+    <resultMap id="snapshot" type="com.sunnytech.api.settlementstatus.repository.SettlementRunStatusMapper$Snapshot">
+        <constructor>
+            <arg column="settlement_id" javaType="_long"/>
+            <arg column="run_id" javaType="_long"/>
+            <arg column="plant_id" javaType="_long"/>
+            <arg column="settlement_month" javaType="java.time.LocalDate"/>
+            <arg column="started_at" javaType="java.time.LocalDateTime"/>
+            <arg column="completed_at" javaType="java.time.LocalDateTime"/>
+            <arg column="failure_code" javaType="string"/>
+            <arg column="run_status" javaType="string"/>
+            <arg column="settlement_status" javaType="string"/>
+            <arg column="snapshot_fixed_at" javaType="java.time.LocalDateTime"/>
+            <arg column="settlement_duration_seconds" javaType="_long"/>
+            <arg column="total_issued_units" javaType="long"/>
+            <arg column="platform_unit_seconds" javaType="long"/>
+            <arg column="platform_allocated_pnl_krw" javaType="java.math.BigDecimal"/>
+            <arg column="allocation_factor" javaType="java.math.BigDecimal"/>
+            <arg column="platform_amount_krw" javaType="long"/>
+            <arg column="rounding_remainder_krw" javaType="long"/>
+            <arg column="distributable_income_krw" javaType="long"/>
+            <arg column="total_recipients" javaType="_long"/>
+            <arg column="paid_recipients" javaType="_long"/>
+            <arg column="failed_recipients" javaType="_long"/>
+            <arg column="skipped_recipients" javaType="_long"/>
+            <arg column="total_scheduled_amount" javaType="java.math.BigDecimal"/>
+            <arg column="total_paid_amount" javaType="java.math.BigDecimal"/>
+            <arg column="user_unit_seconds" javaType="java.math.BigDecimal"/>
+            <arg column="funded_amount" javaType="java.math.BigDecimal"/>
+            <arg column="business_paid_amount" javaType="java.math.BigDecimal"/>
+            <arg column="latest_failure_code" javaType="string"/>
+        </constructor>
+    </resultMap>
+
+    <select id="findRun" resultMap="snapshot">
+        SELECT s.id AS settlement_id, o.id AS run_id, s.plant_id, s.settlement_month,
+               o.started_at, o.completed_at, o.failure_code, o.status AS run_status,
+               s.status AS settlement_status, s.snapshot_fixed_at, s.settlement_duration_seconds,
+               s.total_issued_units, s.platform_unit_seconds, s.platform_allocated_pnl_krw,
+               s.allocation_factor, s.platform_amount_krw, s.rounding_remainder_krw, s.distributable_income_krw,
+               COUNT(CASE WHEN d.scheduled_amount_krw > 0 THEN 1 END) AS total_recipients,
+               COUNT(CASE WHEN d.scheduled_amount_krw > 0 AND d.status = 'PAID' THEN 1 END) AS paid_recipients,
+               COUNT(CASE WHEN d.scheduled_amount_krw > 0 AND d.status = 'FAILED' THEN 1 END) AS failed_recipients,
+               COUNT(CASE WHEN d.scheduled_amount_krw = 0 THEN 1 END) AS skipped_recipients,
+               COALESCE(SUM(CAST(d.scheduled_amount_krw AS DECIMAL(38,0))), 0) AS total_scheduled_amount,
+               COALESCE(SUM(CASE WHEN d.status = 'PAID' THEN CAST(d.paid_amount_krw AS DECIMAL(38,0)) END), 0) AS total_paid_amount,
+               COALESCE(SUM(CAST(d.holding_unit_seconds AS DECIMAL(38,0))), 0) AS user_unit_seconds,
+               (
+                   SELECT COALESCE(SUM(CAST(c.delta_krw AS DECIMAL(38,0))), 0)
+                   FROM ledger_event e
+                   JOIN cash_entry c ON c.event_id = e.id
+                   JOIN account a ON a.id = c.account_id AND a.plant_id = s.plant_id AND a.kind = 'BUSINESS'
+                   WHERE e.settlement_id = s.id AND e.kind = 'GENERATION_REVENUE' AND c.delta_krw > 0
+               ) AS funded_amount,
+               (
+                   SELECT COALESCE(-SUM(CAST(c.delta_krw AS DECIMAL(38,0))), 0)
+                   FROM dividend paid_dividend
+                   JOIN ledger_event e ON e.dividend_id = paid_dividend.id AND e.kind = 'DIVIDEND'
+                   JOIN cash_entry c ON c.event_id = e.id AND c.delta_krw &lt; 0
+                   JOIN account a ON a.id = c.account_id AND a.plant_id = s.plant_id AND a.kind = 'BUSINESS'
+                   WHERE paid_dividend.settlement_id = s.id
+               ) AS business_paid_amount,
+               (
+                   SELECT latest.failure_code
+                   FROM operation_log latest
+                   WHERE latest.settlement_id = s.id AND latest.operation_type = 'SETTLEMENT_RUN'
+                   ORDER BY latest.id DESC
+                   LIMIT 1
+               ) AS latest_failure_code
+        FROM operation_log o
+        JOIN settlement s ON s.id = o.settlement_id
+        LEFT JOIN dividend d ON d.settlement_id = s.id
+        WHERE o.id = #{runId} AND o.operation_type = 'SETTLEMENT_RUN'
+        GROUP BY s.id, o.id, s.plant_id, s.settlement_month, o.started_at, o.completed_at,
+                 o.failure_code, o.status, s.status, s.snapshot_fixed_at, s.settlement_duration_seconds,
+                 s.total_issued_units, s.platform_unit_seconds, s.platform_allocated_pnl_krw,
+                 s.allocation_factor, s.platform_amount_krw, s.rounding_remainder_krw, s.distributable_income_krw
+    </select>
+</mapper>

@@ -1,0 +1,28 @@
+:root {
+  --brand: #00534f;
+  --positive: #267d50;
+  --ink: #19191e;
+  --muted: #61616e;
+  --line: #d6e4df;
+  --tint: #eaf4f1;
+  --canvas: #f5f8f6;
+  --surface: #fff;
+  --sun: #ffc53d;
+  --sun-soft: #fff6db;
+  --deep: #183b35;
+  --warning: #885c25;
+  --warning-bg: #fbf4e9;
+  --danger: #b42318;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --shadow: 0 4px 16px #102b200f;
+  --gutter: clamp(16px, calc(100vw - 366px), 24px);
+  --tab-height: calc(72px + env(safe-area-inset-bottom, 0px));
+}

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunnytech.api.generation.repository.GenerationMapper">
+    <resultMap id="bucket" type="com.sunnytech.api.generation.repository.GenerationRepository$Bucket">
+        <constructor>
+            <arg column="latest" javaType="java.time.LocalDateTime"/>
+            <arg column="hours_known" javaType="_long"/>
+            <arg column="kwh" javaType="java.math.BigDecimal"/>
+        </constructor>
+    </resultMap>
+
+    <select id="plantExists" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM plant WHERE id = #{plantId})
+    </select>
+
+    <!-- The importer stores KST interval starts in MySQL DATETIME. -->
+    <select id="findBuckets" resultMap="bucket">
+        SELECT MAX(hour_at) AS latest, COUNT(*) AS hours_known, SUM(generation_kwh) AS kwh
+          FROM generation_hourly
+         WHERE plant_id = #{plantId} AND hour_at &gt;= #{start} AND hour_at &lt; #{end}
+           AND data_status = 'COMPLETE' AND generation_kwh IS NOT NULL
+        <choose>
+            <when test="granularity.name() == 'HOURLY'">GROUP BY hour_at</when>
+            <when test="granularity.name() == 'DAILY'">GROUP BY CAST(hour_at AS DATE)</when>
+            <when test="granularity.name() == 'MONTHLY'">GROUP BY YEAR(hour_at), MONTH(hour_at)</when>
+        </choose>
+    </select>
+</mapper>
