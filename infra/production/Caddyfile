@@ -1,3 +1,13 @@
-{$DOMAIN} {
-    reverse_proxy web:80
+{$API_DOMAIN} {
+    handle /api/* {
+        header >Cache-Control "private, no-store"
+        reverse_proxy api:8080 {
+            header_up -Forwarded
+            header_up -X-Forwarded-Port
+            header_up -X-Forwarded-Prefix
+        }
+    }
+    handle {
+        respond 404
+    }
 }
