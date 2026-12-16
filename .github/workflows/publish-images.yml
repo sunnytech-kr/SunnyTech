@@ -35,8 +35,13 @@ jobs:
         run: |
           set -euo pipefail
           repository=$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
-          for service in web api ai; do
-            container=$(docker compose -f infra/local/compose.yaml ps -q "$service")
+          for service in web api ai batch; do
+            container=$(docker compose --project-name sunnytech-local-release --env-file infra/local/.env -f infra/local/compose.yaml --profile worker ps --all -q "$service")
+            if [[ "$service" == batch ]]; then
+              test "$(docker inspect -f '{{.State.Status}}:{{.State.ExitCode}}' "$container")" = exited:0
+            else
+              test "$(docker inspect -f '{{.State.Running}}' "$container")" = true
+            fi
             image=$(docker inspect -f '{{.Image}}' "$container")
             test "$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$image")" = linux/arm64
             tag="ghcr.io/$repository/$service:$(git rev-parse HEAD)"

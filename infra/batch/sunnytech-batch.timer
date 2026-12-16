@@ -1,0 +1,10 @@
+[Unit]
+Description=Poll SunnyTech queues five minutes after each run
+
+[Timer]
+OnActiveSec=1min
+OnUnitInactiveSec=5min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

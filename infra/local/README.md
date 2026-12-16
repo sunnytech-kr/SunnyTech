@@ -15,8 +15,9 @@ Docker Desktop 또는 Docker Engine과 Compose v2, Bash, OpenSSL, Python 3가 �
 - Nginx에서 Vue 정적 빌드를 제공하고 /api/ 요청을 Spring Boot로 전달한다.
 - MySQL 8.4와 FastAPI의 상태를 확인한 뒤 Spring Boot가 Flyway를 적용한다.
 - 새 프로젝트의 전용 볼륨을 사용한다. 개발용 3307 DB와 데이터가 공유되지 않는다. 최초 상품 0건은 정상이다.
+- Flyway 완료 후 대기 중인 작업이 없으면 batch를 한 번 실행한다. 정상 종료한 컨테이너는 이미지 검증을 위해 남긴다. 기존 볼륨에 대기 작업이 있으면 검사를 중단한다.
 - 준비되면 홈과 직접 접속 경로, 상품 목록, 비로그인 관리자 접근 차단, CSRF, AI 검색을 확인한다. 회원·발전소·거래를 생성하지 않는다.
-- 로컬 HTTP 전용이다. 배치 워커, 원천 수집 키, 외부 공개와 TLS는 포함하지 않는다.
+- 로컬 HTTP 전용이다. 상시 배치 스케줄, 원천 수집 키, 외부 공개와 TLS는 포함하지 않는다.
 
 ```sh
 ./scripts/local-release.sh status

@@ -7,6 +7,7 @@
 !backend/api/build.gradle
 !backend/batch/build.gradle
 !backend/api/src/main/**
+!backend/batch/src/main/**
 !frontend/*.json
 !frontend/index.html
 !frontend/vite.config.ts
