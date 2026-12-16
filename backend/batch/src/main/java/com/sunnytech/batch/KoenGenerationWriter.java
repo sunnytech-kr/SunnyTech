@@ -95,7 +95,8 @@ VALUES ('IMPORT_GENERATION','KOEN','API',?,?,'RUNNING',?,?)
               added++;
             } else {
               var previous = rows.get(0);
-              if (previous.matches(value)) continue;
+              // Missing hours are not corrections, even when the old reading was zero.
+              if (value == null || previous.matches(value)) continue;
               jdbc.update(
                   """
                   UPDATE generation_hourly SET import_log_id=?,generation_kwh=?,data_status=?,
@@ -125,7 +126,7 @@ UPDATE operation_log SET status='COMPLETED',completed_at=?,
 
   private record Previous(long id, BigDecimal value) {
     boolean matches(BigDecimal next) {
-      return value == null ? next == null : next != null && value.compareTo(next) == 0;
+      return value != null && value.compareTo(next) == 0;
     }
   }
 

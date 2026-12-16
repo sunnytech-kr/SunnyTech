@@ -92,3 +92,30 @@ it("does not restore a cleared session from a late response", async () => {
   await expect(pending).rejects.toMatchObject({ name: "AbortError" });
   expect(session.member).toBeNull();
 });
+
+it("allows both 10s AI calls before fallback while keeping ordinary reads at 8s", async () => {
+  const timeout = vi.spyOn(AbortSignal, "timeout");
+  try {
+    const fallback = { analysisStatus: "FALLBACK" };
+    request
+      .mockResolvedValueOnce(Response.json(fallback))
+      .mockResolvedValueOnce(Response.json({}));
+    await expect(
+      api("/plants/2/analysis?horizonMonths=12&units=1"),
+    ).resolves.toEqual(fallback);
+    expect(timeout.mock.calls[0][0]).toBeGreaterThan(2 * 10_000);
+    await api("/plants/2");
+    expect(timeout).toHaveBeenLastCalledWith(8_000);
+  } finally {
+    timeout.mockRestore();
+  }
+});
+
+it("still cancels an analysis when leaving the panel", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  await expect(
+    api("/plants/2/analysis", { signal: controller.signal }),
+  ).rejects.toMatchObject({ name: "AbortError" });
+  expect(request).not.toHaveBeenCalled();
+});

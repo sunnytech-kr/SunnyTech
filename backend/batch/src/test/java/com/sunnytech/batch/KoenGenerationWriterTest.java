@@ -68,6 +68,29 @@ class KoenGenerationWriterTest {
   }
 
   @Test
+  void partialReplayPreservesMeasurementsAndAcceptsRealCorrections() {
+    values.set(1, new BigDecimal("5.125"));
+    writer.save(1, "A", "1", day, values);
+    values.set(0, null);
+    values.set(1, null);
+    values.set(2, BigDecimal.TEN);
+    writer.save(1, "A", "1", day, values);
+
+    assertEquals(
+        23,
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM generation_hourly WHERE data_status='COMPLETE' AND"
+                + " import_log_id=1 AND generation_kwh IS NOT NULL",
+            Integer.class));
+    assertEquals(
+        0,
+        new BigDecimal("15.125")
+            .compareTo(
+                jdbc.queryForObject(
+                    "SELECT SUM(generation_kwh) FROM generation_hourly", BigDecimal.class)));
+  }
+
+  @Test
   void rejectsUnknownMappingAndRollsBackPartialWrite() {
     assertThrows(IllegalArgumentException.class, () -> writer.save(1, "B", "1", day, values));
     jdbc.update("ALTER TABLE generation_hourly ADD CHECK (generation_kwh < 100)");
