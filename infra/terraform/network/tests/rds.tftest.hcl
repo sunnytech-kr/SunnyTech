@@ -16,9 +16,9 @@ run "private_mysql" {
       aws_db_instance.mysql.manage_master_user_password &&
       aws_db_instance.mysql.deletion_protection &&
       !aws_db_instance.mysql.skip_final_snapshot &&
-      aws_db_instance.mysql.backup_retention_period == 7 &&
+      aws_db_instance.mysql.backup_retention_period == 1 &&
       anytrue([for p in aws_db_parameter_group.mysql.parameter :
-        p.name == "require_secure_transport" && p.value == "ON"
+        p.name == "require_secure_transport" && p.value == "1"
       ])
     )
     error_message = "Check MySQL placement, TLS, credentials and recovery settings."

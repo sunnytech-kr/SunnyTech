@@ -9,7 +9,7 @@ resource "aws_db_parameter_group" "mysql" {
 
   parameter {
     name  = "require_secure_transport"
-    value = "ON"
+    value = "1"
   }
 }
 
@@ -30,7 +30,7 @@ resource "aws_db_instance" "mysql" {
   db_name                     = "sunnytech"
   username                    = "sunnyadmin"
   manage_master_user_password = true
-  backup_retention_period     = 7
+  backup_retention_period     = 1
   deletion_protection         = true
   skip_final_snapshot         = false
   final_snapshot_identifier   = "sunnytech-mysql-final"
