@@ -28,6 +28,12 @@ public class PlantDetailService {
     this.clock = clock;
   }
 
+  private static String marketRegion(String stored) {
+    // Legacy imports use LAND for the mainland SMP market.
+    if ("LAND".equals(stored) || "MAINLAND".equals(stored)) return "MAINLAND";
+    return "JEJU".equals(stored) ? "JEJU" : null;
+  }
+
   @Transactional(readOnly = true)
   public PlantDetailResponse read(long plantId) {
     if (plantId <= 0) throw new BusinessException(ErrorCode.INVALID_PLANT_ID);
@@ -63,7 +69,7 @@ public class PlantDetailService {
         plant.name(),
         plant.description(),
         plant.region(),
-        plant.marketRegion(),
+        marketRegion(plant.marketRegion()),
         plant.capacityKw(),
         plant.operationStartDate(),
         plant.operationEndDate(),

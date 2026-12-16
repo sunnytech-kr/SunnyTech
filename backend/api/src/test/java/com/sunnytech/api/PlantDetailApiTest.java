@@ -87,6 +87,24 @@ class PlantDetailApiTest {
         .andExpect(jsonPath("$.dataType").value("ESTIMATED"));
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"LAND", "MAINLAND"})
+  void exposesCanonicalMainlandMarket(String stored) throws Exception {
+    db.update("UPDATE plant SET market_region=? WHERE id=1", stored);
+    mvc.perform(get("/api/v1/plants/1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.marketRegion").value("MAINLAND"));
+  }
+
+  @Test
+  void unsupportedMarketIsNotInferredFromDisplayRegion() throws Exception {
+    db.update("UPDATE plant SET region='제주', market_region='UNKNOWN' WHERE id=1");
+    mvc.perform(get("/api/v1/plants/1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.marketRegion").hasJsonPath())
+        .andExpect(jsonPath("$.marketRegion").value(nullValue()));
+  }
+
   @Test
   void editingDisplayRegionDoesNotChangeTheSmpMarket() throws Exception {
     db.update("UPDATE plant SET region='제주', market_region='JEJU' WHERE id=1");
