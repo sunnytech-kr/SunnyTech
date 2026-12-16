@@ -2,6 +2,8 @@ name: sunnytech-ai
 services:
   ai:
     image: ghcr.io/sunnytech-kr/sunnytech/ai@${AI_DIGEST:?required}
+    # Match the group allowed to traverse the root-owned /tls directory.
+    user: "10001:10001"
     restart: unless-stopped
     ports:
       - "${AI_PRIVATE_IP:?required}:8000:8000"
