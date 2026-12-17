@@ -17,8 +17,8 @@ class KpxMarketTest {
 
   @Test
   void keyIsEncodedOnce() {
-    assertEquals("a%2Bb%2F%3D", KpxRecClient.encodedKey("a+b/="));
-    assertEquals("a%2Bb%2F%3D", KpxRecClient.encodedKey("a%2Bb%2F%3D"));
+    assertEquals("a%2Bb%2F%3D", PublicDataKey.encode("a+b/="));
+    assertEquals("a%2Bb%2F%3D", PublicDataKey.encode("a%2Bb%2F%3D"));
   }
 
   @Test

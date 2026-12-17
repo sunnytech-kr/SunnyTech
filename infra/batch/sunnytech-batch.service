@@ -7,6 +7,7 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 EnvironmentFile=/etc/sunnytech/batch-image.env
+ExecStartPre=/bin/sh /etc/sunnytech/check-tls.sh
 ExecStart=/usr/bin/docker run --rm --pull=never --name sunnytech-batch \
   --env-file /etc/sunnytech/batch.env \
   --mount type=bind,src=/etc/sunnytech/rds.p12,dst=/app/rds.p12,readonly \
