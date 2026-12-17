@@ -34,6 +34,7 @@ jobs:
           fi
           "$RUNNER_TEMP/gitleaks" git --redact --log-opts="$range" .
       - run: ./scripts/verify.sh
+      - run: bash infra/deploy/test.sh && python3 infra/deploy/stack.py >/dev/null
 
   ai-tests:
     runs-on: ubuntu-latest

@@ -6,7 +6,7 @@
 
 Vercel에 Git 자동 배포를 연결하지 않은 전용 프로젝트를 준비한다. 저장소 루트 설정은 기본값으로 둔다. GitHub Actions 저장소 변수에 VERCEL_ORG_ID, VERCEL_PROJECT_ID, API_DOMAIN(아래 앱 EC2 DNS와 동일)을 등록하고 VERCEL_TOKEN은 Actions secret으로만 등록한다. 도메인은 소유권과 HTTPS 연결을 확인한 뒤 등록한다. DNS를 해제하기 전에는 Vercel API 프록시도 중지하거나 통제하는 주소로 변경한다.
 
-main 대상 PR 병합 후 이미지 게시가 성공하면 같은 커밋의 frontend를 검사하고 빌드한다. VERCEL_PROJECT_ID 또는 API_DOMAIN이 없으면 프론트 배포만 건너뛴다. vercel.mjs가 dist를 Build Output API v3 형식으로 복사한다. /api/ 요청은 HTTPS로 Caddy에 전달하고 Vue 직접 경로는 index.html을 반환한다. EC2에는 웹 이미지를 배포하지 않는다. Vercel 배포는 EC2 업데이트와 독립적이므로 이전 API와 호환되는지 먼저 확인한다. 최초 배포에서는 API 준비 후 변수를 등록하고 다음 main PR을 병합한다. 롤백은 Vercel에서 호환되는 이전 운영 배포로 복원한다.
+main 대상 PR 병합 후 이미지 게시가 성공하면 같은 커밋의 frontend를 검사하고 빌드한다. VERCEL_PROJECT_ID 또는 API_DOMAIN이 없으면 프론트 배포만 건너뛴다. vercel.mjs가 dist를 Build Output API v3 형식으로 복사한다. /api/ 요청은 HTTPS로 Caddy에 전달하고 Vue 직접 경로는 index.html을 반환한다. EC2에는 웹 이미지를 배포하지 않는다. Vercel 배포는 EC2 배포 성공 후 진행한다. 이전 프론트와 새 API의 호환성을 먼저 확인한다. 최초 배포에서는 API 준비 후 변수를 등록하고 다음 main PR을 병합한다. 롤백은 Vercel에서 호환되는 이전 운영 배포로 복원한다.
 
 ## 1. 주소와 비밀값
 
