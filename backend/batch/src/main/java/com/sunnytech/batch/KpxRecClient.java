@@ -6,7 +6,6 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URI;
-import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -28,12 +27,6 @@ final class KpxRecClient {
 
   record Price(BigDecimal average, long volume) {}
 
-  static String encodedKey(String key) {
-    String raw =
-        java.net.URLDecoder.decode(key.strip().replace("+", "%2B"), StandardCharsets.UTF_8);
-    return URLEncoder.encode(raw, StandardCharsets.UTF_8);
-  }
-
   boolean read(ImportJob job, ImportJob.Rows output, String key)
       throws IOException, InterruptedException {
     boolean found = false;
@@ -45,7 +38,7 @@ final class KpxRecClient {
               + "?pageNo=1&numOfRows=30&dataType=json&bzDd="
               + BASIC.format(day)
               + "&serviceKey="
-              + encodedKey(key);
+              + PublicDataKey.encode(key);
       var request =
           HttpRequest.newBuilder(URI.create(url))
               .timeout(Duration.ofSeconds(30))

@@ -1,6 +1,6 @@
 # 남동발전 하루치 태양광 발전실적 수집
 
-[공공데이터포털 API 15119505](https://www.data.go.kr/data/15119505/openapi.do)의 활용 승인을 받은 뒤 디코딩 인증키를 로컬 환경 변수 `KOEN_SERVICE_KEY`에 설정한다. 키는 커맨드라인 인수나 저장소에 넣지 않는다.
+[공공데이터포털 API 15119505](https://www.data.go.kr/data/15119505/openapi.do)의 활용 승인을 받은 뒤 인코딩 또는 디코딩 인증키를 로컬 환경 변수 `KOEN_SERVICE_KEY`에 설정한다. 키는 커맨드라인 인수나 저장소에 넣지 않는다.
 
 저장소 루트에서 `docker compose --env-file backend/.env up -d --wait mysql`로 MySQL을 시작한 뒤 수집 대상 발전소를 `plant`에 등록한다. 새 볼륨의 스키마는 `infra/mysql/init/001-schema.sql`에서 생성된다. 발전소의 원천 코드는 KOEN, 외부 ID는 실제 응답의 `ippt:hogi` 조합이다. 같은 이름의 호기들이 있으므로 이름으로 매칭하지 않는다. Spring JDBC 접속 설정은 `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`를 사용한다.
 
