@@ -20,8 +20,9 @@
 | 배당 내역 | GET /dividends | 로그인 계좌 | 200 · items 배열. plantId, settlementMonth, snapshotUnits, paidAmountKrw, paidAt | 제안 |
 | 공공데이터 수집 | POST /admin/data/imports | ADMIN, CSRF, 원천·기간·방식 | 202 · 실행 ID와 상태 | 계약 있음 |
 | 수집 결과 | GET /admin/data/imports/{importId} | ADMIN, 실행 ID | 200 · 상태와 처리 건수 | 계약 있음 |
+| 관리자 발전소 목록 | GET /admin/plants | ADMIN, 검색어·발행 상태·페이지 | 200 · 발행 상태 및 아래 7개 기준값(미입력 시 null) | 계약 있음 |
 | 발전소 등록 | POST /admin/plants | ADMIN, CSRF, 원본 식별자와 설비·운영 조건 | 201 · 미발행 DRAFT | 계약 있음 |
-| 발전소 수정 | PATCH /admin/plants/{plantId} | ADMIN, CSRF, 표시 정보 및 발행 전 운영비 | 200 · 수정된 설명·운영비·수정 시각 | 계약 있음 |
+| 발전소 수정 | PATCH /admin/plants/{plantId} | ADMIN, CSRF, 표시 정보 및 발행 전 설비용량·REC 가중치·월 운영비·운영 시작일·종료일·할인율·목표 단가 | 200 · 설명·운영비·수정 시각, 발행 후 제한 필드 포함 시 409 | 계약 있음 |
 | 발전소 삭제 | DELETE /admin/plants/{plantId} | ADMIN, CSRF, 참조 없는 미발행 발전소 | 204 · 본문 없음 | 계약 있음 |
 | 지급 배치 실행 | POST /admin/settlements/{plantId}/{month}/runs | 관리자 권한, month(YYYY-MM) | 202 · runId, status | 제안 |
 | 배치 상태 | GET /admin/settlement-runs/{runId} | 관리자 권한 | 200 · runId, plantId, settlementMonth, status, failureCode | 제안 |

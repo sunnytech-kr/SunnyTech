@@ -29,6 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
     scripts = "/db/read-api-schema.sql",
     statements = {
       "ALTER TABLE plant ADD COLUMN admin_trading_status VARCHAR(32)",
+      "ALTER TABLE plant ADD COLUMN discount_rate_pct DECIMAL(12,6)",
+      "ALTER TABLE plant ADD COLUMN target_initial_price_krw BIGINT",
       "ALTER TABLE valuation ADD COLUMN risk_level VARCHAR(32)"
     },
     executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
@@ -84,6 +86,23 @@ class PlantAdminListApiTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.totalElements").value(2))
         .andExpect(jsonPath("$.items[?(@.plantId == 3)]").isEmpty());
+  }
+
+  @Test
+  void draftTermsForEditing() throws Exception {
+    db.update(
+        "UPDATE plant SET capacity_kw=123.5, rec_weight=1.25, monthly_cost_krw=500,"
+            + " discount_rate_pct=8, operation_start_date='2020-01-01',"
+            + " operation_end_date='2040-01-01', target_initial_price_krw=13000 WHERE id=3");
+    mvc.perform(get(URL).session(session("ADMIN")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[0].capacityKw").value(123.5))
+        .andExpect(jsonPath("$.items[0].recWeight").value(1.25))
+        .andExpect(jsonPath("$.items[0].monthlyOperatingCostKrw").value(500))
+        .andExpect(jsonPath("$.items[0].discountRatePct").value(8.0))
+        .andExpect(jsonPath("$.items[0].operationStartDate").value("2020-01-01"))
+        .andExpect(jsonPath("$.items[0].operationEndDate").value("2040-01-01"))
+        .andExpect(jsonPath("$.items[0].targetInitialPriceKrw").value(13000));
   }
 
   @Test

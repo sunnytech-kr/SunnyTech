@@ -99,6 +99,44 @@ class ValuationApiTest {
             + " issued_at='2025-01-01',total_issued_units=100,current_version='v1',admin_trading_status='SUSPENDED'");
   }
 
+  private void changeCapacity() throws Exception {
+    mvc.perform(
+            authenticate(patch("/api/v1/admin/plants/1"), "ADMIN")
+                .contentType("application/json")
+                .content("{\"capacityKw\":250}"))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void changedTermsRequireFreshValuationEvenAtSameClockTick() throws Exception {
+    mvc.perform(request()).andExpect(status().isOk());
+    changeCapacity();
+    mvc.perform(authenticate(post("/api/v1/admin/plants/1/issuance"), "ADMIN"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("VALUATION_UNAVAILABLE"));
+    mvc.perform(request()).andExpect(status().isOk());
+    changeCapacity();
+    mvc.perform(request()).andExpect(status().isOk());
+    assertThat(db.queryForList("SELECT valuation_status FROM valuation ORDER BY id", String.class))
+        .containsExactly("SUPERSEDED", "SUCCESS");
+    assertThat(db.queryForObject("SELECT COUNT(*) FROM forecast_month", Integer.class))
+        .isEqualTo(24);
+  }
+
+  @Test
+  void preventsPublishingAcrossDraftEdit() throws Exception {
+    when(risks.risk(eq(1L), any(), any(), eq(500L)))
+        .thenAnswer(
+            call -> {
+              changeCapacity();
+              return "LOW";
+            });
+    mvc.perform(request())
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("VALUATION_IN_PROGRESS"));
+    assertThat(db.queryForObject("SELECT COUNT(*) FROM valuation", Integer.class)).isZero();
+  }
+
   @Test
   void draftReplaysOnceAndProratesLastMonth() throws Exception {
     // Monthly net is 174500 KRW for 13 full months plus half of April.

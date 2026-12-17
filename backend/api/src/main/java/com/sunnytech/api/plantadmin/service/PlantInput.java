@@ -5,6 +5,7 @@ import com.sunnytech.api.global.exception.BusinessException;
 import com.sunnytech.api.global.exception.ErrorCode;
 import com.sunnytech.api.plantadmin.dto.PlantPatch;
 import com.sunnytech.api.plantadmin.dto.PlantRegistration;
+import com.sunnytech.api.plantadmin.repository.PlantAdminMapper.State;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -28,6 +29,15 @@ final class PlantInput {
           "recWeight",
           "monthlyOperatingCostKrw");
   private static final Set<String> DISPLAY = Set.of("name", "description", "region");
+  private static final Set<String> EDITABLE =
+      Set.of(
+          "capacityKw",
+          "recWeight",
+          "monthlyOperatingCostKrw",
+          "discountRatePct",
+          "operationStartDate",
+          "operationEndDate",
+          "targetInitialPriceKrw");
   private static final Set<String> TERMS =
       Set.of(
           "monthlyOperatingCostKrw",
@@ -81,21 +91,40 @@ final class PlantInput {
         whole(body.get("monthlyOperatingCostKrw")));
   }
 
-  static PlantPatch patch(JsonNode body, boolean issued) {
+  static PlantPatch patch(JsonNode body, boolean issued, State state) {
     requireObject(body);
     if (issued && TERMS.stream().anyMatch(body::has))
       throw new BusinessException(ErrorCode.ALREADY_ISSUED);
     body.fieldNames()
         .forEachRemaining(
             k -> {
-              if (!DISPLAY.contains(k) && !"monthlyOperatingCostKrw".equals(k)) throw invalid();
+              if (!DISPLAY.contains(k) && !EDITABLE.contains(k)) throw invalid();
             });
+    var start = body.has("operationStartDate") ? date(body.get("operationStartDate")) : null;
+    var end = body.has("operationEndDate") ? date(body.get("operationEndDate")) : null;
+    var mergedStart = start == null ? state.operationStartDate() : start;
+    var mergedEnd = end == null ? state.operationEndDate() : end;
+    if ((start != null || end != null)
+        && mergedStart != null
+        && mergedEnd != null
+        && !mergedEnd.isAfter(mergedStart)) throw invalid();
+    var capacity = body.has("capacityKw") ? decimal(body.get("capacityKw"), 14) : null;
+    Long target =
+        body.has("targetInitialPriceKrw") ? whole(body.get("targetInitialPriceKrw")) : null;
+    if ((capacity != null && capacity.signum() == 0) || (target != null && target == 0))
+      throw invalid();
     return new PlantPatch(
         body.has("name") ? text(body.get("name"), 255) : null,
         body.has("description"),
         description(body),
         body.has("region") ? text(body.get("region"), 80) : null,
-        body.has("monthlyOperatingCostKrw") ? whole(body.get("monthlyOperatingCostKrw")) : null);
+        capacity,
+        body.has("recWeight") ? decimal(body.get("recWeight"), 6) : null,
+        body.has("monthlyOperatingCostKrw") ? whole(body.get("monthlyOperatingCostKrw")) : null,
+        body.has("discountRatePct") ? decimal(body.get("discountRatePct"), 6) : null,
+        start,
+        end,
+        target);
   }
 
   private static void requireObject(JsonNode body) {

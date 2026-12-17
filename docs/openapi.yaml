@@ -2391,19 +2391,106 @@
                 "type": "object",
                 "required": ["items","page","size","totalElements","totalPages","hasNext","issuedCount","draftCount"],
                 "properties": {
-                  "items": {"type": "array", "items": {
-                    "type": "object",
-                    "required": ["plantId","name","issued","totalUnits","availableUnits","unitPriceKrw","status"],
-                    "properties": {
-                      "plantId": {"type": "integer","format": "int64"},
-                      "name": {"type": "string"},
-                      "issued": {"type": "boolean"},
-                      "totalUnits": {"type": "integer","format": "int64","nullable": true},
-                      "availableUnits": {"type": "integer","format": "int64","nullable": true},
-                      "unitPriceKrw": {"type": "integer","format": "int64","nullable": true},
-                      "status": {"type": "string","enum": ["DRAFT","ACTIVE","SUSPENDED","CLOSED"]}
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "plantId",
+                        "name",
+                        "issued",
+                        "totalUnits",
+                        "availableUnits",
+                        "unitPriceKrw",
+                        "status",
+                        "capacityKw",
+                        "recWeight",
+                        "monthlyOperatingCostKrw",
+                        "operationStartDate",
+                        "operationEndDate",
+                        "discountRatePct",
+                        "targetInitialPriceKrw"
+                      ],
+                      "properties": {
+                        "plantId": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "issued": {
+                          "type": "boolean"
+                        },
+                        "totalUnits": {
+                          "type": "integer",
+                          "format": "int64",
+                          "nullable": true
+                        },
+                        "availableUnits": {
+                          "type": "integer",
+                          "format": "int64",
+                          "nullable": true
+                        },
+                        "unitPriceKrw": {
+                          "type": "integer",
+                          "format": "int64",
+                          "nullable": true
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "DRAFT",
+                            "ACTIVE",
+                            "SUSPENDED",
+                            "CLOSED"
+                          ]
+                        },
+                        "capacityKw": {
+                          "type": "number",
+                          "minimum": 1e-06,
+                          "multipleOf": 1e-06,
+                          "nullable": true
+                        },
+                        "recWeight": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 999999.999999,
+                          "multipleOf": 1e-06,
+                          "nullable": true
+                        },
+                        "monthlyOperatingCostKrw": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 0,
+                          "nullable": true
+                        },
+                        "operationStartDate": {
+                          "type": "string",
+                          "format": "date",
+                          "nullable": true
+                        },
+                        "operationEndDate": {
+                          "type": "string",
+                          "format": "date",
+                          "nullable": true
+                        },
+                        "discountRatePct": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 999999.999999,
+                          "multipleOf": 1e-06,
+                          "nullable": true
+                        },
+                        "targetInitialPriceKrw": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 1,
+                          "nullable": true
+                        }
+                      }
                     }
-                  }},
+                  },
                   "page": {"type": "integer"},
                   "size": {"type": "integer"},
                   "totalElements": {"type": "integer","format": "int64"},
@@ -2415,8 +2502,38 @@
               },
               "example": {
                 "items": [
-                  {"plantId": 2,"name": "제주 햇살발전소","issued": false,"totalUnits": null,"availableUnits": null,"unitPriceKrw": null,"status": "DRAFT"},
-                  {"plantId": 1,"name": "해남 햇살발전소","issued": true,"totalUnits": 20000,"availableUnits": 15000,"unitPriceKrw": 10000,"status": "ACTIVE"}
+                  {
+                    "plantId": 2,
+                    "name": "제주 햇살발전소",
+                    "issued": false,
+                    "totalUnits": null,
+                    "availableUnits": null,
+                    "unitPriceKrw": null,
+                    "status": "DRAFT",
+                    "capacityKw": 100,
+                    "recWeight": null,
+                    "monthlyOperatingCostKrw": 300000,
+                    "operationStartDate": "2026-11-01",
+                    "operationEndDate": "2046-11-01",
+                    "discountRatePct": 8,
+                    "targetInitialPriceKrw": 10000
+                  },
+                  {
+                    "plantId": 1,
+                    "name": "해남 햇살발전소",
+                    "issued": true,
+                    "totalUnits": 20000,
+                    "availableUnits": 15000,
+                    "unitPriceKrw": 10000,
+                    "status": "ACTIVE",
+                    "capacityKw": 100,
+                    "recWeight": 1,
+                    "monthlyOperatingCostKrw": 300000,
+                    "operationStartDate": "2026-11-01",
+                    "operationEndDate": "2046-11-01",
+                    "discountRatePct": 8,
+                    "targetInitialPriceKrw": 10000
+                  }
                 ],
                 "page": 0,"size": 20,"totalElements": 2,"totalPages": 1,"hasNext": false,"issuedCount": 1,"draftCount": 1
               }
@@ -2717,7 +2834,7 @@
       "patch": {
         "operationId": "updatePlant",
         "summary": "ADM-02 발전소 수정",
-        "description": "ADMIN. 이름, 설명, 지역과 발행 전 운영비만 수정한다. 설명은 null로 지울 수 있다. 발행 후 제한 항목이 있으면 요청 전체를 거절한다.",
+        "description": "ADMIN. 이름·설명·지역은 발행 후에도 수정할 수 있다. 설명은 null로 지울 수 있다. 설비용량·REC 가중치·월 운영비·운영 시작일과 종료일·할인율·목표 단가는 미발행 상태에서만 수정할 수 있다. 발행 후 제한 항목이 포함되면 요청 전체를 ALREADY_ISSUED로 거절한다. 생략한 값은 유지하며 운영 종료일은 시작일 이후여야 한다. 발행 기준값이 변경되면 최초 발행 전에 다시 평가해야 한다.",
         "security": [
           {
             "sessionCookie": []
@@ -2962,12 +3079,45 @@
                     "type": "integer",
                     "format": "int64",
                     "minimum": 0
+                  },
+                  "capacityKw": {
+                    "type": "number",
+                    "minimum": 1e-06,
+                    "multipleOf": 1e-06
+                  },
+                  "recWeight": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 999999.999999,
+                    "multipleOf": 1e-06
+                  },
+                  "operationStartDate": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "operationEndDate": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "discountRatePct": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 999999.999999,
+                    "multipleOf": 1e-06
+                  },
+                  "targetInitialPriceKrw": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1
                   }
                 }
               },
               "example": {
                 "description": "발전소 소개 정보 수정",
-                "monthlyOperatingCostKrw": 350000
+                "monthlyOperatingCostKrw": 350000,
+                "recWeight": 1.2,
+                "discountRatePct": 8,
+                "operationEndDate": "2045-12-31"
               }
             }
           }

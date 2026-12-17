@@ -34,6 +34,13 @@ test.beforeEach(async ({ page }) => {
         availableUnits: null,
         unitPriceKrw: null,
         status: "DRAFT",
+        capacityKw: 250.75,
+        recWeight: 1,
+        discountRatePct: 8,
+        monthlyOperatingCostKrw: 50000,
+        targetInitialPriceKrw: 10000,
+        operationStartDate: "2020-05-01",
+        operationEndDate: "2040-05-01",
       },
       {
         plantId: 43,
@@ -295,4 +302,50 @@ test("search and select a draft from the administrator list", async ({
   const params = new URL((await refresh).url()).searchParams;
   expect(params.get("issuance")).toBe("DRAFT");
   expect(params.get("keyword")).toBe("영암");
+});
+
+test("draft conditions are prefilled and changes require a new valuation", async ({
+  page,
+}) => {
+  const form = page.getByRole("form", { name: "발전소 작업" });
+  const submit = form.locator('button[type="submit"]');
+  const requests: unknown[] = [];
+  await page.route("**/api/v1/admin/plants/42", (route) => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({
+      json: {
+        plantId: 42,
+        description: null,
+        monthlyOperatingCostKrw: 50000,
+        updatedAt: time,
+      },
+    });
+  });
+  await page.getByRole("button", { name: "영암 햇살발전소 관리" }).click();
+  await expect(form.getByLabel("설비 용량")).toHaveValue("250.75");
+  await expect(form.getByLabel("월 운영비")).toHaveValue("50000");
+  await form.getByLabel("운영 종료일").fill("2020-05-01");
+  await submit.click();
+  await expect(form.getByRole("alert")).toContainText("운영 종료일");
+  expect(requests).toHaveLength(0);
+  await form.getByLabel("운영 종료일").fill("2041-04-30");
+  await form.getByLabel("REC 가중치").fill("1.25");
+  await form.getByLabel("할인율").fill("0");
+  await submit.click();
+  await expect(form.getByRole("status")).toContainText("새 조건으로 DCF 평가");
+  expect(requests).toEqual([
+    { operationEndDate: "2041-04-30", recWeight: 1.25, discountRatePct: 0 },
+  ]);
+  await capture(page, "draft-conditions");
+  await page
+    .locator(".tabs")
+    .getByRole("button", { name: "조각 발행" })
+    .click();
+  await submit.click();
+  await expect(form.getByRole("alert")).toContainText("DCF 평가");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "해남 햇살발전소 관리" }).click();
+  await expect(form.getByLabel("월 운영비")).toHaveCount(0);
+  await expect(form.getByLabel("설비 용량")).toHaveCount(0);
+  await expect(form.getByLabel("발전소명")).toBeEnabled();
 });
