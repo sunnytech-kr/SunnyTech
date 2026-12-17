@@ -4,9 +4,11 @@
 
 ## Vue 배포
 
-Vercel에 Git 자동 배포를 연결하지 않은 전용 프로젝트를 준비한다. 저장소 루트 설정은 기본값으로 둔다. GitHub Actions 저장소 변수에 VERCEL_ORG_ID, VERCEL_PROJECT_ID, API_DOMAIN(아래 앱 EC2 DNS와 동일)을 등록하고 VERCEL_TOKEN은 Actions secret으로만 등록한다. 도메인은 소유권과 HTTPS 연결을 확인한 뒤 등록한다. DNS를 해제하기 전에는 Vercel API 프록시도 중지하거나 통제하는 주소로 변경한다.
+Vercel 프로젝트를 sunnytech-kr/SunnyTech에 연결하고 Production Branch를 main으로 지정한다. Root Directory는 frontend, Framework Preset은 Vite, Install Command는 npm ci, Build Command는 npm run build, Output Directory는 dist로 설정한다. GitHub Actions는 프론트 검증과 ARM 이미지 게시를 맡고 프론트 배포는 Vercel Git 연동에서만 실행한다. main 병합 전에 API 호환성을 확인한다.
 
-main 대상 PR 병합 후 이미지 게시가 성공하면 같은 커밋의 frontend를 검사하고 빌드한다. VERCEL_PROJECT_ID 또는 API_DOMAIN이 없으면 프론트 배포만 건너뛴다. vercel.mjs가 dist를 Build Output API v3 형식으로 복사한다. /api/ 요청은 HTTPS로 Caddy에 전달하고 Vue 직접 경로는 index.html을 반환한다. EC2에는 웹 이미지를 배포하지 않는다. Vercel 배포는 EC2 업데이트와 독립적이므로 이전 API와 호환되는지 먼저 확인한다. 최초 배포에서는 API 준비 후 변수를 등록하고 다음 main PR을 병합한다. 롤백은 Vercel에서 호환되는 이전 운영 배포로 복원한다.
+Production의 API_DOMAIN에 앱 EC2의 Caddy DNS 이름만 입력한다. 스킴, 포트, 경로는 제외한다. Preview에는 별도 테스트 서버가 있을 때만 해당 DNS를 지정한다. 지정하지 않으면 미리보기에서 API 요청은 503을 반환한다. 운영 도메인을 미리보기와 공유하지 않는다. 도메인 해제 전 프록시도 중지하거나 관리 중인 주소로 변경한다.
+
+frontend/vercel.ts가 /api/ 요청을 HTTPS로 전달하고 Vue 직접 경로는 index.html로 연결한다. /admin 새로고침, /api/v1/plants 응답 및 존재하지 않는 /assets/ 경로의 404를 확인한다. 기존 GitHub Actions의 VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID는 전환 완료 후 다른 사용처가 없으면 정리한다. 롤백은 Vercel에서 호환되는 이전 운영 배포로 복원한다.
 
 ## 1. 주소와 비밀값
 
