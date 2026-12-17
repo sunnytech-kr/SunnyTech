@@ -16,9 +16,17 @@
 
 1. 같은 릴리스의 API가 Flyway를 완료한 뒤 batch 이미지를 digest로 pull한다. root 전용 /etc/sunnytech/batch-image.env에 BATCH_IMAGE=ghcr.io/sunnytech-kr/sunnytech/batch@sha256:<검증한 digest> 한 줄을 둔다. 태그 대신 전체 digest를 사용한다.
 2. /etc/sunnytech/batch.env는 root 소유 0600으로 두고 SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME, SPRING_DATASOURCE_PASSWORD와 [원천 설정](../backend/batch/IMPORTS.md)을 넣는다. 런타임 전용 DB 계정과 RDS DNS를 사용하고 JDBC URL에 sslMode=VERIFY_IDENTITY와 connectionTimeZone=Asia/Seoul을 지정한다. 공개 RDS CA만 담은 PKCS12 파일 /etc/sunnytech/rds.p12를 UID 10001이 읽을 수 있게 준비하고 JDBC URL에 trustCertificateKeyStoreUrl=file:/app/rds.p12 및 trustCertificateKeyStoreType=PKCS12를 추가한다. 보호된 저장소는 trustCertificateKeyStorePassword를 실행 시 공급한다. 원천 HTTPS 통신에는 JVM 기본 신뢰 저장소를 유지한다. /srv/sunnytech/imports 디렉터리는 파일 수집을 쓰지 않아도 준비한다.
-3. 아래 명령은 대기 중인 실제 요청을 처리한다. 대상 DB와 작업 목록을 먼저 확인한다.
+3. 앱의 JAVA_TOOL_OPTIONS를 배치에 복사하면 외부 API의 인증서 검증이 실패할 수 있다. 기존 배포가 /app/truststore를 사용한다면 먼저 위의 RDS 전용 파일과 JDBC 경로로 함께 전환한다. 다음은 암호를 제외한 설정 예시다. Docker env 파일에는 따옴표 없이 한 줄로 넣는다.
+
+```dotenv
+SPRING_DATASOURCE_URL=jdbc:mysql://RDS_HOST:3306/sunnytech?connectionTimeZone=Asia/Seoul&sslMode=VERIFY_IDENTITY&trustCertificateKeyStoreUrl=file:/app/rds.p12&trustCertificateKeyStoreType=PKCS12
+```
+
+4. 아래 명령은 대기 중인 실제 요청을 처리한다. 대상 DB와 작업 목록을 먼저 확인한다.
 
 ```sh
+sudo install -m 0644 infra/batch/check-tls.sh /etc/sunnytech/check-tls.sh
+sudo sh /etc/sunnytech/check-tls.sh || exit 1
 sudo install -m 0644 infra/batch/sunnytech-batch.{service,timer} /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now sunnytech-batch.timer

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, nextTick } from "vue";
+import { changedTerms, termFields, termKeys } from "@/features/admin/terms";
 import PlantList from "@/features/admin/PlantList.vue";
 import { ShieldCheck, ClipboardCheck, ArrowRight } from "@lucide/vue";
 import {
@@ -22,6 +23,10 @@ async function selectPlant(item: AdminPlant) {
   resetTarget();
   target.value = String(item.plantId);
   issued.value = item.issued;
+  if (!item.issued) {
+    saved.value = termFields(item);
+    Object.assign(edit.value, saved.value);
+  }
   selectedName.value = item.name;
   status.value = item.status === "SUSPENDED" ? "ACTIVE" : "SUSPENDED";
   switchTo("edit");
@@ -47,19 +52,17 @@ const fields = () => ({
   name: "",
   region: "",
   description: "",
-  monthlyOperatingCostKrw: "",
+  ...termFields(),
 });
 const edit = ref(fields());
+const saved = ref(termFields());
+const requiresValuation = ref(false);
 const draft = ref({
   ...fields(),
-  capacityKw: "",
   sourceCode: "",
   externalId: "",
-  operationStartDate: "",
-  operationEndDate: "",
   targetInitialPriceKrw: "10000",
   discountRatePct: "8",
-  recWeight: "",
   marketRegion: "MAINLAND",
 });
 const form = computed(() => (registering.value ? draft.value : edit.value));
@@ -69,7 +72,7 @@ const reason = ref("");
 const guidance: Record<Action, string> = {
   register:
     "등록 후 발급되는 발전소 ID를 별도로 보관하세요. 미발행 발전소는 공개 목록에 표시되지 않습니다.",
-  edit: "변경할 항목만 입력하세요. 운영비는 발행 전에만 수정할 수 있습니다.",
+  edit: "변경할 항목만 입력하세요. 빈칸은 기존 값을 유지합니다.",
   value:
     "발전량과 시장 가격을 예측해 현재 가치를 평가합니다. 이미 발행한 상품은 기준가가 갱신될 수 있습니다.",
   issue:
@@ -88,6 +91,8 @@ function resetTarget() {
   selectedName.value = "";
   issued.value = undefined;
   valuation.value = undefined;
+  saved.value = termFields();
+  requiresValuation.value = false;
   edit.value = fields();
   clearDescription.value = false;
   reason.value = "";
@@ -102,13 +107,9 @@ function payload() {
     description,
     monthlyOperatingCostKrw: cost,
   } = form.value;
-  if (
-    (action.value === "edit" || registering.value) &&
-    cost !== "" &&
-    !Number.isSafeInteger(Number(cost))
-  )
-    throw new RangeError("운영비 범위를 확인하세요.");
   if (registering.value) {
+    if (!Number.isSafeInteger(Number(cost)))
+      throw new RangeError("운영비 범위를 확인하세요.");
     const d = draft.value;
     if (
       !name.trim() ||
@@ -141,12 +142,13 @@ function payload() {
     };
   }
   if (action.value === "edit") {
+    const terms = issued.value ? {} : changedTerms(edit.value, saved.value);
     if (
       !name.trim() &&
       !region.trim() &&
       !description.trim() &&
       !clearDescription.value &&
-      cost === ""
+      !Object.keys(terms).length
     )
       throw new RangeError("수정할 항목을 입력하세요.");
     return {
@@ -155,7 +157,7 @@ function payload() {
       description: clearDescription.value
         ? null
         : description.trim() || undefined,
-      monthlyOperatingCostKrw: cost === "" ? undefined : Number(cost),
+      ...terms,
     };
   }
   if (action.value === "status") {
@@ -170,6 +172,10 @@ async function submit() {
     error.value = "유효한 발전소 ID를 입력하세요.";
     return;
   }
+  if (action.value === "issue" && requiresValuation.value) {
+    error.value = "발행 조건이 변경되었습니다. DCF 평가를 다시 실행하세요.";
+    return;
+  }
   if (action.value === "issue" || action.value === "remove") {
     if (!open.value) {
       confirmed.value = "";
@@ -180,26 +186,36 @@ async function submit() {
   }
   busy.value = true;
   try {
-    const result = await operate(action.value, id.value, payload());
+    const body = payload();
+    const result = await operate(action.value, id.value, body);
     latest.value = result;
     revision.value++;
     if (registering.value) {
       resetTarget();
       target.value = String(result.id);
       selectedName.value = draft.value.name.trim();
+      saved.value = termFields(draft.value);
+      Object.assign(edit.value, saved.value);
       draft.value = {
         ...draft.value,
         ...fields(),
+        discountRatePct: draft.value.discountRatePct,
+        targetInitialPriceKrw: draft.value.targetInitialPriceKrw,
         externalId: "",
-        capacityKw: "",
-        recWeight: "",
-        operationStartDate: "",
-        operationEndDate: "",
       };
       switchTo("value");
     } else if (action.value === "edit") {
       if (edit.value.name.trim()) selectedName.value = edit.value.name.trim();
-      edit.value = fields();
+      if (body && !issued.value) {
+        for (const key of termKeys) {
+          if (Object.hasOwn(body, key)) {
+            saved.value[key] = String(edit.value[key]);
+            valuation.value = undefined;
+            requiresValuation.value = true;
+          }
+        }
+      }
+      edit.value = { ...fields(), ...saved.value };
       clearDescription.value = false;
     } else if (action.value === "remove") {
       target.value = "";
@@ -215,8 +231,10 @@ async function submit() {
       edit.value.monthlyOperatingCostKrw = "";
       valuation.value = undefined;
     }
-    if (result.valuation !== undefined && !result.issued)
+    if (result.valuation !== undefined && !result.issued) {
       valuation.value = result.valuation;
+      requiresValuation.value = false;
+    }
   } catch (e) {
     error.value = e instanceof RangeError ? e.message : explain(e);
   } finally {
@@ -284,14 +302,6 @@ async function submit() {
             v-model="form.description"
             :disabled="!registering && clearDescription"
           />
-          <StField
-            label="월 운영비 (원)"
-            v-model="form.monthlyOperatingCostKrw"
-            type="number"
-            min="0"
-            :required="registering"
-            :disabled="!registering && issued === true"
-          />
           <label v-if="!registering"
             ><input type="checkbox" v-model="clearDescription" /> 기존 설명
             지우기</label
@@ -311,59 +321,84 @@ async function submit() {
               placeholder="KOEN은 ippt:hogi"
               required
             />
-            <StField
-              label="설비 용량 (kW)"
-              v-model="draft.capacityKw"
-              type="number"
-              min="0.000001"
-              step="0.000001"
-              required
-            />
             <label class="select"
               >전력 시장<select v-model="draft.marketRegion">
                 <option value="MAINLAND">육지</option>
                 <option value="JEJU">제주</option>
               </select></label
             >
+          </template>
+        </div>
+        <template v-if="registering || (action === 'edit' && issued !== true)">
+          <div class="terms">
+            <h3>발행 조건</h3>
+            <p v-if="!registering">
+              조건을 변경하면 발행 전에 DCF 평가를 다시 실행해야 합니다.
+            </p>
+          </div>
+          <div class="grid">
+            <StField
+              label="월 운영비 (원)"
+              v-model="form.monthlyOperatingCostKrw"
+              type="number"
+              min="0"
+              :required="registering"
+            />
+            <StField
+              label="설비 용량 (kW)"
+              v-model="form.capacityKw"
+              type="number"
+              min="0.000001"
+              max="99999999999999.999999"
+              step="0.000001"
+              :required="registering"
+            />
             <StField
               label="운영 시작일"
               type="date"
-              v-model="draft.operationStartDate"
-              required
+              min="1000-01-01"
+              max="9999-12-31"
+              v-model="form.operationStartDate"
+              :required="registering"
             />
             <StField
               label="운영 종료일"
               type="date"
-              v-model="draft.operationEndDate"
-              required
+              min="1000-01-01"
+              max="9999-12-31"
+              v-model="form.operationEndDate"
+              :required="registering"
             />
             <StField
               label="목표 단가 (원)"
               type="number"
-              v-model="draft.targetInitialPriceKrw"
+              v-model="form.targetInitialPriceKrw"
               min="1"
-              required
+              :required="registering"
             />
             <StField
               label="할인율 (%)"
               type="number"
-              v-model="draft.discountRatePct"
+              v-model="form.discountRatePct"
               min="0"
               max="999999.999999"
               step="0.000001"
-              required
+              :required="registering"
             />
             <StField
               label="REC 가중치"
               type="number"
-              v-model="draft.recWeight"
+              v-model="form.recWeight"
               min="0"
               max="999999.999999"
               step="0.000001"
-              required
+              :required="registering"
             />
-          </template>
-        </div>
+          </div>
+        </template>
+        <p v-if="action === 'edit' && issued">
+          발행된 상품은 발전소명, 지역, 설명만 수정할 수 있습니다.
+        </p>
         <template v-if="action === 'status'">
           <label class="select"
             >거래 상태<select v-model="status">
@@ -378,8 +413,22 @@ async function submit() {
             maxlength="255"
           />
         </template>
+        <p
+          role="status"
+          v-if="requiresValuation && (action === 'edit' || action === 'issue')"
+        >
+          발행 조건을 저장했습니다. 새 조건으로 DCF 평가를 실행하세요.
+        </p>
         <p v-if="error" role="alert">{{ error }}</p>
         <div class="buttons">
+          <StButton
+            v-if="
+              requiresValuation && (action === 'edit' || action === 'issue')
+            "
+            variant="secondary"
+            @click="switchTo('value')"
+            >DCF 평가로 이동<ArrowRight :size="16"
+          /></StButton>
           <StButton
             type="submit"
             :loading="busy"
@@ -511,6 +560,14 @@ h2 {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.terms {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.terms h3 {
+  font-size: 16px;
+  margin: 0 0 4px;
 }
 .buttons {
   display: flex;

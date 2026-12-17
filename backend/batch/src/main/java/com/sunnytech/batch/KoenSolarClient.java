@@ -6,11 +6,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.URI;
-import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -25,6 +23,19 @@ final class KoenSolarClient {
   private final ObjectMapper json =
       new ObjectMapper().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
 
+  static URI requestUri(String day, int page, String key) {
+    return URI.create(
+        ENDPOINT
+            + "?startD="
+            + day
+            + "&endD="
+            + day
+            + "&page="
+            + page
+            + "&size=100&serviceKey="
+            + PublicDataKey.encode(key));
+  }
+
   List<BigDecimal> read(String key, LocalDate date, String plant, String unit, BigDecimal toKwh)
       throws IOException, InterruptedException {
     String day = date.format(DateTimeFormatter.BASIC_ISO_DATE);
@@ -32,17 +43,7 @@ final class KoenSolarClient {
     for (int page = 1; ; page++) {
       if (page > 1000) throw new IOException("KOEN page limit exceeded");
       Thread.sleep(250);
-      URI uri =
-          URI.create(
-              ENDPOINT
-                  + "?startD="
-                  + day
-                  + "&endD="
-                  + day
-                  + "&page="
-                  + page
-                  + "&size=100&serviceKey="
-                  + URLEncoder.encode(key, StandardCharsets.UTF_8));
+      URI uri = requestUri(day, page, key);
       var request =
           HttpRequest.newBuilder(uri)
               .timeout(Duration.ofSeconds(30))

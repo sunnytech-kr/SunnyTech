@@ -151,7 +151,7 @@ public class ValuationService {
                 0,
                 "proration",
                 "ACTIVE_CALENDAR_DAYS"));
-    long forecastId = persistForecast(p.id(), asOf, result, assumptions);
+    long forecastId = persistForecast(p, asOf, result, assumptions);
     var key = new GeneratedId();
     mapper.insertValuation(
         key,
@@ -197,7 +197,9 @@ public class ValuationService {
         KoreanTime.fromUtc(now));
   }
 
-  private long persistForecast(long id, OffsetDateTime asOf, Result result, String assumptions) {
+  private long persistForecast(
+      Plant plant, OffsetDateTime asOf, Result result, String assumptions) {
+    long id = plant.id();
     var key = new GeneratedId();
     var models =
         serialize(
@@ -210,7 +212,17 @@ public class ValuationService {
                 3));
     var input =
         serialize(
-            Map.of("plantId", id, "asOf", asOf, "forecast", result, "assumptions", assumptions));
+            Map.of(
+                "plantId",
+                id,
+                "plantUpdatedAt",
+                plant.updated(),
+                "asOf",
+                asOf,
+                "forecast",
+                result,
+                "assumptions",
+                assumptions));
     mapper.insertForecast(
         key,
         new Prediction(
