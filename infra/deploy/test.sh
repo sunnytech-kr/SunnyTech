@@ -46,3 +46,35 @@ grep -q "batch@$digest" "$conf/batch-image.env"
 run healthy ai
 grep -qx "AI_DIGEST=$digest" "$conf/ai.env"
 echo 'Deployment smoke tests passed'
+
+# Exercise the runner separately, without contacting AWS.
+cat > "$root/bin/aws-fake" <<'MOCK'
+#!/usr/bin/env bash
+echo "$1 $2" >> "$root/aws-calls"
+case "$2" in
+  describe-stacks) echo '[{"OutputKey":"AiInstance","OutputValue":"i-ai"},{"OutputKey":"AppInstance","OutputValue":"i-app"}]' ;;
+  describe-instances) echo stopped ;;
+  send-command) [[ $* == *SunnyTech-DeployApp* ]] || exit 1; echo example ;;
+  get-command-invocation) echo "$result" ;;
+  put-parameter|delete-parameter) ;;
+  *) exit 1 ;;
+esac
+MOCK
+chmod +x "$root/bin/aws-fake"
+ln -sf aws-fake "$root/bin/aws"
+ln -s mock "$root/bin/sleep"
+export GITHUB_ACTOR=example GH_TOKEN=dummy GITHUB_STEP_SUMMARY="$root/summary"
+export AI=$digest API=$digest BATCH=$digest
+for result in Success Failed; do
+  export result
+  : > "$root/aws-calls"
+  if bash release.sh > "$root/runner-log" 2>&1; then
+    [[ $result == Success ]]
+  else
+    [[ $result == Failed ]]
+  fi
+  grep -q 'AI skipped' "$root/summary"
+  [[ $(grep -c 'ssm send-command' "$root/aws-calls") == 1 ]]
+  [[ $(tail -1 "$root/aws-calls") == 'ssm delete-parameter' ]]
+done
+echo 'Release and credential cleanup tests passed'
