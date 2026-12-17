@@ -1,5 +1,7 @@
 package com.sunnytech.api.plantadmin.dto;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 public record PlantAdminListResponse(
@@ -18,5 +20,12 @@ public record PlantAdminListResponse(
       Long totalUnits,
       Long availableUnits,
       Long unitPriceKrw,
-      String status) {}
+      String status,
+      BigDecimal capacityKw,
+      BigDecimal recWeight,
+      Long monthlyOperatingCostKrw,
+      BigDecimal discountRatePct,
+      LocalDate operationStartDate,
+      LocalDate operationEndDate,
+      Long targetInitialPriceKrw) {}
 }

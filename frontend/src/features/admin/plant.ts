@@ -1,3 +1,4 @@
+import type { Terms } from "./terms";
 import { api, ApiError } from "@/shared/api/client";
 import { kst, won, shares, percent } from "@/shared/format";
 
@@ -123,7 +124,7 @@ export async function operate(
 const messages: Record<string, string> = {
   DUPLICATE_PLANT: "같은 원천 코드와 설비 ID가 이미 등록되어 있습니다.",
   ALREADY_ISSUED:
-    "이미 발행된 발전소입니다. 운영비 수정, 삭제 및 재발행이 제한됩니다.",
+    "이미 발행된 발전소입니다. 발행 조건 수정, 삭제 및 재발행이 제한됩니다.",
   PLANT_HAS_DEPENDENCIES: "관련 기록이 남아 있어 삭제할 수 없습니다.",
   PLANT_NOT_FOUND: "발전소 ID를 확인하세요.",
   INVALID_CSRF_TOKEN:
@@ -131,7 +132,8 @@ const messages: Record<string, string> = {
   INVALID_PLANT_VALUE: "발행 수량 또는 단가가 유효하지 않습니다.",
   VALUATION_IN_PROGRESS: "평가가 진행 중입니다.",
   VALUATION_DATA_INCOMPLETE: "평가에 필요한 실적과 가격 자료가 부족합니다.",
-  VALUATION_UNAVAILABLE: "DCF 평가와 12개월 예측 자료를 확인하세요.",
+  VALUATION_UNAVAILABLE:
+    "현재 조건으로 DCF 평가를 다시 실행하고 12개월 예측 자료를 확인하세요.",
   FORECAST_UNAVAILABLE: "발전량 예측을 불러올 수 없습니다.",
   VALUATION_FAILED: "평가에 실패했습니다.",
   TRADING_SUSPENDED: "발행 여부와 현재 거래 상태를 확인하세요.",
@@ -153,7 +155,7 @@ export const statusLabels = {
   SUSPENDED: "거래 중단",
   CLOSED: "운영 종료",
 };
-export type AdminPlant = {
+export type AdminPlant = Terms & {
   plantId: number;
   name: string;
   issued: boolean;

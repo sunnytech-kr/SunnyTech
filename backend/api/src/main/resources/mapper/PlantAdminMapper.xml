@@ -17,7 +17,11 @@
         SELECT p.id AS plantId, p.name, (p.issued_at IS NOT NULL) AS issued,
                CASE WHEN p.issued_at IS NOT NULL THEN p.total_issued_units END AS totalUnits,
                h.quantity AS availableUnits, pp.unit_price_krw AS unitPriceKrw,
-               <include refid="com.sunnytech.api.plant.repository.PlantListMapper.effectiveStatus"/> AS status
+               <include refid="com.sunnytech.api.plant.repository.PlantListMapper.effectiveStatus"/> AS status,
+               p.capacity_kw AS capacityKw, p.rec_weight AS recWeight,
+               p.monthly_cost_krw AS monthlyOperatingCostKrw, p.discount_rate_pct AS discountRatePct,
+               p.operation_start_date AS operationStartDate, p.operation_end_date AS operationEndDate,
+               p.target_initial_price_krw AS targetInitialPriceKrw
         FROM plant p
         LEFT JOIN plant_price pp ON p.issued_at IS NOT NULL
             AND pp.plant_id = p.id AND pp.version = p.current_version
@@ -38,7 +42,9 @@
                 #{p.discountRatePct}, #{now}, #{now})
     </insert>
     <select id="lock" resultType="com.sunnytech.api.plantadmin.repository.PlantAdminMapper$State">
-        SELECT id, issued_at, current_version, total_issued_units, description, monthly_cost_krw
+        SELECT id, issued_at, current_version, total_issued_units, description, monthly_cost_krw, updated_at,
+               capacity_kw, rec_weight, discount_rate_pct, operation_start_date, operation_end_date,
+               target_initial_price_krw
         FROM plant WHERE id = #{id} FOR UPDATE
     </select>
     <update id="update">
@@ -48,9 +54,19 @@
             <if test="p.hasDescription">description = #{p.description},</if>
             <if test="p.region != null">region = #{p.region},</if>
             <if test="p.monthlyOperatingCostKrw != null">monthly_cost_krw = #{p.monthlyOperatingCostKrw},</if>
+            <if test="p.capacityKw != null">capacity_kw = #{p.capacityKw},</if>
+            <if test="p.recWeight != null">rec_weight = #{p.recWeight},</if>
+            <if test="p.discountRatePct != null">discount_rate_pct = #{p.discountRatePct},</if>
+            <if test="p.operationStartDate != null">operation_start_date = #{p.operationStartDate},</if>
+            <if test="p.operationEndDate != null">operation_end_date = #{p.operationEndDate},</if>
+            <if test="p.targetInitialPriceKrw != null">target_initial_price_krw = #{p.targetInitialPriceKrw},</if>
             updated_at = #{now}
         </set>
         WHERE id = #{id}
+    </update>
+    <update id="supersedeValuations">
+        UPDATE valuation SET valuation_status = 'SUPERSEDED'
+        WHERE plant_id = #{id} AND valuation_status = 'SUCCESS'
     </update>
     <delete id="delete">
         DELETE FROM plant WHERE id = #{id} AND issued_at IS NULL

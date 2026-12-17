@@ -179,7 +179,16 @@ AND discount_rate_pct=8 AND rec_weight=1.25 AND capacity_kw=100.375
     db.update("UPDATE plant SET issued_at=CURRENT_TIMESTAMP WHERE id=?", id);
     for (String field :
         java.util.List.of(
-            "monthlyOperatingCostKrw", "totalIssuedUnits", "marketRegion", "externalId")) {
+            "capacityKw",
+            "recWeight",
+            "discountRatePct",
+            "operationStartDate",
+            "operationEndDate",
+            "targetInitialPriceKrw",
+            "monthlyOperatingCostKrw",
+            "totalIssuedUnits",
+            "marketRegion",
+            "externalId")) {
       mvc.perform(
               admin(
                   patch(ITEM, id),
@@ -195,6 +204,40 @@ AND discount_rate_pct=8 AND rec_weight=1.25 AND capacity_kw=100.375
     mvc.perform(authenticate(delete(ITEM, id), "ADMIN"))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("ALREADY_ISSUED"));
+  }
+
+  @Test
+  void validatesDraftTermsAgainstLockedDates() throws Exception {
+    long id = register();
+    for (var body :
+        java.util.List.of(
+            json.createObjectNode().put("operationStartDate", "2046-11-01"),
+            json.createObjectNode().put("operationEndDate", "2026-10-31"),
+            json.createObjectNode().put("capacityKw", 0),
+            json.createObjectNode().put("recWeight", 0.0000001),
+            json.createObjectNode().putNull("discountRatePct"),
+            json.createObjectNode().put("targetInitialPriceKrw", 0))) {
+      mvc.perform(admin(patch(ITEM, id), body)).andExpect(status().isBadRequest());
+    }
+    var terms =
+        json.createObjectNode()
+            .put("operationStartDate", "2047-01-01")
+            .put("operationEndDate", "2050-02-01")
+            .put("capacityKw", 123.45)
+            .put("recWeight", 0)
+            .put("discountRatePct", 0)
+            .put("targetInitialPriceKrw", 20000);
+    mvc.perform(admin(patch(ITEM, id), terms))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.monthlyOperatingCostKrw").value(300000));
+    assertThat(
+            db.queryForObject(
+                "SELECT COUNT(*) FROM plant WHERE id=? AND operation_start_date='2047-01-01' AND"
+                    + " operation_end_date='2050-02-01' AND capacity_kw=123.45 AND rec_weight=0 AND"
+                    + " discount_rate_pct=0 AND target_initial_price_krw=20000",
+                Integer.class,
+                id))
+        .isOne();
   }
 
   @Test

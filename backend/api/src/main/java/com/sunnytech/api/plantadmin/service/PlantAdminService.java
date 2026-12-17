@@ -8,6 +8,7 @@ import com.sunnytech.api.global.time.KoreanTime;
 import com.sunnytech.api.plantadmin.dto.PlantAdminListResponse;
 import com.sunnytech.api.plantadmin.dto.PlantAdminResponse.Created;
 import com.sunnytech.api.plantadmin.dto.PlantAdminResponse.Updated;
+import com.sunnytech.api.plantadmin.dto.PlantPatch;
 import com.sunnytech.api.plantadmin.repository.PlantAdminMapper;
 import com.sunnytech.api.plantadmin.repository.PlantAdminMapper.State;
 import java.time.Clock;
@@ -70,8 +71,11 @@ public class PlantAdminService {
 
   public Updated update(long id, JsonNode body) {
     var state = lock(id);
-    var patch = PlantInput.patch(body, issued(state));
+    var patch = PlantInput.patch(body, issued(state), state);
+    // Valuation publication compares updatedAt under this same lock, even for equal clock ticks.
     var now = nowUtc();
+    if (!now.isAfter(state.updatedAt())) now = state.updatedAt().plus(1, ChronoUnit.MICROS);
+    if (termsChanged(patch, state)) mapper.supersedeValuations(id);
     mapper.update(id, patch, now);
     return new Updated(
         id,
@@ -80,6 +84,20 @@ public class PlantAdminService {
             ? patch.monthlyOperatingCostKrw()
             : state.monthlyCost(),
         KoreanTime.fromUtc(now));
+  }
+
+  private static boolean termsChanged(PlantPatch p, State s) {
+    return changed(p.capacityKw(), s.capacityKw())
+        || changed(p.recWeight(), s.recWeight())
+        || changed(p.monthlyOperatingCostKrw(), s.monthlyCost())
+        || changed(p.discountRatePct(), s.discountRatePct())
+        || changed(p.operationStartDate(), s.operationStartDate())
+        || changed(p.operationEndDate(), s.operationEndDate())
+        || changed(p.targetInitialPriceKrw(), s.targetInitialPriceKrw());
+  }
+
+  private static <T extends Comparable<? super T>> boolean changed(T next, T previous) {
+    return next != null && (previous == null || next.compareTo(previous) != 0);
   }
 
   public void delete(long id) {

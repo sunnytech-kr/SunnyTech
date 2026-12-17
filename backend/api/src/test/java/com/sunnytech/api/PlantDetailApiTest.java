@@ -27,7 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
     scripts = "/db/read-api-schema.sql",
     statements = {
       "ALTER TABLE plant ADD COLUMN admin_trading_status VARCHAR(32)",
-      "ALTER TABLE plant ADD COLUMN updated_at DATETIME(6)"
+      "ALTER TABLE plant ADD COLUMN discount_rate_pct DECIMAL(12,6)",
+      "ALTER TABLE plant ADD COLUMN target_initial_price_krw BIGINT",
+      "ALTER TABLE plant ADD COLUMN updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)"
     },
     executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 @Transactional
