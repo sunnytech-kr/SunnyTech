@@ -103,6 +103,23 @@ class ForecastServiceTest {
   }
 
   @Test
+  void lunarNewYearMayBeAbsentButCannotReplaceARealSession() {
+    loadTradingDays();
+    db.update("UPDATE generation_hourly SET hour_at=DATEADD('YEAR',1,hour_at)");
+    db.update("UPDATE smp_hourly SET hour_at=DATEADD('YEAR',1,hour_at)");
+    db.update("UPDATE rec_daily SET trade_date=DATEADD('DAY',364,trade_date)");
+    db.update("DELETE FROM rec_daily WHERE trade_date='2026-02-17'");
+    var cutoff = CUTOFF.plusMonths(1);
+    assertThat(service.history(1, cutoff)).hasSize(1);
+    db.update(
+        "INSERT INTO rec_daily VALUES"
+            + " ('NATIONAL','2026-02-17',NULL,0,'COMPLETE','2026-03-01',NULL)");
+    assertThat(service.history(1, cutoff)).hasSize(1);
+    db.update("DELETE FROM rec_daily WHERE trade_date='2026-02-19'");
+    assertThat(service.history(1, cutoff)).isEmpty();
+  }
+
+  @Test
   void forecastsFromAllEightTradingDaysWithVolumeWeightedRec() {
     loadTradingDays();
     service.forecast(1, CUTOFF, START, 1);
