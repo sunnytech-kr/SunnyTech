@@ -32,6 +32,25 @@
         LIMIT 1
     </select>
 
+    <select id="forecastMonths" resultType="com.sunnytech.api.forecast.MonthlyIncome">
+        SELECT m.generation_kwh, m.smp_price_krw_per_kwh, m.rec_price_krw,
+               p.rec_weight, p.monthly_cost_krw
+        FROM valuation v
+        JOIN plant p ON p.id = v.plant_id
+        JOIN forecast f ON f.id = v.forecast_id AND f.plant_id = v.plant_id
+        JOIN forecast_month m ON m.forecast_id = f.id
+        WHERE v.id = #{valuationId} AND v.annual_dividend_per_unit_krw IS NULL
+          AND p.rec_weight IS NOT NULL AND p.monthly_cost_krw IS NOT NULL
+          AND m.target_month >= f.start_month
+          AND m.target_month &lt; TIMESTAMPADD(MONTH, 12, f.start_month)
+          AND DAYOFMONTH(m.target_month) = 1
+    </select>
+
+    <update id="saveDividend">
+        UPDATE valuation SET annual_dividend_per_unit_krw = #{annual}
+        WHERE id = #{valuationId} AND annual_dividend_per_unit_krw IS NULL
+    </update>
+
     <insert id="insertAccount" useGeneratedKeys="true" keyProperty="key.id" keyColumn="id">
         INSERT INTO account (plant_id, kind, initial_cash_krw, balance_krw, created_at, updated_at)
         VALUES (#{plantId}, #{kind}, #{balance}, #{balance}, #{now}, #{now})

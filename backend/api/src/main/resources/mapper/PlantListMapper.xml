@@ -9,12 +9,20 @@
              ELSE pp.trading_status END
     </sql>
     <sql id="annualYield">
-        ROUND(CAST(v.annual_dividend_per_unit_krw AS DECIMAL(38,12)) * 100 / NULLIF(pp.unit_price_krw, 0), 8)
+        ROUND(CAST(latest.annual_dividend_per_unit_krw AS DECIMAL(38,12)) * 100 / NULLIF(pp.unit_price_krw, 0), 8)
+    </sql>
+    <sql id="latestDividend">
+        LEFT JOIN valuation latest ON latest.plant_id = p.id AND latest.id = (
+            SELECT x.id FROM valuation x
+             WHERE x.plant_id = p.id AND x.valuation_status = 'SUCCESS'
+             ORDER BY x.valued_at DESC, x.id DESC LIMIT 1
+        )
     </sql>
     <sql id="published">
         FROM plant p
         JOIN plant_price pp ON pp.plant_id = p.id AND pp.version = p.current_version
         LEFT JOIN valuation v ON v.plant_id = p.id AND v.id = pp.valuation_id
+        <include refid="latestDividend"/>
     </sql>
     <sql id="filters">
         WHERE p.issued_at &lt;= #{now} AND pp.trading_status IN ('ACTIVE','SUSPENDED','CLOSED')
@@ -39,7 +47,7 @@
         ORDER BY
         <choose>
             <when test="sortBy == 'PRICE'">pp.unit_price_krw</when>
-            <when test="sortBy == 'DIVIDEND_YIELD'">CASE WHEN v.annual_dividend_per_unit_krw IS NULL THEN 1 ELSE 0 END, annualYield</when>
+            <when test="sortBy == 'DIVIDEND_YIELD'">CASE WHEN latest.annual_dividend_per_unit_krw IS NULL THEN 1 ELSE 0 END, annualYield</when>
             <otherwise>p.name</otherwise>
         </choose>
         <if test="descending">DESC</if>, p.id
