@@ -18,6 +18,7 @@ public interface ForecastHistoryMapper {
       BigDecimal turnover,
       BigDecimal volume,
       int recDays,
+      int scheduledRecDays,
       int invalidDays) {}
 
   List<Total> totals(
