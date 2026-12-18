@@ -14,8 +14,10 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -90,19 +92,39 @@ public class ForecastService {
         .truncatedTo(ChronoUnit.MICROS);
   }
 
+  // KPX market rules 11.1.6. Only closures on Tuesdays and Thursdays affect coverage.
+  private static final Set<LocalDate> REC_CLOSURES =
+      Set.of(
+          LocalDate.of(2024, 6, 6),
+          LocalDate.of(2024, 8, 15),
+          LocalDate.of(2024, 9, 17),
+          LocalDate.of(2024, 10, 1),
+          LocalDate.of(2024, 10, 3),
+          LocalDate.of(2025, 1, 28),
+          LocalDate.of(2025, 1, 30),
+          LocalDate.of(2025, 5, 1),
+          LocalDate.of(2025, 5, 6),
+          LocalDate.of(2025, 6, 3),
+          LocalDate.of(2025, 10, 7),
+          LocalDate.of(2025, 10, 9),
+          LocalDate.of(2025, 12, 25),
+          LocalDate.of(2026, 1, 1),
+          LocalDate.of(2026, 2, 17),
+          LocalDate.of(2026, 5, 5),
+          LocalDate.of(2026, 9, 24));
+
   private static boolean hasRecCoverage(YearMonth month, ForecastHistoryMapper.Total total) {
     if (total.recDays() == month.lengthOfMonth()) return true;
-    // Only accept a trading-day series when every scheduled session is accounted for.
-    // A missing public holiday still needs an explicit zero-volume closure record.
-    if (total.recDays() != total.scheduledRecDays()) return false;
-    long expected =
-        month
-            .atDay(1)
-            .datesUntil(month.plusMonths(1).atDay(1))
-            .map(LocalDate::getDayOfWeek)
-            .filter(day -> day == DayOfWeek.TUESDAY || day == DayOfWeek.THURSDAY)
-            .count();
-    return total.scheduledRecDays() == expected;
+    if (total.recDates() == null) return false;
+    var observed = new HashSet<Integer>();
+    for (String day : total.recDates().split(",")) observed.add(Integer.parseInt(day));
+    for (int day = 1; day <= month.lengthOfMonth(); day++) {
+      LocalDate date = month.atDay(day);
+      DayOfWeek weekday = date.getDayOfWeek();
+      if (weekday != DayOfWeek.TUESDAY && weekday != DayOfWeek.THURSDAY) continue;
+      if (!observed.remove(day) && !REC_CLOSURES.contains(date)) return false;
+    }
+    return observed.isEmpty();
   }
 
   private History inputs(long plantId, OffsetDateTime cutoff) {
