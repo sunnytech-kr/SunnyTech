@@ -128,6 +128,21 @@ class PlantIssuanceIntegrationTest {
   }
 
   @Test
+  void savesOneUnitDividendAfterRoundingEachMonthAndClampingLosses() throws Exception {
+    seed(21, 30L, 100L);
+    db.update("UPDATE plant SET rec_weight=1.5, monthly_cost_krw=4 WHERE id=21");
+    db.update(
+        "UPDATE forecast_month SET generation_kwh=2, smp_price_krw_per_kwh=4, rec_price_krw=1000"
+            + " WHERE forecast_id=21 AND target_month > DATE '2026-01-01'");
+
+    mvc.perform(authenticatedPost(21, "ADMIN")).andExpect(status().isCreated());
+
+    // January pays zero. The other eleven months pay floor((8 + 3 - 4) / 3) each.
+    assertThat(scalar("SELECT annual_dividend_per_unit_krw FROM valuation WHERE id=21"))
+        .isEqualTo(22);
+  }
+
+  @Test
   void enforcesAuthenticationAndAdministratorRole() throws Exception {
     mvc.perform(post(PATH, 10)).andExpect(status().isUnauthorized());
     mvc.perform(authenticatedPost(10, "USER"))

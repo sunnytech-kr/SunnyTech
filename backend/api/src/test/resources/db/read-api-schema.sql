@@ -33,7 +33,9 @@ CREATE TABLE IF NOT EXISTS valuation (
     id BIGINT PRIMARY KEY,
     plant_id BIGINT,
     forecast_id BIGINT,
-    annual_dividend_per_unit_krw BIGINT
+    annual_dividend_per_unit_krw BIGINT,
+    valuation_status VARCHAR(32) DEFAULT 'SUCCESS',
+    valued_at DATETIME(6) DEFAULT '2025-01-01'
 );
 
 CREATE TABLE IF NOT EXISTS forecast (

@@ -37,7 +37,9 @@ class PlantListApiTest {
         "INSERT INTO plant_price(plant_id,version,valuation_id,unit_price_krw,trading_status)"
             + " VALUES"
             + " (1,'v1',9,99999,'CLOSED'),(1,'v2',1,10000,'ACTIVE'),(2,'v1',2,20000,'SUSPENDED'),(3,'v1',3,500,'ACTIVE')");
-    db.update("INSERT INTO valuation VALUES (1,1,1,980,'LOW')");
+    db.update(
+        "INSERT INTO valuation(id,plant_id,forecast_id,annual_dividend_per_unit_krw,risk_level)"
+            + " VALUES (1,1,1,980,'LOW')");
     db.update("INSERT INTO forecast VALUES (1,1,'2025-01-01 16:00:00')");
     db.update("INSERT INTO account VALUES (1,1,'TRADING'),(2,1,'PERSONAL')");
     db.update("INSERT INTO holding VALUES (1,1,50),(2,1,150)");
@@ -53,6 +55,25 @@ class PlantListApiTest {
         .andExpect(jsonPath("$.items[0].capacityKw").value(100.375))
         .andExpect(jsonPath("$.items[0].expectedAnnualDividendYieldPct").value(9.8))
         .andExpect(jsonPath("$.items[0].dataAsOf").value("2025-01-02"));
+  }
+
+  @Test
+  void latestSuccessfulDividendDrivesDisplayFilterAndOrderWithoutPriceChange() throws Exception {
+    db.update(
+        """
+        INSERT INTO valuation(id,plant_id,annual_dividend_per_unit_krw,valuation_status,valued_at)
+        VALUES (2,2,2200,'SUCCESS','2025-02-01'), (3,1,1200,'SUCCESS','2025-03-01'),
+               (4,1,500,'SUCCESS','2025-02-01'), (5,1,2000,'FAILED','2025-04-01')
+        """);
+    mvc.perform(get("/api/v1/plants?sortBy=DIVIDEND_YIELD&sortDirection=DESC"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[0].plantId").value(1))
+        .andExpect(jsonPath("$.items[0].expectedAnnualDividendYieldPct").value(12.0))
+        .andExpect(jsonPath("$.items[1].expectedAnnualDividendYieldPct").value(11.0));
+    mvc.perform(get("/api/v1/plants?minDividendYieldPct=12&riskLevel=LOW"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.items[0].plantId").value(1));
   }
 
   @Test

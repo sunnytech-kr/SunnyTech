@@ -6,6 +6,7 @@ import com.sunnytech.api.analysis.dto.AnalysisResponse;
 import com.sunnytech.api.analysis.repository.AnalysisMapper;
 import com.sunnytech.api.analysis.repository.AnalysisMapper.Row;
 import com.sunnytech.api.forecast.AiClient;
+import com.sunnytech.api.forecast.MonthlyIncome;
 import com.sunnytech.api.global.exception.BusinessException;
 import com.sunnytech.api.global.exception.ErrorCode;
 import com.sunnytech.api.global.time.KoreanTime;
@@ -153,18 +154,14 @@ public class AnalysisService {
     var net = ZERO;
     var dividend = ZERO;
     for (Row row : rows) {
-      var power = row.generation().multiply(row.smp());
-      var certificates =
-          row.generation().movePointLeft(3).multiply(row.weight()).multiply(row.rec());
-      var distributable = power.add(certificates).subtract(row.cost()).max(ZERO);
+      var income =
+          new MonthlyIncome(row.generation(), row.smp(), row.rec(), row.weight(), row.cost());
       generation = generation.add(row.generation());
-      smp = smp.add(power);
-      rec = rec.add(certificates);
+      smp = smp.add(income.powerRevenue());
+      rec = rec.add(income.certificateRevenue());
       cost = cost.add(row.cost());
-      net = net.add(distributable);
-      // Round each month's account share only after multiplying by the entire requested position.
-      dividend =
-          dividend.add(distributable.multiply(units).divide(row.issued(), 0, RoundingMode.DOWN));
+      net = net.add(income.distributable());
+      dividend = dividend.add(income.dividend(row.issued(), units));
     }
     return new Estimate(
         generation,

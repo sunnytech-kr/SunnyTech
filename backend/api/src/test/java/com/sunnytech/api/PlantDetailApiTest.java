@@ -53,7 +53,9 @@ class PlantDetailApiTest {
           (1, 'v11', 11, 9000, 'CLOSED', '2020-12-01', NULL),
           (1, 'v12', 12, 10000, 'ACTIVE', '2020-12-01', '2099-12-02')
         """);
-    db.update("INSERT INTO valuation VALUES (11,1,11,9999), (12,1,12,980)");
+    db.update(
+        "INSERT INTO valuation(id,plant_id,forecast_id,annual_dividend_per_unit_krw)"
+            + " VALUES (11,1,11,9999), (12,1,12,980)");
     db.update("INSERT INTO forecast VALUES (11,1,'2026-09-30'), (12,1,'2026-08-30T15:00:00')");
     db.update("INSERT INTO account VALUES (1,1,'TRADING'), (2,1,'DIVIDEND'), (3,NULL,'USER')");
     db.update("INSERT INTO holding VALUES (1,1,15000), (2,1,200), (3,1,4800)");
@@ -153,6 +155,17 @@ class PlantDetailApiTest {
         .andExpect(jsonPath("$.dataAsOf").value(nullValue()))
         .andExpect(jsonPath("$.buyable").value(false))
         .andExpect(jsonPath("$.redeemable").value(false));
+  }
+
+  @Test
+  void latestSuccessfulDividendUsesCurrentUnitPrice() throws Exception {
+    db.update(
+        "INSERT INTO valuation(id,plant_id,annual_dividend_per_unit_krw,valued_at) VALUES"
+            + " (13,1,1234,'2025-02-01')");
+    mvc.perform(get("/api/v1/plants/1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.priceVersion").value("v12"))
+        .andExpect(jsonPath("$.expectedAnnualDividendYieldPct").value(12.34));
   }
 
   @Test

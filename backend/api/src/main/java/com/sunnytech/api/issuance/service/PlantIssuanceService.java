@@ -5,6 +5,7 @@ import com.sunnytech.api.global.exception.BusinessException;
 import com.sunnytech.api.global.exception.ErrorCode;
 import com.sunnytech.api.issuance.dto.PlantIssuanceResponse;
 import com.sunnytech.api.issuance.repository.PlantIssuanceMapper;
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
@@ -51,6 +52,18 @@ public class PlantIssuanceService {
     long reserve = price * units / 10;
     var issuedAt = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
     var now = issuedAt.toLocalDateTime();
+
+    // Only now is the denominator for the pre-issuance valuation known.
+    var months = issuance.forecastMonths(valuation.id());
+    if (months.size() == 12) {
+      var issued = BigDecimal.valueOf(units);
+      long annual =
+          months.stream()
+              .map(month -> month.dividend(issued, BigDecimal.ONE))
+              .reduce(BigDecimal.ZERO, BigDecimal::add)
+              .longValueExact();
+      issuance.saveDividend(valuation.id(), annual);
+    }
 
     var trading = new GeneratedId();
     var business = new GeneratedId();

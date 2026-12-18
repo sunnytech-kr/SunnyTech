@@ -1,9 +1,11 @@
 package com.sunnytech.api.issuance.repository;
 
+import com.sunnytech.api.forecast.MonthlyIncome;
 import com.sunnytech.api.global.GeneratedId;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -21,6 +23,10 @@ public interface PlantIssuanceMapper {
   Plant lockPlant(@Param("plantId") long plantId);
 
   Valuation findValuation(@Param("plantId") long plantId);
+
+  List<MonthlyIncome> forecastMonths(@Param("valuationId") long valuationId);
+
+  void saveDividend(@Param("valuationId") long valuationId, @Param("annual") long annual);
 
   void insertAccount(
       @Param("key") GeneratedId key,
