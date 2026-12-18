@@ -6,6 +6,7 @@ import com.sunnytech.api.forecast.repository.ForecastHistoryMapper;
 import com.sunnytech.api.global.time.KoreanTime;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
@@ -89,6 +90,21 @@ public class ForecastService {
         .truncatedTo(ChronoUnit.MICROS);
   }
 
+  private static boolean hasRecCoverage(YearMonth month, ForecastHistoryMapper.Total total) {
+    if (total.recDays() == month.lengthOfMonth()) return true;
+    // Only accept a trading-day series when every scheduled session is accounted for.
+    // A missing public holiday still needs an explicit zero-volume closure record.
+    if (total.recDays() != total.scheduledRecDays()) return false;
+    long expected =
+        month
+            .atDay(1)
+            .datesUntil(month.plusMonths(1).atDay(1))
+            .map(LocalDate::getDayOfWeek)
+            .filter(day -> day == DayOfWeek.TUESDAY || day == DayOfWeek.THURSDAY)
+            .count();
+    return total.scheduledRecDays() == expected;
+  }
+
   private History inputs(long plantId, OffsetDateTime cutoff) {
     var end = YearMonth.from(cutoff).atDay(1).atStartOfDay();
     var generation = new ArrayList<Generation>();
@@ -100,7 +116,7 @@ public class ForecastService {
       generation.add(new Generation(month.toString(), total.kwh(), "COMPLETE"));
       if (total.pricedHours() != total.hours()
           || total.kwh().signum() == 0
-          || total.recDays() != month.lengthOfMonth()
+          || !hasRecCoverage(month, total)
           || total.invalidDays() != 0
           || total.volume() == null
           || total.volume().signum() <= 0) continue;
