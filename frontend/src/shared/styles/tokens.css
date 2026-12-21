@@ -1,13 +1,13 @@
 :root {
-  --brand: #00534f;
+  --brand: #125c50;
   --positive: #267d50;
-  --ink: #19191e;
-  --muted: #61616e;
-  --line: #d6e4df;
-  --tint: #eaf4f1;
-  --canvas: #f5f8f6;
+  --ink: #191f28;
+  --muted: #596574;
+  --line: #e4ebed;
+  --tint: #eaf4ef;
+  --canvas: #f2f4f6;
   --surface: #fff;
-  --sun: #ffc53d;
+  --sun: #fbbf55;
   --sun-soft: #fff6db;
   --deep: #183b35;
   --warning: #885c25;
@@ -24,5 +24,5 @@
   --radius-lg: 20px;
   --shadow: 0 4px 16px #102b200f;
   --gutter: clamp(16px, calc(100vw - 366px), 24px);
-  --tab-height: calc(72px + env(safe-area-inset-bottom, 0px));
+  --tab-height: calc(66px + env(safe-area-inset-bottom, 0px));
 }

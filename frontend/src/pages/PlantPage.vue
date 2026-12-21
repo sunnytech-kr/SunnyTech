@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PlantPhoto from "@/shared/ui/PlantPhoto.vue";
 import { computed, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { kst, won } from "@/shared/format";
@@ -68,6 +69,7 @@ function trade(side: "BUY" | "REDEEM") {
     <StState v-else-if="!plant" status="loading" />
     <template v-else>
       <div class="intro">
+        <PlantPhoto v-if="route.name === 'plant'" />
         <h1>{{ plant.name }}</h1>
         <p>
           {{

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PlantPhoto from "@/shared/ui/PlantPhoto.vue";
 import { ChevronRight } from "@lucide/vue";
 import StBadge from "@/shared/ui/StBadge.vue";
 import { computed } from "vue";
@@ -19,6 +20,7 @@ const risk = computed(() => {
 </script>
 <template>
   <RouterLink :to="'/plants/' + item.plantId" class="plant">
+    <PlantPhoto />
     <div class="head">
       <div>
         <small>{{ regionLabel(item.region) }} · 태양광</small>
@@ -89,6 +91,7 @@ h3 {
   flex-shrink: 0;
 }
 .rate strong {
+  color: var(--brand);
   font-size: clamp(24px, 7vw, 32px);
   line-height: 1.25;
   letter-spacing: -0.04em;

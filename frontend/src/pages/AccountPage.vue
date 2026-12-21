@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import symbol from "@/shared/assets/sunnytech-symbol.png";
 import { useRouter } from "vue-router";
 import { useSessionStore } from "@/features/auth/session";
 import { describeError } from "@/features/auth/errors";
@@ -50,7 +51,13 @@ onMounted(loadAccount);
         @retry="loadAccount"
       />
       <template v-else-if="session.member">
-        <StRow label="이메일" :value="session.member.email" />
+        <img
+          class="symbol"
+          :src="symbol"
+          width="52"
+          height="55"
+          alt="SunnyTech"
+        /><StRow label="이메일" :value="session.member.email" />
         <p v-if="logoutError" role="alert">
           로그아웃을 확인하지 못했어요. {{ logoutError }}
         </p>
@@ -64,6 +71,15 @@ onMounted(loadAccount);
         >
       </template>
       <template v-else>
+        <img
+          class="symbol"
+          :src="symbol"
+          width="56"
+          height="60"
+          alt="SunnyTech"
+        />
+        <h2>로그인하고 내 자산을 확인해요</h2>
+        <p class="hint">보유 조각과 배당 내역을 한눈에 볼 수 있어요.</p>
         <StButton
           @click="
             router.push({ name: 'login', query: { redirect: '/account' } })
@@ -100,6 +116,18 @@ section {
   padding: var(--space-4);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
+}
+.symbol {
+  margin: 12px auto;
+}
+h2,
+.hint {
+  text-align: center;
+}
+.hint {
+  font-size: 14px;
+  color: var(--muted);
+  margin-bottom: 16px;
 }
 p[role="alert"] {
   color: var(--danger);
