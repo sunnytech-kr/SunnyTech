@@ -1,0 +1,19 @@
+<configuration>
+  <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+  <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+  <root level="INFO"><appender-ref ref="CONSOLE"/></root>
+  <appender name="SETTLEMENT" class="ch.qos.logback.core.rolling.RollingFileAppender">
+    <file>/settlement/events.json</file>
+    <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+      <fileNamePattern>/settlement/events.json.%d{yyyy-MM-dd}.%i</fileNamePattern>
+      <maxFileSize>10MB</maxFileSize>
+      <maxHistory>3</maxHistory>
+      <totalSizeCap>50MB</totalSizeCap>
+      <cleanHistoryOnStart>true</cleanHistoryOnStart>
+    </rollingPolicy>
+    <encoder><pattern>%msg%n%nopex</pattern></encoder>
+  </appender>
+  <logger name="sunnytech.settlement.events" level="DEBUG" additivity="false">
+    <appender-ref ref="SETTLEMENT"/>
+  </logger>
+</configuration>
