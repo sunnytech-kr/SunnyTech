@@ -44,6 +44,8 @@ services:
       SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/sunnytech?connectionTimeZone=Asia/Seoul"
       SPRING_DATASOURCE_USERNAME: sunnytech
       SPRING_DATASOURCE_PASSWORD: ${LOCAL_DB_PASSWORD:?Run scripts/local-release.sh first}
+      PLANT_PHOTO_S3_BUCKET: ${PLANT_PHOTO_S3_BUCKET:-}
+      PLANT_PHOTO_S3_REGION: ${PLANT_PHOTO_S3_REGION:-}
       AI_SERVICE_URL: http://ai:8000
       AI_SERVICE_TOKEN: ${LOCAL_AI_TOKEN:?Run scripts/local-release.sh first}
       SERVER_FORWARD_HEADERS_STRATEGY: framework

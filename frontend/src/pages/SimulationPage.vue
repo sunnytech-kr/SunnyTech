@@ -134,7 +134,7 @@ function trade() {
     />
     <template v-else>
       <div class="plant-label">
-        <PlantPhoto thumbnail />
+        <PlantPhoto thumbnail :plant-id="Number(id)" />
         <h1>{{ plant.name }}</h1>
       </div>
       <div class="summary" aria-live="polite">

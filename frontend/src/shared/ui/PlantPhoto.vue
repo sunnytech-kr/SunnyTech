@@ -1,11 +1,33 @@
 <script setup lang="ts">
+import { computed, ref, watch } from "vue";
+import { apiBase } from "@/shared/api/client";
 import placeholder from "@/shared/assets/plant-placeholder.jpg";
-defineProps<{ thumbnail?: boolean; src?: string }>();
+const props = defineProps<{
+  thumbnail?: boolean;
+  src?: string;
+  plantId?: number;
+}>();
+const source = computed(
+  () =>
+    props.src ||
+    (props.plantId ? `${apiBase}/plants/${props.plantId}/photo` : ""),
+);
+const failed = ref(false);
+watch(source, () => {
+  failed.value = false;
+});
+const photo = computed(() => (failed.value ? "" : source.value));
 </script>
 <template>
   <span class="plant-photo" :class="{ thumbnail }">
-    <img :src="src || placeholder" alt="" loading="lazy" />
-    <span v-if="!src && !thumbnail">예시 이미지</span>
+    <img
+      :key="source"
+      :src="photo || placeholder"
+      alt=""
+      loading="lazy"
+      @error="failed = true"
+    />
+    <span v-if="!photo && !thumbnail">예시 이미지</span>
   </span>
 </template>
 <style scoped>

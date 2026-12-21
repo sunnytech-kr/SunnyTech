@@ -21,7 +21,7 @@ type Options = {
   signal?: AbortSignal;
   headers?: Record<string, string>;
 };
-const base = (import.meta.env.VITE_API_BASE_URL || "/api/v1").replace(
+export const apiBase = (import.meta.env.VITE_API_BASE_URL || "/api/v1").replace(
   /\/+$/,
   "",
 );
@@ -46,7 +46,7 @@ function failure(status: number, data: unknown) {
 
 async function send(path: string, init: RequestInit): Promise<unknown> {
   try {
-    const response = await fetch(base + path, {
+    const response = await fetch(apiBase + path, {
       ...init,
       credentials: "include",
       cache: "no-store",
@@ -74,10 +74,14 @@ export async function api(
   // Risk and explanation can each wait 10s before the numeric fallback.
   const analysis =
     method === "GET" && /^\/plants\/\d+\/analysis(?:\?|$)/.test(path);
-  const timeout = AbortSignal.timeout(analysis ? 25_000 : 8_000);
+  const binary = body instanceof Blob;
+  const timeout = AbortSignal.timeout(
+    binary ? 60_000 : analysis ? 25_000 : 8_000,
+  );
   const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
   const headers = new Headers(options.headers);
-  if (body !== undefined) headers.set("Content-Type", "application/json");
+  if (body !== undefined && !binary)
+    headers.set("Content-Type", "application/json");
   try {
     // Do not reuse a token across session changes or replay a failed write.
     if (method !== "GET") {
@@ -98,7 +102,7 @@ export async function api(
     return await send(path, {
       method,
       headers,
-      body: JSON.stringify(body),
+      body: binary ? body : JSON.stringify(body),
       signal: combined,
     });
   } catch (error) {

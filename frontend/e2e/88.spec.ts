@@ -24,6 +24,8 @@ for (const width of [360, 390]) {
       await page.route("**/api/v1/**", async (route) => {
         const req = route.request();
         const url = new URL(req.url());
+        if (url.pathname.endsWith("/photo"))
+          return route.fulfill({ status: 204 });
         const path = url.pathname.slice("/api/v1".length);
         if (path === "/members/me")
           return route.fulfill({

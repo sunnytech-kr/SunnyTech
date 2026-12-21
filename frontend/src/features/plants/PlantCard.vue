@@ -20,7 +20,7 @@ const risk = computed(() => {
 </script>
 <template>
   <RouterLink :to="'/plants/' + item.plantId" class="plant">
-    <PlantPhoto />
+    <PlantPhoto :plant-id="item.plantId" />
     <div class="head">
       <div>
         <small>{{ regionLabel(item.region) }} · 태양광</small>

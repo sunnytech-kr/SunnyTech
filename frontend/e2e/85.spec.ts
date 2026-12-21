@@ -1,5 +1,9 @@
 import { fullScreen } from "./screen";
 import { test, expect } from "@playwright/test";
+import { noPlantPhoto } from "./plantPhoto";
+
+test.beforeEach(noPlantPhoto);
+
 for (const width of [360, 390]) {
   test("catalog search and pagination " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 812 });

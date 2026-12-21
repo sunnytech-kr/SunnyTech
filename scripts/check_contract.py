@@ -79,6 +79,8 @@ def collect_examples(spec):
                 for status, response in operation["responses"].items():
                     body = response.get("content", {}).get("application/json")
                     if body is None:
+                        if status == "200" and response.get("content", {}).get("image/jpeg", {}).get("schema") == {"type": "string", "format": "binary"}:
+                            continue
                         if status.startswith("2") and status not in ("204", "205"):
                             raise ValueError("missing success JSON example")
                         continue
@@ -107,7 +109,8 @@ def main():
     if args.examples:
         print(json.dumps(examples, ensure_ascii=False, indent=2))
     else:
-        print(f"Verified {len(examples)} API operations and their request/response examples")
+        count = sum(len(operations) for operations in spec["paths"].values())
+        print(f"Verified {count} API operations including {len(examples)} with JSON success examples")
 
 
 if __name__ == "__main__":

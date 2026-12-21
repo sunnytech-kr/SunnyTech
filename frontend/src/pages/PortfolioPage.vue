@@ -122,7 +122,7 @@ loadHistory();
             :to="{ name: 'plant', params: { plantId: item.plantId } }"
           >
             <span class="plant-label"
-              ><PlantPhoto thumbnail />
+              ><PlantPhoto thumbnail :plant-id="item.plantId" />
               <h3>{{ item.plantName }}</h3></span
             >
             <ChevronRight :size="20" aria-hidden="true" />
