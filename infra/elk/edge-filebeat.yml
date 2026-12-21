@@ -1,5 +1,13 @@
 filebeat.inputs:
   - type: filestream
+    id: sunny-api-access
+    paths: ["/spring/http.json", "/spring/http.json.*"]
+    message_max_bytes: 1024
+  - type: filestream
+    id: sunny-settlements
+    paths: ["/settlement/events.json", "/settlement/events.json.*"]
+    message_max_bytes: 1024
+  - type: filestream
     id: sunny-edge
     paths: ["/access/access*.log"]
     message_max_bytes: 2048

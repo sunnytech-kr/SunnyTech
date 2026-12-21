@@ -58,6 +58,9 @@ sender() {
   validate "$ELK_PRIVATE_IP"
   docker compose --env-file "${APP_ENV:?absolute path to app env}" -f ../production/app.yaml -f sender.yaml "$@"
 }
+forwarder() {
+  docker compose --env-file .private/client/address -f edge.yaml "$@"
+}
 case ${1:-check} in
   init) init "${2:?ELK private IPv4}" ;;
   receiver)
@@ -66,10 +69,12 @@ case ${1:-check} in
     openssl verify -CAfile .private/server/ca.crt -verify_ip "$ip" .private/server/beats.crt
     receiver up -d ;;
   sender)
-    openssl verify -CAfile .private/client/sender-ca.crt -purpose sslclient .private/client/client.crt
-    sender run --rm --no-deps filebeat filebeat test config -c /etc/filebeat.yml
-    sender run --rm --no-deps filebeat filebeat test output -c /etc/filebeat.yml
-    sender up -d api filebeat ;;
+    install -d -m 0750 -o 10001 -g 0 /var/log/sunnytech/{api,settlement}
+    sender config --quiet
+    forwarder run --rm --no-deps filebeat filebeat test config -c /etc/filebeat.yml
+    forwarder run --rm --no-deps filebeat filebeat test output -c /etc/filebeat.yml
+    forwarder up -d filebeat
+    sender up -d --no-deps --wait api ;;
   check)
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
@@ -99,7 +104,18 @@ import json,sys
 s=json.load(sys.stdin)["services"]
 assert "filebeat" not in s["api"].get("depends_on",{})
 assert s["api"]["environment"]["SUNNYTECH_OBSERVABILITY_FILE"]=="/access/http.json"
-assert any(v["target"]=="/access" and v["read_only"] for v in s["filebeat"]["volumes"])
+assert not s["api"].get("ports")
+assert s["api"]["environment"]["SUNNYTECH_OBSERVABILITY_TRUSTEDGE"]=="true"
+assert any(v["target"]=="/access" and v["source"]=="/var/log/sunnytech/api" for v in s["api"]["volumes"])
+'
+    forwarder config --format json | python3 -c '
+import json,sys
+mounts={v["target"]:v for v in json.load(sys.stdin)["services"]["filebeat"]["volumes"]}
+for path in ("/access","/spring","/settlement"):
+    assert mounts[path]["read_only"] and mounts[path]["type"]=="bind"
+assert mounts["/access"]["source"].endswith("/sunny-logs")
+assert mounts["/spring"]["source"]=="/var/log/sunnytech/api"
+assert mounts["/settlement"]["source"]=="/var/log/sunnytech/settlement"
 '
     echo 'PASS: receiver, sender, TLS and mounts' ;;
   *) echo 'usage: elk-prod.sh check | init PRIVATE_IP | receiver | sender' >&2; exit 2 ;;

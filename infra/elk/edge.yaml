@@ -15,6 +15,16 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: /var/log/sunnytech/api
+        target: /spring
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: /var/log/sunnytech/settlement
+        target: /settlement
+        read_only: true
+        bind: {create_host_path: false}
       - registry:/usr/share/filebeat/data
       - ./edge-filebeat.yml:/etc/filebeat.yml:ro
       - ./.private/client/ca.crt:/tls/ca.crt:ro

@@ -1,36 +1,12 @@
-# Overlay on infra/production/app.yaml. Paths resolve from infra/production.
+# Overlay on infra/production/app.yaml. Only Caddy may reach the API.
 services:
   api:
     environment:
       SUNNYTECH_OBSERVABILITY_FILE: /access/http.json
-    volumes: [access:/access]
-    depends_on:
-      access-init: {condition: service_completed_successfully}
-  access-init:
-    image: busybox:1.37
-    network_mode: none
-    command: ["sh", "-ec", "chown 10001:0 /access && chmod 750 /access"]
-    volumes: [access:/access]
-  filebeat:
-    image: docker.elastic.co/beats/filebeat:8.19.26
-    user: "1000:0"
-    restart: unless-stopped
-    mem_limit: 256m
-    command: ["filebeat", "-e", "-c", "/etc/filebeat.yml"]
-    environment:
-      ELK_PRIVATE_IP: ${ELK_PRIVATE_IP:?}
-    depends_on:
-      access-init: {condition: service_completed_successfully}
+      SUNNYTECH_OBSERVABILITY_TRUSTEDGE: "true"
     volumes:
-      - access:/access:ro
-      - registry:/usr/share/filebeat/data
-      - ../elk/filebeat.yml:/etc/filebeat.yml:ro
-      - ../elk/.private/client/ca.crt:/tls/ca.crt:ro
-      - ../elk/.private/client/client.key:/tls/client.key:ro
-      - ../elk/.private/client/client.crt:/tls/client.crt:ro
-    logging:
-      driver: local
-      options: {max-size: 10m, max-file: "3"}
-volumes:
-  access:
-  registry:
+      - type: bind
+        source: /var/log/sunnytech/api
+        target: /access
+        bind:
+          create_host_path: false
