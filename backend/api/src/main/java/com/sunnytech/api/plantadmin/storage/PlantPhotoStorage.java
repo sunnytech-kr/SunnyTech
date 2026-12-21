@@ -1,13 +1,20 @@
 package com.sunnytech.api.plantadmin.storage;
 
 import jakarta.annotation.PreDestroy;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.security.GeneralSecurityException;
+import java.security.KeyStore;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.TrustManagerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.http.apache.ApacheHttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
@@ -37,14 +44,32 @@ public class PlantPhotoStorage {
     prefix = "https://" + this.bucket + ".s3." + this.region + ".amazonaws.com/";
   }
 
-  private synchronized S3Client client() {
+  // Production overrides the JVM trust store for RDS and AI. Only S3 uses the JDK public roots.
+  static TrustManager[] publicRoots(Path cacerts) {
+    try {
+      KeyStore store = KeyStore.getInstance(cacerts.toFile(), (char[]) null);
+      if (store.size() == 0) throw new IllegalStateException("Empty JDK trust store for S3");
+      TrustManagerFactory factory =
+          TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+      factory.init(store);
+      return factory.getTrustManagers();
+    } catch (GeneralSecurityException | IOException | IllegalArgumentException e) {
+      throw new IllegalStateException("Cannot load JDK trust store for S3", e);
+    }
+  }
+
+  synchronized S3Client client() {
     if (bucket.isEmpty() || region.isEmpty()) {
       throw new IllegalStateException("Plant photo storage is not configured");
     }
     if (client == null) {
+      TrustManager[] roots =
+          publicRoots(Path.of(System.getProperty("java.home"), "lib", "security", "cacerts"));
       client =
           S3Client.builder()
               .region(Region.of(region))
+              .httpClientBuilder(
+                  ApacheHttpClient.builder().tlsTrustManagersProvider(() -> roots.clone()))
               .overrideConfiguration(c -> c.apiCallTimeout(Duration.ofSeconds(20)))
               .build();
     }
