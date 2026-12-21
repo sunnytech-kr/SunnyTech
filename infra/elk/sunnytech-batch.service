@@ -1,0 +1,19 @@
+[Unit]
+Description=SunnyTech import and settlement queue workers
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/sunnytech/batch-image.env
+ExecStartPre=/bin/sh /etc/sunnytech/check-tls.sh
+ExecStart=/usr/bin/docker run --rm --pull=never --name sunnytech-batch \
+  --env LOGGING_CONFIG=file:/settlement.xml \
+  --mount type=bind,src=/opt/sunnytech/elk/settlement.xml,dst=/settlement.xml,readonly \
+  --mount type=bind,src=/var/log/sunnytech/settlement,dst=/settlement \
+  --env-file /etc/sunnytech/batch.env \
+  --mount type=bind,src=/etc/sunnytech/rds.p12,dst=/app/rds.p12,readonly \
+  --mount type=bind,src=/srv/sunnytech/imports,dst=/srv/imports,readonly \
+  ${BATCH_IMAGE} --imports.run.enabled=true --settlement.run.enabled=true
+TimeoutStartSec=infinity
