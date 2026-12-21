@@ -30,13 +30,17 @@ const helpId = useId();
 }
 label {
   display: grid;
-  padding: var(--space-2) var(--space-4) var(--space-1);
+  gap: 8px;
+  font-weight: 600;
+}
+input {
+  padding-inline: 16px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  min-height: 76px;
+  border-radius: var(--radius-md);
+  min-height: 56px;
 }
-label:focus-within {
+input:focus {
   outline: 2px solid var(--brand);
   outline-offset: 1px;
 }
@@ -44,18 +48,15 @@ input {
   font: inherit;
   font-size: 16px;
   color: var(--ink);
-  background: transparent;
-  border: 0;
+  font-weight: 400;
   min-width: 0;
-  min-height: 44px;
+
   width: 100%;
-  outline: none;
-  padding: 0;
 }
 input:disabled {
   color: var(--muted);
 }
-.invalid {
+.invalid input {
   border-color: var(--danger);
 }
 p {

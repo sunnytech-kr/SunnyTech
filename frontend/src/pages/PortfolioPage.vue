@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PlantPhoto from "@/shared/ui/PlantPhoto.vue";
 import { onUnmounted, ref, shallowRef } from "vue";
 import { ChevronRight, Sun } from "@lucide/vue";
 import { portfolio, trades } from "@/features/portfolio/api";
@@ -58,7 +59,7 @@ loadHistory();
           }}
         </p>
       </div>
-      <div class="panel">
+      <div class="panel overview">
         <p>
           {{
             account.holdings.length ? "보유 조각의 모의 평가액" : "가상 예수금"
@@ -120,7 +121,10 @@ loadHistory();
             class="title"
             :to="{ name: 'plant', params: { plantId: item.plantId } }"
           >
-            <h3>{{ item.plantName }}</h3>
+            <span class="plant-label"
+              ><PlantPhoto thumbnail />
+              <h3>{{ item.plantName }}</h3></span
+            >
             <ChevronRight :size="20" aria-hidden="true" />
           </RouterLink>
           <p>
@@ -252,8 +256,27 @@ h1 + p,
   background: white;
   border-radius: var(--radius-lg);
 }
+.overview {
+  background: var(--brand);
+  color: white;
+  padding: 20px;
+}
+.overview > p,
+.overview summary,
+.overview .total {
+  color: white;
+}
+.overview details[open] {
+  background: white;
+  border-radius: 12px;
+  color: var(--ink);
+  padding: 0 12px 8px;
+}
+.overview details[open] summary {
+  color: var(--brand);
+}
 .total {
-  font-size: 26px;
+  font-size: clamp(24px, 8vw, 32px);
   display: block;
   margin: 4px 0;
 }

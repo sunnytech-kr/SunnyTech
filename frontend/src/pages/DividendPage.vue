@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import DividendChart from "@/features/dividends/DividendChart.vue";
+import PlantPhoto from "@/shared/ui/PlantPhoto.vue";
 import { computed, ref, shallowRef, onUnmounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ChevronRight } from "@lucide/vue";
@@ -68,6 +70,8 @@ function month(value: string) {
     <StState v-if="error" status="error" :title="error" @retry="load" />
     <template v-else-if="list">
       <p>정산이 확정된 모의 배당만 표시해요.</p>
+      <DividendChart :list="list" />
+      <h2 v-if="list.items.length">상품별 배당 정보</h2>
       <StState
         v-if="!list.items.length"
         status="empty"
@@ -96,7 +100,10 @@ function month(value: string) {
             >{{ labels[entry.status] }}</StBadge
           >
         </div>
-        <h3>{{ entry.plantName }}</h3>
+        <div class="plant-label">
+          <PlantPhoto thumbnail />
+          <h3>{{ entry.plantName }}</h3>
+        </div>
         <div class="line amount">
           <span>{{ entry.status === "PAID" ? "실지급액" : "예정액" }}</span>
           <b>{{
