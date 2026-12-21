@@ -2,7 +2,7 @@
 
 2026-12-02 기준 [Notion 팀 검토용 API 계약 v1.0](https://app.notion.com/p/42ab4605f12d8083b851f753a48f973a)과 [개별 API 38건](https://app.notion.com/p/42ab4605f12d8085a554ecd21bc7901b)을 [거래·정산 규칙](BUSINESS_RULES.md)에 맞춰 해석한 MySQL 8 논리 ERD다. [OpenAPI](openapi.yaml)는 발전량·포트폴리오 2건의 초기 초안으로 별도 동기화가 필요하다. 아래 테이블 분리, 컬럼명, 타입과 인덱스는 제안이며 마이그레이션은 포함하지 않는다.
 
-[전체 관계도 원본](ERD.mmd)에는 업무 테이블 20개를 모았다. 아래 도식은 같은 모델을 영역별로 나눈 것이다.
+[전체 관계도 원본](ERD.mmd)에는 업무 테이블 21개를 모았다. 아래 도식은 같은 모델을 영역별로 나눈 것이다.
 
 ## 최신 요구와 API 계약의 차이
 
@@ -17,6 +17,7 @@
 ```mermaid
 erDiagram
     plant ||--o| product : "발행"
+    plant ||--o| plant_photo : "대표 사진"
     product ||--o{ holding : "조각"
     account ||--o{ holding : "현재 보유"
     product ||--o{ trade : "매수·환매"
@@ -27,6 +28,8 @@ erDiagram
 ```
 
 현재 보유량, 체결 당시 잔고, 배당 기준일 보유량은 서로 다른 시점의 기록이다. 발전소의 월 실적과 미래 예측도 별도로 보존한다. API는 체결, 배치는 실적·정산, FastAPI는 예측·설명을 담당한다. DB 반영은 Spring에서 수행한다.
+
+발전소 대표 사진은 `plant_photo.plant_id`를 기본 키와 외래 키로 사용해 발전소당 한 장만 저장한다. 사진 교체 시 JPEG 데이터를 갱신하며 발전소를 삭제하면 사진도 삭제한다. 미발행 발전소 사진은 관리자만 조회할 수 있다.
 
 ### 표기와 단위
 

@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
     properties = {
       "spring.datasource.url=jdbc:h2:mem:plantadmin;MODE=MySQL",
       "spring.sql.init.mode=always",
-      "spring.sql.init.schema-locations=classpath:db/issuance-h2.sql"
+      "spring.sql.init.schema-locations=classpath:db/issuance-h2.sql,classpath:db/migration/V9__plant_photo.sql"
     })
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -42,6 +42,7 @@ class PlantAdminApiTest {
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate db;
   @Autowired ObjectMapper json;
+  @Autowired org.mybatis.spring.SqlSessionTemplate sqlSession;
 
   private ObjectNode input() {
     return json.createObjectNode()
@@ -72,6 +73,55 @@ class PlantAdminApiTest {
             .andExpect(jsonPath("$.createdAt").exists())
             .andReturn();
     return json.readTree(r.getResponse().getContentAsString()).get("plantId").longValue();
+  }
+
+  @Test
+  void photoUploadAndVisibility() throws Exception {
+    long id = register();
+    String upload = ITEM + "/photo";
+    String read = "/api/v1/plants/{id}/photo";
+    mvc.perform(post(upload, id)).andExpect(status().isUnauthorized());
+    mvc.perform(authenticate(post(upload, id), "USER")).andExpect(status().isForbidden());
+    mvc.perform(authenticate(get(read, id), "ADMIN")).andExpect(status().isNoContent());
+    mvc.perform(authenticate(post(upload, id), "ADMIN").contentType("text/plain"))
+        .andExpect(status().isUnsupportedMediaType());
+    mvc.perform(authenticate(post(upload, id), "ADMIN").contentType("image/png").content("invalid"))
+        .andExpect(status().isBadRequest());
+    mvc.perform(
+            authenticate(post(upload, id), "ADMIN")
+                .contentType("image/png")
+                .content(new byte[5242881]))
+        .andExpect(status().isPayloadTooLarge());
+    for (String format : java.util.List.of("png", "jpeg")) {
+      var bytes = new java.io.ByteArrayOutputStream();
+      var image =
+          new java.awt.image.BufferedImage(
+              format.length(), 2, java.awt.image.BufferedImage.TYPE_INT_RGB);
+      javax.imageio.ImageIO.write(image, format, bytes);
+      mvc.perform(
+              authenticate(post(upload, id), "ADMIN")
+                  .contentType("image/" + format)
+                  .content(bytes.toByteArray()))
+          .andExpect(status().isNoContent());
+      mvc.perform(get(read, id)).andExpect(status().isNotFound());
+      var photo =
+          mvc.perform(authenticate(get(read, id), "ADMIN"))
+              .andExpect(status().isOk())
+              .andExpect(content().contentType("image/jpeg"))
+              .andReturn()
+              .getResponse()
+              .getContentAsByteArray();
+      assertThat(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(photo)).getWidth())
+          .isEqualTo(format.length());
+    }
+    db.update("UPDATE plant SET issued_at=CURRENT_TIMESTAMP WHERE id=?", id);
+    sqlSession.clearCache();
+    mvc.perform(get(read, id)).andExpect(status().isOk());
+    db.update("UPDATE plant SET issued_at=NULL WHERE id=?", id);
+    mvc.perform(authenticate(delete(ITEM, id), "ADMIN")).andExpect(status().isNoContent());
+    assertThat(
+            db.queryForObject("SELECT COUNT(*) FROM plant_photo WHERE plant_id=?", Long.class, id))
+        .isZero();
   }
 
   @Test

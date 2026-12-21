@@ -78,6 +78,8 @@ public class SessionSecurityConfiguration {
             PathPatternRequestMatcher.withDefaults()
                 .matcher(HttpMethod.POST, "/api/v1/admin/plants"),
             PathPatternRequestMatcher.withDefaults()
+                .matcher(HttpMethod.POST, "/api/v1/admin/plants/{plantId}/photo"),
+            PathPatternRequestMatcher.withDefaults()
                 .matcher(HttpMethod.PATCH, "/api/v1/admin/plants/{plantId}"),
             PathPatternRequestMatcher.withDefaults()
                 .matcher(HttpMethod.DELETE, "/api/v1/admin/plants/{plantId}"));
@@ -157,6 +159,7 @@ public class SessionSecurityConfiguration {
                         "/api/v1/plants",
                         "/api/v1/plants/*",
                         "/api/v1/plants/*/generation",
+                        "/api/v1/plants/*/photo",
                         "/api/v1/plants/*/prices",
                         "/api/v1/plants/*/revenue")
                     .permitAll()

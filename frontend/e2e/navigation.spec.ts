@@ -1,6 +1,10 @@
 import { fullScreen } from "./screen";
 import { test, expect, type Page } from "@playwright/test";
 import { example } from "./contract";
+import { noPlantPhoto } from "./plantPhoto";
+
+test.beforeEach(noPlantPhoto);
+
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/v1/accounts/me", (r) =>
     r.fulfill({ json: example("/accounts/me") }),

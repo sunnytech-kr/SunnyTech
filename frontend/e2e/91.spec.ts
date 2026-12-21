@@ -1,5 +1,9 @@
 import { fullScreen } from "./screen";
 import { test, expect, type Page } from "@playwright/test";
+import { noPlantPhoto } from "./plantPhoto";
+
+test.beforeEach(noPlantPhoto);
+
 test.use({ viewport: { width: 1440, height: 1100 } });
 const time = "2026-12-02T10:00:00+09:00";
 test.beforeEach(async ({ page }) => {
@@ -85,6 +89,51 @@ const capture = async (page: Page, screen: string) => {
   );
   await fullScreen(page, "test-results/screens/admin-" + screen + "-1440.png");
 };
+test("admin previews and saves a photo for an issued plant", async ({
+  page,
+}) => {
+  const photo = "src/shared/assets/plant-placeholder.jpg";
+  let attempts = 0;
+  await page.route("**/api/v1/plants/41/photo", (r) =>
+    r.fulfill(attempts > 1 ? { path: photo } : { status: 204 }),
+  );
+  await page.route("**/api/v1/admin/plants/41/photo", (r) => {
+    if (++attempts === 1) {
+      return r.fulfill({ status: 500 });
+    }
+    return r.fulfill({ status: 204 });
+  });
+  await page.getByRole("button", { name: "해남 햇살발전소 관리" }).click();
+  const panel = page.getByRole("region", { name: "대표 사진" });
+  const input = panel.locator("input");
+  await input.setInputFiles({
+    name: "test.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("invalid"),
+  });
+  await expect(panel.getByRole("alert")).toContainText("JPG");
+  await input.setInputFiles(photo);
+  await expect(panel.getByAltText("새 대표 사진 미리보기")).toBeVisible();
+  await capture(page, "photo-preview");
+  const save = panel.getByRole("button", { name: "사진 저장" });
+  await save.click();
+  await expect(panel.getByRole("alert")).toContainText("다시 시도");
+  const request = page.waitForRequest("**/api/v1/admin/plants/41/photo");
+  await save.click();
+  const upload = await request;
+  expect(upload.method()).toBe("POST");
+  expect(upload.headers()["content-type"]).toBe("image/jpeg");
+  expect(upload.headers()["x-csrf-token"]).toBe("example-csrf-token");
+  expect(upload.postDataBuffer()?.[0]).toBe(255);
+  await expect(panel.getByRole("status")).toContainText("저장했습니다");
+  await expect(panel.locator("img")).toHaveAttribute(
+    "src",
+    /\/plants\/41\/photo/,
+  );
+  await page.getByRole("button", { name: "영암 햇살발전소 관리" }).click();
+  await expect(panel.getByRole("status")).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "사진 선택" })).toBeEnabled();
+});
 test("registration result leads to valuation, confirmed issue and trading status", async ({
   page,
 }) => {
