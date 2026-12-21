@@ -95,11 +95,17 @@ test("admin previews and saves a photo for an issued plant", async ({
   const photo = "src/shared/assets/plant-placeholder.jpg";
   let attempts = 0;
   await page.route("**/api/v1/plants/41/photo", (r) =>
-    r.fulfill(attempts > 1 ? { path: photo } : { status: 204 }),
+    r.fulfill(attempts > 2 ? { path: photo } : { status: 204 }),
   );
   await page.route("**/api/v1/admin/plants/41/photo", (r) => {
     if (++attempts === 1) {
       return r.fulfill({ status: 500 });
+    }
+    if (attempts === 2) {
+      return r.fulfill({
+        status: 503,
+        json: { code: "PHOTO_STORAGE_UNAVAILABLE" },
+      });
     }
     return r.fulfill({ status: 204 });
   });
@@ -118,6 +124,12 @@ test("admin previews and saves a photo for an issued plant", async ({
   const save = panel.getByRole("button", { name: "사진 저장" });
   await save.click();
   await expect(panel.getByRole("alert")).toContainText("다시 시도");
+  await save.click();
+  await expect(panel.getByRole("alert")).toContainText(
+    "지금은 사진을 저장할 수 없습니다. 잠시 후 다시 시도해 주세요.",
+  );
+  await expect(panel.getByAltText("새 대표 사진 미리보기")).toBeVisible();
+  await expect(save).toBeEnabled();
   const request = page.waitForRequest("**/api/v1/admin/plants/41/photo");
   await save.click();
   const upload = await request;

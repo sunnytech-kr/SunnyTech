@@ -22,6 +22,12 @@ frontend/vercel.ts가 /api/ 요청을 HTTPS로 전달하고 Vue 직접 경로는
 
 digest 값은 sha256: 접두사와 64자리 해시다. 운영 DB sunnytech에 런타임과 마이그레이션 계정을 분리해 미리 생성한다. 마스터 암호는 주입하지 않는다.
 
+### 발전소 대표 사진
+
+인프라 담당자가 준비한 비공개 버킷 이름과 리전을 앱 서버의 `app.env`에 각각 `PLANT_PHOTO_S3_BUCKET`, `PLANT_PHOTO_S3_REGION`으로 지정한다. API 컨테이너의 AWS SDK 기본 자격 증명 체인에서 사용할 수 있는 역할에 해당 버킷의 `plant-photos/*` 객체에 대한 `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` 권한을 부여한다. 앱에서 S3로 HTTPS 연결이 가능해야 한다. 웹 클라이언트는 API를 통해 사진을 읽는다.
+
+설정 없이도 API가 기동하지만 사진 저장이나 기존 S3 객체 조회가 필요한 요청은 503을 반환한다. DB에는 객체의 HTTPS URL이 저장되므로 버킷이나 리전을 바꿀 때는 기존 객체와 URL을 함께 이관한다.
+
 ## 2. 서버 간 TLS
 
 AI 호스트에서 처음 한 번만 실행한다. IP는 실제 값으로 바꾼다.

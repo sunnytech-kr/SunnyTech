@@ -15,7 +15,7 @@
       "post": {
         "operationId": "savePlantPhoto",
         "summary": "관리자 발전소 대표 사진 등록·교체",
-        "description": "발행 여부와 관계없이 관리자만 등록할 수 있다. JPEG 또는 PNG 파일 원본을 본문에 담는다. 최대 5 MiB, 1,600만 픽셀까지 허용한다. 실패하면 기존 사진을 유지한다.",
+        "description": "발행 여부와 관계없이 관리자만 등록할 수 있다. JPEG 또는 PNG 파일 원본을 본문에 담는다. 최대 5 MiB, 1,600만 픽셀까지 허용한다. JPEG로 변환해 S3에 저장하고 DB에는 사진 URL만 기록한다. 실패하면 기존 사진을 유지한다.",
         "security": [
           {
             "sessionCookie": []
@@ -61,6 +61,19 @@
         "responses": {
           "204": {
             "description": "사진 저장 완료"
+          },
+          "503": {
+            "description": "사진 저장소를 사용할 수 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["code"],
+                  "properties": {"code": {"type": "string"}}
+                },
+                "example": {"code": "PHOTO_STORAGE_UNAVAILABLE"}
+              }
+            }
           },
           "400": {
             "description": "잘못된 사진 또는 해상도 초과",
@@ -222,6 +235,19 @@
           },
           "204": {
             "description": "등록된 사진 없음"
+          },
+          "503": {
+            "description": "사진 저장소를 사용할 수 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["code"],
+                  "properties": {"code": {"type": "string"}}
+                },
+                "example": {"code": "PHOTO_STORAGE_UNAVAILABLE"}
+              }
+            }
           },
           "404": {
             "description": "발전소 없음",

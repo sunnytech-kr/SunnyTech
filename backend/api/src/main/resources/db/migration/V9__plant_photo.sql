@@ -1,5 +1,5 @@
 CREATE TABLE plant_photo (
     plant_id BIGINT PRIMARY KEY,
-    jpeg MEDIUMBLOB NOT NULL,
+    photo_url VARCHAR(2048) NOT NULL,
     FOREIGN KEY (plant_id) REFERENCES plant(id) ON DELETE CASCADE
 );

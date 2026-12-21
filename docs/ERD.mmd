@@ -4,7 +4,7 @@ erDiagram
     plant ||--o| plant_photo : "대표 사진"
     plant_photo {
         BIGINT plant_id PK, FK
-        MEDIUMBLOB jpeg
+        VARCHAR photo_url
     }
     plant ||--o| product : "최대 한 번 발행"
     product ||--o{ product_price : "거래 조건 이력"

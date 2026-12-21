@@ -43,11 +43,11 @@ public interface PlantAdminMapper {
 
   State lock(@Param("id") long id);
 
-  record Photo(long id, byte[] jpeg) {}
+  record Photo(long id, String photoUrl) {}
 
   Photo photo(@Param("id") long id, @Param("admin") boolean admin);
 
-  void savePhoto(@Param("id") long id, @Param("jpeg") byte[] jpeg);
+  void savePhoto(@Param("id") long id, @Param("url") String url);
 
   void update(@Param("id") long id, @Param("p") PlantPatch patch, @Param("now") LocalDateTime now);
 

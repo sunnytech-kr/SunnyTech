@@ -3,6 +3,7 @@ package com.sunnytech.api.plantadmin.service;
 import com.sunnytech.api.global.exception.BusinessException;
 import com.sunnytech.api.global.exception.ErrorCode;
 import com.sunnytech.api.plantadmin.repository.PlantAdminMapper;
+import com.sunnytech.api.plantadmin.storage.PlantPhotoStorage;
 import java.awt.Color;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
@@ -12,23 +13,35 @@ import java.io.IOException;
 import java.io.InputStream;
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class PlantPhotoService {
   private static final int MAX_BYTES = 5 * 1024 * 1024;
   private static final int MAX_EDGE = 1600;
   private final PlantAdminMapper plants;
+  private final PlantPhotoStorage storage;
+  private static final Logger log = LoggerFactory.getLogger(PlantPhotoService.class);
 
-  public PlantPhotoService(PlantAdminMapper plants) {
+  public PlantPhotoService(PlantAdminMapper plants, PlantPhotoStorage storage) {
     this.plants = plants;
+    this.storage = storage;
   }
 
   public byte[] read(long id, boolean admin) {
     var row = plants.photo(id, admin);
     if (row == null) throw new BusinessException(ErrorCode.PLANT_NOT_FOUND);
-    return row.jpeg();
+    if (row.photoUrl() == null) return null;
+    try {
+      return storage.read(row.photoUrl());
+    } catch (RuntimeException ex) {
+      throw new BusinessException(ErrorCode.PHOTO_STORAGE_UNAVAILABLE);
+    }
   }
 
   @Transactional
@@ -42,8 +55,43 @@ public class PlantPhotoService {
     byte[] bytes = input.readNBytes(MAX_BYTES + 1);
     if (bytes.length > MAX_BYTES) throw new BusinessException(ErrorCode.PHOTO_TOO_LARGE);
     byte[] jpeg = normalize(bytes, format);
+    if (id <= 0) throw new BusinessException(ErrorCode.INVALID_REQUEST);
+    String next;
+    try {
+      next = storage.upload(id, jpeg);
+    } catch (RuntimeException ex) {
+      throw new BusinessException(ErrorCode.PHOTO_STORAGE_UNAVAILABLE);
+    }
+    scheduleCleanup(id, next, TransactionSynchronization.STATUS_ROLLED_BACK);
     if (plants.lock(id) == null) throw new BusinessException(ErrorCode.PLANT_NOT_FOUND);
-    plants.savePhoto(id, jpeg);
+    removeAfterCommit(id);
+    plants.savePhoto(id, next);
+  }
+
+  void removeAfterCommit(long id) {
+    scheduleCleanup(
+        id, plants.photo(id, true).photoUrl(), TransactionSynchronization.STATUS_COMMITTED);
+  }
+
+  private void scheduleCleanup(long id, String unused, int cleanupStatus) {
+    if (unused == null) return;
+    TransactionSynchronizationManager.registerSynchronization(
+        new TransactionSynchronization() {
+          @Override
+          public void afterCompletion(int status) {
+            // Never delete either candidate if the database outcome is uncertain.
+            if (status == STATUS_UNKNOWN) {
+              log.warn("Photo transaction outcome unknown for plant {}", id);
+              return;
+            }
+            if (status != cleanupStatus) return;
+            try {
+              storage.delete(unused);
+            } catch (RuntimeException ex) {
+              log.warn("Photo cleanup failed for plant {} ({})", id, ex.getClass().getSimpleName());
+            }
+          }
+        });
   }
 
   private byte[] normalize(byte[] bytes, String format) throws IOException {

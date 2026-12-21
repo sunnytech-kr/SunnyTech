@@ -77,6 +77,13 @@ async function save() {
       error.value = "관리자 계정으로 다시 로그인해 주세요.";
     else if (status === 404)
       error.value = "목록을 새로고침한 뒤 발전소를 다시 선택해 주세요.";
+    else if (
+      e instanceof ApiError &&
+      status === 503 &&
+      e.code === "PHOTO_STORAGE_UNAVAILABLE"
+    )
+      error.value =
+        "지금은 사진을 저장할 수 없습니다. 잠시 후 다시 시도해 주세요.";
     else error.value = "저장 결과를 확인할 수 없습니다. 다시 시도해 주세요.";
   } finally {
     busy.value = uploading.value = false;
