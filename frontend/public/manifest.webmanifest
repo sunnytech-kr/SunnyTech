@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "SunnyTech · 태양광 모의투자",
+  "short_name": "SunnyTech",
+  "description": "태양광 발전소의 조각을 모의 거래하고 자산과 배당 내역을 확인하세요.",
+  "lang": "ko-KR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#125C50",
+  "background_color": "#F2F4F6",
+  "icons": [
+    { "src": "/icons/sunny-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/sunny-512.png", "sizes": "512x512", "type": "image/png" },
+    {
+      "src": "/icons/sunny-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
