@@ -2,6 +2,7 @@ package com.sunnytech.api.forecast;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sunnytech.api.global.observability.OperationLog.*;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -26,9 +27,19 @@ public class AiClient {
   }
 
   public JsonNode post(String path, Object body) {
-    if (token.isEmpty() || !path.matches("/internal/v1/[a-z-]+"))
-      throw new IllegalStateException("AI service unavailable");
+    Operation operation =
+        switch (path) {
+          case "/internal/v1/forecasts" -> Operation.FORECAST;
+          case "/internal/v1/plant-analysis" -> Operation.ANALYSIS;
+          case "/internal/v1/risk-analysis" -> Operation.RISK;
+          case "/internal/v1/search-conditions" -> Operation.SEARCH;
+          default -> null;
+        };
+    Timing timing = new Timing();
+    Outcome outcome = Outcome.FAILED;
     try {
+      if (token.isEmpty() || !path.matches("/internal/v1/[a-z-]+"))
+        throw new IllegalStateException("AI service unavailable");
       var request =
           HttpRequest.newBuilder(URI.create(base + path))
               .timeout(Duration.ofSeconds(10))
@@ -37,17 +48,25 @@ public class AiClient {
               .POST(HttpRequest.BodyPublishers.ofByteArray(mapper.writeValueAsBytes(body)))
               .build();
       var response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+      outcome = Outcome.HTTP_ERROR;
       if (response.statusCode() == 422 && path.equals("/internal/v1/search-conditions"))
         throw new IllegalArgumentException("Unsupported search");
       if (response.statusCode() != 200) throw new IllegalStateException("AI service unavailable");
+      outcome = Outcome.INVALID_RESPONSE;
       var json = mapper.readTree(response.body());
       if (json == null || !json.isObject()) throw new IllegalStateException("Invalid AI response");
+      outcome = Outcome.SUCCESS;
       return json;
     } catch (InterruptedException e) {
+      outcome = Outcome.INTERRUPTED;
       Thread.currentThread().interrupt();
       throw new IllegalStateException("AI request interrupted", e);
     } catch (IOException e) {
+      if (e instanceof java.net.http.HttpTimeoutException) outcome = Outcome.TIMEOUT;
+      else if (outcome != Outcome.INVALID_RESPONSE) outcome = Outcome.IO_ERROR;
       throw new IllegalStateException("AI service unavailable", e);
+    } finally {
+      timing.finish(operation, outcome);
     }
   }
 }
