@@ -1,0 +1,27 @@
+name: sunnytech-forwarder
+services:
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:8.19.26
+    user: "1000:0"
+    restart: unless-stopped
+    mem_limit: 192m
+    command: ["filebeat", "-e", "-c", "/etc/filebeat.yml"]
+    environment:
+      ELK_PRIVATE_IP: ${ELK_PRIVATE_IP:?}
+    volumes:
+      - type: bind
+        source: /var/lib/docker/volumes/sunnytech-app_certificates/_data/sunny-logs
+        target: /access
+        read_only: true
+        bind:
+          create_host_path: false
+      - registry:/usr/share/filebeat/data
+      - ./edge-filebeat.yml:/etc/filebeat.yml:ro
+      - ./.private/client/ca.crt:/tls/ca.crt:ro
+      - ./.private/client/client.key:/tls/client.key:ro
+      - ./.private/client/client.crt:/tls/client.crt:ro
+    logging:
+      driver: local
+      options: {max-size: 10m, max-file: "3"}
+volumes:
+  registry:

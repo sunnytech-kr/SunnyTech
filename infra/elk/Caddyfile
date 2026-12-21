@@ -1,0 +1,35 @@
+{$API_DOMAIN} {
+    log {
+        output file /data/sunny-logs/access.log {
+            mode 0640
+            roll_size 10MiB
+            roll_keep 3
+            roll_keep_for 72h
+            roll_uncompressed
+        }
+        format filter {
+            wrap json
+            fields {
+                request delete
+                resp_headers delete
+                user_id delete
+            }
+        }
+    }
+    @notApi not path /api/*
+    log_skip @notApi
+    handle /api/* {
+        header >X-Trace-Id {http.request.uuid}
+        log_append trace_id {http.request.uuid}
+        log_append method {method}
+        header >Cache-Control "private, no-store"
+        reverse_proxy api:8080 {
+            header_up -Forwarded
+            header_up -X-Forwarded-Port
+            header_up -X-Forwarded-Prefix
+        }
+    }
+    handle {
+        respond 404
+    }
+}

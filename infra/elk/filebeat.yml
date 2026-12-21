@@ -1,0 +1,16 @@
+filebeat.inputs:
+  - type: filestream
+    id: sunny-api-access
+    paths: ["/access/http.json", "/access/http.json.*"]
+    message_max_bytes: 1024
+queue.mem.events: 1024
+queue.mem.flush.min_events: 256
+queue.mem.flush.timeout: 2s
+output.logstash:
+  hosts: ["${ELK_PRIVATE_IP}:5044"]
+  ssl.verification_mode: full
+  ssl.certificate_authorities: ["/tls/ca.crt"]
+  ssl.certificate: "/tls/client.crt"
+  ssl.key: "/tls/client.key"
+  bulk_max_size: 256
+logging.level: warning

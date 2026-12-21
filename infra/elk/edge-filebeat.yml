@@ -1,0 +1,34 @@
+filebeat.inputs:
+  - type: filestream
+    id: sunny-edge
+    paths: ["/access/access*.log"]
+    message_max_bytes: 2048
+    processors:
+      - script:
+          lang: javascript
+          source: >
+            function process(event) {
+              var d;
+              try { d = JSON.parse(event.Get("message")); }
+              catch (err) { event.Cancel(); return; }
+              if (!d || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(d.trace_id)
+                  || !/^(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)$/.test(d.method)
+                  || typeof d.duration !== "number" || typeof d.status !== "number") {
+                event.Cancel(); return;
+              }
+              event.Put("message", JSON.stringify({
+                trace_id: d.trace_id.replace(/-/g, ""), method: d.method,
+                duration_ms: Math.round(d.duration * 1000), status: d.status
+              }));
+            }
+queue.mem.events: 1024
+queue.mem.flush.min_events: 256
+queue.mem.flush.timeout: 2s
+output.logstash:
+  hosts: ["${ELK_PRIVATE_IP}:5044"]
+  ssl.verification_mode: full
+  ssl.certificate_authorities: ["/tls/ca.crt"]
+  ssl.certificate: "/tls/client.crt"
+  ssl.key: "/tls/client.key"
+  bulk_max_size: 256
+logging.level: warning

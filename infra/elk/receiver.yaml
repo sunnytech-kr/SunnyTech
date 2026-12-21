@@ -1,0 +1,57 @@
+name: sunnytech-elk
+x-runtime: &runtime
+  restart: unless-stopped
+  logging:
+    driver: local
+    options: {max-size: 10m, max-file: "3"}
+services:
+  es:
+    <<: *runtime
+    extends: {file: compose.yaml, service: es}
+    mem_limit: 2g
+    environment:
+      ES_JAVA_OPTS: -Xms1g -Xmx1g
+    volumes:
+      - ./.private/server/es.key:/usr/share/elasticsearch/config/es.key:ro
+      - ./.private/server/es.crt:/usr/share/elasticsearch/config/es.crt:ro
+      - ./.private/server/ca.crt:/ca.crt:ro
+  setup:
+    extends: {file: compose.yaml, service: setup}
+    volumes:
+      - ./.private/server/ca.crt:/ca.crt:ro
+  logstash:
+    <<: *runtime
+    extends: {file: compose.yaml, service: logstash}
+    mem_limit: 1536m
+    networks: [logs, intake]
+    ports: ["${ELK_PRIVATE_IP:?}:5044:5044"]
+    environment:
+      LS_JAVA_OPTS: -Xms512m -Xmx512m -XX:MaxDirectMemorySize=256m
+      PIPELINE_WORKERS: "1"
+      QUEUE_TYPE: persisted
+      QUEUE_MAX_BYTES: 512mb
+    volumes: !override
+      - offsets:/usr/share/logstash/data
+      - ./beats.conf:/usr/share/logstash/pipeline/logstash.conf:ro
+      - ./filter.rb:/filter.rb:ro
+      - ./.private/server/ca.crt:/ca.crt:ro
+      - ./.private/server/sender-ca.crt:/sender-ca.crt:ro
+      - ./.private/server/beats.key:/beats.key:ro
+      - ./.private/server/beats.crt:/beats.crt:ro
+  kibana:
+    <<: *runtime
+    extends: {file: compose.yaml, service: kibana}
+    mem_limit: 1536m
+    environment:
+      NODE_OPTIONS: --max-old-space-size=896
+    volumes:
+      - ./.private/server/ui.key:/ui.key:ro
+      - ./.private/server/ui.crt:/ui.crt:ro
+      - ./.private/server/ca.crt:/ca.crt:ro
+networks:
+  logs: {internal: true}
+  intake: {}
+  ui: {}
+volumes:
+  esdata:
+  offsets:
