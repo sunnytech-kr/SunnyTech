@@ -194,8 +194,8 @@ async function submit() {
 <style scoped>
 section {
   padding: var(--space-5) var(--gutter);
-  background: var(--surface);
-  min-height: calc(100dvh - 64px - var(--tab-height));
+  background: var(--canvas);
+  min-height: calc(100dvh - 52px - var(--tab-height));
 }
 p {
   font-size: 13px;

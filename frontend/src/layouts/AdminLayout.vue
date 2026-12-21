@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { ShieldCheck, PanelsTopLeft, ArrowUpRight } from "@lucide/vue";
-import logo from "@/shared/assets/sunnytech.png";
+import logo from "@/shared/assets/sunnytech-horizontal.png";
 </script>
 <template>
   <div class="admin">
     <aside>
       <RouterLink class="logo" to="/"
-        ><img :src="logo" width="164" height="40" alt="SunnyTech 상품 홈"
+        ><img :src="logo" width="165" height="34" alt="SunnyTech 상품 홈"
       /></RouterLink>
       <nav aria-label="관리자 메뉴">
         <small>ADMIN CONSOLE</small>
@@ -34,10 +34,10 @@ import logo from "@/shared/assets/sunnytech.png";
   background: var(--canvas);
 }
 aside {
-  background: var(--deep);
+  background: white;
   display: flex;
   flex-direction: column;
-  color: white;
+  color: var(--muted);
 }
 .logo,
 header {
@@ -86,7 +86,8 @@ footer {
 }
 nav a.router-link-exact-active,
 nav a:hover {
-  background: var(--brand);
+  background: var(--tint);
+  color: var(--brand);
   border-radius: 8px;
 }
 footer {

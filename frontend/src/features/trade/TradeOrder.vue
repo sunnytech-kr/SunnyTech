@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PlantPhoto from "@/shared/ui/PlantPhoto.vue";
 import { computed, ref, onMounted, onBeforeUnmount } from "vue";
 import { useRouter } from "vue-router";
 import { Minus, Plus, CircleCheck } from "@lucide/vue";
@@ -251,7 +252,10 @@ async function submit() {
             : label + " 수량을 입력해 주세요"
         }}
       </h1>
-      <h3>{{ quote.plant.name }}</h3>
+      <div class="plant-label">
+        <PlantPhoto thumbnail />
+        <h3>{{ quote.plant.name }}</h3>
+      </div>
       <p>
         {{ pending ? "이전 주문 단가" : "플랫폼 모의 기준가" }} · 1조각
         {{ won(price) }}
