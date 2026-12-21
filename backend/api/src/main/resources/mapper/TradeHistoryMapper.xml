@@ -17,10 +17,15 @@
   <select id="findByMember" resultType="com.sunnytech.api.trade.repository.TradeHistoryMapper$TradeRow">
     SELECT t.id, t.trade_seq, t.plant_id, p.name, t.side, t.quantity, t.unit_price_krw,
            t.amount_krw, t.acquisition_cost_krw, t.realized_pnl_krw, t.price_version, t.executed_at
-    FROM trade t
+    FROM (
+      SELECT t.id, t.trade_seq, t.plant_id, t.side, t.quantity, t.unit_price_krw,
+             t.amount_krw, t.acquisition_cost_krw, t.realized_pnl_krw, t.price_version, t.executed_at
+      FROM trade t
+      <include refid="filters"/>
+      ORDER BY t.executed_at DESC, t.id DESC
+      LIMIT #{query.size} OFFSET #{query.offset}
+    ) t
     JOIN plant p ON p.id = t.plant_id
-    <include refid="filters"/>
     ORDER BY t.executed_at DESC, t.id DESC
-    LIMIT #{query.size} OFFSET #{query.offset}
   </select>
 </mapper>
