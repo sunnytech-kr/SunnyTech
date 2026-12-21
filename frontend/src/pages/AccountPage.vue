@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InstallApp from "@/shared/ui/InstallApp.vue";
 import symbol from "@/shared/assets/sunnytech-symbol.png";
 import { useRouter } from "vue-router";
 import { useSessionStore } from "@/features/auth/session";
@@ -95,6 +96,7 @@ onMounted(loadAccount);
         >
       </template>
     </div>
+    <InstallApp />
     <AccountLedger
       v-if="!checking && session.member?.role === 'USER'"
       :key="session.member.memberId"
