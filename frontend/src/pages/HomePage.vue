@@ -4,6 +4,8 @@ import { useRoute, useRouter } from "vue-router";
 import { Search, Sparkles } from "@lucide/vue";
 import { ApiError } from "@/shared/api/client";
 import StState from "@/shared/ui/StState.vue";
+import PlantPhoto from "@/shared/ui/PlantPhoto.vue";
+import HomeBalance from "@/features/portfolio/HomeBalance.vue";
 import PlantCard from "@/features/plants/PlantCard.vue";
 import { search, sorts, type Catalog } from "@/features/plants/catalog";
 
@@ -66,6 +68,7 @@ watch(
 </script>
 <template>
   <section class="intro">
+    <HomeBalance v-if="route.fullPath === '/'" />
     <h1>태양광에 투자하기</h1>
     <form role="search" @submit.prevent="submit">
       <div class="mode">
@@ -127,8 +130,16 @@ watch(
     />
     <StState v-else-if="!result" status="loading" />
     <template v-else>
+      <div
+        v-if="!result.items.length && route.fullPath === '/'"
+        class="empty-list"
+      >
+        <PlantPhoto />
+        <h3>아직 등록된 발전소가 없어요</h3>
+        <p>상품이 등록되면 여기서 가격과 예상 배당수익률을 확인할 수 있어요.</p>
+      </div>
       <StState
-        v-if="!result.items.length"
+        v-else-if="!result.items.length"
         status="empty"
         title="검색 결과가 없어요"
         description="다른 이름이나 조건으로 검색해 주세요."
@@ -163,13 +174,13 @@ watch(
 <style scoped>
 .intro {
   padding: 20px var(--gutter);
-  background: var(--sun-soft);
+  background: var(--canvas);
 }
 form {
   margin-top: 16px;
-  background: var(--deep);
-  padding: 4px 12px 12px;
-  border-radius: var(--radius-md);
+  background: white;
+  padding: 8px 12px 12px;
+  border-radius: var(--radius-lg);
 }
 .mode,
 .field,
@@ -183,14 +194,17 @@ button,
 }
 .mode button {
   font-weight: 700;
-  color: white;
+  color: var(--muted);
   padding: 0 8px;
 }
 .mode [aria-pressed="true"] {
-  color: var(--sun);
+  color: var(--brand);
+  box-shadow: inset 0 -3px var(--brand);
 }
 .field {
-  background: white;
+  margin-top: 8px;
+  min-height: 56px;
+  background: var(--canvas);
   border-radius: var(--radius-sm);
   padding-left: 12px;
 }
@@ -214,8 +228,14 @@ button:disabled {
   opacity: 0.5;
   cursor: default;
 }
+.empty-list {
+  background: white;
+  padding: 12px 12px 20px;
+  border-radius: var(--radius-lg);
+  text-align: center;
+}
 .products {
-  padding: 12px var(--gutter) 24px;
+  padding: 0 var(--gutter) 24px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;

@@ -48,12 +48,14 @@ for (const width of [360, 390]) {
       );
       await page.goto("/dividends?page=1");
       await expect(page.getByText("지급 예정")).toBeVisible();
-      await expect(page.getByText("지급 완료")).toBeVisible();
+      const paidCard = page.getByRole("link", { name: /지급 완료/ });
+      await expect(paidCard).toBeVisible();
+      await expect(page.getByText(/지급 완료 1건/)).toBeVisible();
       await fullScreen(
         page,
         "test-results/screens/dividends-" + width + ".png",
       );
-      await page.getByText("지급 완료").click();
+      await paidCard.click();
       await expect(page.getByRole("alert")).toContainText("접근할 수 없는");
       await page.getByRole("button", { name: "다시 시도" }).click();
       await expect(page.getByText("5,184,000 조각·초")).toBeVisible();
@@ -69,7 +71,7 @@ for (const width of [360, 390]) {
       );
       await page.getByRole("button", { name: "배당 목록으로" }).click();
       await expect(page).toHaveURL(/dividends\?page=1$/);
-      await expect(page.getByText("지급 완료")).toBeVisible();
+      await expect(paidCard).toBeVisible();
       empty = true;
       await page.reload();
       await expect(page.getByText("확정된 배당 내역이 없어요")).toBeVisible();

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PlantPhoto from "@/shared/ui/PlantPhoto.vue";
 import { computed, ref, watch, onMounted, onUnmounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api, ApiError } from "@/shared/api/client";
@@ -132,7 +133,10 @@ function trade() {
       @retry="load"
     />
     <template v-else>
-      <h1>{{ plant.name }}</h1>
+      <div class="plant-label">
+        <PlantPhoto thumbnail />
+        <h1>{{ plant.name }}</h1>
+      </div>
       <div class="summary" aria-live="polite">
         <span>향후 {{ months }}개월 예상 배당금</span>
         <strong>{{ result ? won(result.estimatedDividendKrw) : "—" }}</strong>
