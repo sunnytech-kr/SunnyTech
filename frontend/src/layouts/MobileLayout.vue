@@ -13,6 +13,12 @@ import logo from "@/shared/assets/sunnytech-horizontal.webp";
 const route = useRoute();
 const router = useRouter();
 const session = useSessionStore();
+// Only the summary and expanded analysis share a page lifetime.
+const pageKey = computed(() =>
+  route.name === "plant" || route.name === "analysis"
+    ? `plant:${route.params.plantId}`
+    : route.path,
+);
 const tabs = [
   { key: "products", text: "상품", to: "/", icon: LayoutGrid },
   { key: "portfolio", text: "내 조각", to: "/portfolio", icon: Layers },
@@ -55,7 +61,7 @@ function back() {
         >{{ session.member ? "마이" : "로그인" }}</RouterLink
       ><span v-else-if="branded">모의투자</span>
     </header>
-    <main><RouterView :key="route.path" /></main>
+    <main><RouterView :key="pageKey" /></main>
     <nav v-if="route.name !== 'trade'" aria-label="주요 메뉴">
       <RouterLink
         v-for="tab in tabs"

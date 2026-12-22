@@ -3,12 +3,12 @@ import { energy, kst, percent, won } from "@/shared/format";
 import StState from "@/shared/ui/StState.vue";
 import StBadge from "@/shared/ui/StBadge.vue";
 import StRow from "@/shared/ui/StRow.vue";
-import { useDetail, type Forecast, type Plant } from "./data";
-const props = defineProps<{ plant: Plant; expanded: boolean }>();
-const analysis = useDetail<Forecast>(
-  () => `/plants/${props.plant.plantId}/analysis?horizonMonths=12&units=1`,
-  (v) => typeof v.analysisStatus === "string",
-);
+import type { Plant, useForecast } from "./data";
+defineProps<{
+  plant: Plant;
+  expanded: boolean;
+  analysis: ReturnType<typeof useForecast>;
+}>();
 const risk = { LOW: "낮음", MEDIUM: "보통", HIGH: "높음" };
 </script>
 <template>
