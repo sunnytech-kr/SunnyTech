@@ -79,7 +79,7 @@ class GenerationRollupApiTest {
   @Test
   void dirtyMonthFallsBackForBothGranularitiesAndRawReadsRemainAvailable() throws Exception {
     db.update("INSERT INTO generation_hourly VALUES (1,'2025-12-31 13:00:00',8,'COMPLETE')");
-    db.update("INSERT INTO generation_dirty VALUES (1,'2025-12-01')");
+    db.update("INSERT INTO generation_dirty VALUES (1,'2025-12-01'),(1,'2026-01-01')");
     for (String granularity : new String[] {"DAILY", "MONTHLY", "TOTAL", "HOURLY"}) {
       read("2025-12-31", "2026-01-02", granularity)
           .andExpect(jsonPath("$.totalGenerationKwh").value(8))
@@ -88,6 +88,49 @@ class GenerationRollupApiTest {
     db.update("DELETE FROM generation_hourly");
     read("2025-12-31", "2026-01-02", "DAILY")
         .andExpect(jsonPath("$.dataStatus").value("UNAVAILABLE"));
+  }
+
+  @Test
+  void mixedRangesClipBothDirtyEdgesAndPreserveCleanMonth() throws Exception {
+    db.update("INSERT INTO generation_dirty VALUES (1,'2025-12-01')");
+    db.update(
+        """
+        INSERT INTO generation_hourly VALUES
+          (1,'2025-12-30 23:00:00',100,'COMPLETE'),
+          (1,'2025-12-31 13:00:00',8,'COMPLETE'),
+          (1,'2026-01-01 13:00:00',123,'COMPLETE'),
+          (1,'2026-02-01 00:00:00',0,'COMPLETE'),
+          (1,'2026-02-02 00:00:00',99,'COMPLETE')
+        """);
+    for (String granularity : new String[] {"MONTHLY", "DAILY"}) {
+      read("2025-12-31", "2026-02-02", granularity)
+          .andExpect(jsonPath("$.totalGenerationKwh").value(18.125))
+          .andExpect(jsonPath("$.items[0].generationKwh").value(8))
+          .andExpect(jsonPath("$.dataAsOf").value("2026-02-01"));
+    }
+    read("2025-12-31", "2026-02-02", "MONTHLY")
+        .andExpect(jsonPath("$.items[1].generationKwh").value(10.125))
+        .andExpect(jsonPath("$.items[2].generationKwh").value(0));
+  }
+
+  @Test
+  void deletedAndCorrectedMonthsBetweenCleanMonthsNeverUseStaleRollups() throws Exception {
+    db.update("INSERT INTO generation_dirty VALUES (1,'2026-01-01')");
+    db.update("INSERT INTO generation_hourly VALUES (1,'2026-02-01 08:00:00',3,'COMPLETE')");
+    db.update(
+        """
+        INSERT INTO generation_monthly VALUES
+          (1,'2025-12-01','2025-12-31 23:00:00',744,4),
+          (1,'2026-01-01','2026-01-31 23:00:00',744,123),
+          (1,'2026-02-01','2026-02-28 23:00:00',672,123),
+          (1,'2026-03-01','2026-03-31 23:00:00',744,5)
+        """);
+    read("2025-12-01", "2026-04-01", "MONTHLY")
+        .andExpect(jsonPath("$.totalGenerationKwh").value(12))
+        .andExpect(jsonPath("$.items[1].dataStatus").value("UNAVAILABLE"))
+        .andExpect(jsonPath("$.items[1].generationKwh").value(nullValue()))
+        .andExpect(jsonPath("$.items[2].generationKwh").value(3))
+        .andExpect(jsonPath("$.items[3].generationKwh").value(5));
   }
 
   private ResultActions read(String from, String to, String granularity) throws Exception {

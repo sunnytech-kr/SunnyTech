@@ -77,12 +77,14 @@ def measure(url, hashes, vus, mixed, after):
     require(result['requests'] > 0 and not result['errors'], result)
     if after:
         wait_ready()
-        for source in ('raw', 'rollup'):
-            result[source] = round(sum(
+        for source in ('raw', 'rollup', 'mixed'):
+            label = 'mixed_reads' if source == 'mixed' else source
+            result[label] = round(sum(
                 n - first.get(k, 0) for k, n in last.items()
                 if k.startswith('generation_rollup_reads_total') and f'source="{source}"' in k))
-        require(result['raw'] + result['rollup'] == result['requests'], result)
-        require(result['raw'] > 0 if mixed else result['raw'] == 0, result)
+        affected = result['raw'] + result['mixed_reads']
+        require(affected + result['rollup'] == result['requests'], result)
+        require(affected > 0 if mixed else affected == 0, result)
     for name in ('pending', 'active', 'max'):
         result['pool_' + name] = max(
             n for values in samples for k, n in values.items()

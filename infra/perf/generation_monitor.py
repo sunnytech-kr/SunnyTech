@@ -46,6 +46,9 @@ services:
         for target in panel['targets']:
             values = get(proxy + urlencode({'query': target['expr']}))['data']['result']
             require(any(math.isfinite(float(row['value'][1])) for row in values), panel['title'])
+            if panel['id'] == 4:
+                require({row['metric']['source'] for row in values} == {'raw', 'mixed'},
+                        'expected separate full and partial fallback series')
             print(panel['title'], [row['value'][1] for row in values])
 
 

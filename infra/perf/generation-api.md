@@ -5,7 +5,7 @@
 GET /api/v1/plants/{id}/generation의 응답 계약은 유지한다. KST 기준 [from, to) 범위에 대해 DAILY는 일별, 월 첫날부터 다음 월 경계까지의 MONTHLY는 월별 테이블을 읽는다. 월 중간에 시작하거나 끝나는 MONTHLY는 해당 기간의 일별 값만 합친다. HOURLY와 TOTAL은 기존 원본 조회를 유지한다.
 
 - COMPLETE이면서 값이 있는 행의 합계, 관측 시간 수, 마지막 시각을 저장한다. 0은 관측값으로 세고, 누락과 부분 관측은 기존 서비스가 판정한다.
-- 원본 INSERT·UPDATE·DELETE 트리거가 같은 트랜잭션에서 해당 발전소와 월을 generation_dirty에 등록한다. 이동 시 이전·이후 월 모두 등록한다. 한 달이라도 대기 중이면 요청 전체를 원본으로 계산한다. 대기 여부와 결과는 동일한 REPEATABLE READ 스냅샷에서 읽는다.
+- 원본 INSERT·UPDATE·DELETE 트리거가 같은 트랜잭션에서 해당 발전소와 월을 generation_dirty에 등록한다. 이동 시 이전·이후 월 모두 등록한다. [변경 월만 원본에서 읽는 방식](generation-partial.md)으로 대기 월과 집계 완료 월을 분리한다. 대기 목록, 집계, 원본은 동일한 REPEATABLE READ 스냅샷에서 읽는다.
 - 작업자는 FOR UPDATE SKIP LOCKED로 월 하나를 확보한다. READ COMMITTED에서 일별 재작성, 월별 재작성, 대기 행 삭제를 함께 커밋한다. 같은 월의 원본 쓰기가 대기 행에서 기다리면 작업자 커밋 뒤 다시 등록된다. 실패 시 롤백 후 대기 순서를 뒤로 미루며 다음 주기에 재시도한다.
 
 ## 배포 순서

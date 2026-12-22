@@ -94,7 +94,7 @@
     },
     {
       "id": 4,
-      "title": "일별·월별 원본 조회 비율",
+      "title": "일별·월별 원본 조회 비율 (전체 raw / 일부 mixed)",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -115,8 +115,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (granularity) (rate(generation_rollup_reads_total{source=\"raw\"}[1m])) / sum by (granularity) (rate(generation_rollup_reads_total[1m]))",
-          "legendFormat": "{{granularity}}"
+          "expr": "sum by (granularity, source) (rate(generation_rollup_reads_total{source=~\"raw|mixed\"}[1m])) / on(granularity) group_left sum by (granularity) (rate(generation_rollup_reads_total[1m]))",
+          "legendFormat": "{{granularity}} · {{source}}"
         }
       ]
     }
