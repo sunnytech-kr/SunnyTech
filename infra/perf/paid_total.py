@@ -66,11 +66,17 @@ def measure(mode, recipients):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["before", "after"])
-    mode = parser.parse_args().mode
+    parser.add_argument("--large", action="store_true", help="Measure 1,000 and 5,000 recipients per plant")
+    args = parser.parse_args()
+    mode = args.mode
+    prefix = "paid-large" if args.large else "paid"
+    counts = (1000, 5000) if args.large else (100, 500)
     if mode == "after":
-        before = [json.loads(line) for line in Path("paid-before.jsonl").read_text().splitlines()]
-    with Path(f"paid-{mode}.jsonl").open("x", encoding="utf8") as output:
-        for index, count in enumerate((100, 500)):
+        before = [json.loads(line) for line in Path(f"{prefix}-before.jsonl").read_text().splitlines()]
+        if tuple(row["recipients"] for row in before) != counts:
+            raise RuntimeError("Incomplete or incompatible baseline")
+    with Path(f"{prefix}-{mode}.jsonl").open("x", encoding="utf8") as output:
+        for index, count in enumerate(counts):
             result = measure(mode, count)
             if mode == "after" and result["payout_digest"] != before[index]["payout_digest"]:
                 raise RuntimeError("Per-account payout or ledger mismatch")
