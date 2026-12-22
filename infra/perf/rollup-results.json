@@ -1,0 +1,98 @@
+{
+  "day31": {
+    "buckets": 31,
+    "raw": {
+      "p95_ms": 1.09616,
+      "rows_examined": [
+        744
+      ],
+      "plan": "-> Table scan on <temporary>  (actual time=0.707..0.709 rows=31 loops=1)\n    -> Aggregate using temporary table  (actual time=0.706..0.706 rows=31 loops=1)\n        -> Filter: ((generation_hourly.data_status = 'COMPLETE') and (generation_hourly.generation_kwh is not null))  (cost=335 rows=67) (actual time=0.0673..0.564 rows=744 loops=1)\n            -> Index range scan on generation_hourly using plant_id over (plant_id = 1 AND '2025-01-01 00:00:00' <= hour_at < '2025-02-01 00:00:00'), with index condition: ((generation_hourly.plant_id = 1) and (generation_hourly.hour_at >= TIMESTAMP'2025-01-01 00:00:00') and (generation_hourly.hour_at < TIMESTAMP'2025-02-01 00:00:00'))  (cost=335 rows=744) (actual time=0.0647..0.472 rows=744 loops=1)\n"
+    },
+    "rollup": {
+      "p95_ms": 0.161522,
+      "rows_examined": [
+        31
+      ],
+      "plan": "-> Filter: ((generation_daily_perf.plant_id = 1) and (generation_daily_perf.day_at >= DATE'2025-01-01') and (generation_daily_perf.day_at < DATE'2025-02-01'))  (cost=6.47 rows=31) (actual time=0.0129..0.0174 rows=31 loops=1)\n    -> Index range scan on generation_daily_perf using PRIMARY over (plant_id = 1 AND '2025-01-01' <= day_at < '2025-02-01')  (cost=6.47 rows=31) (actual time=0.0108..0.013 rows=31 loops=1)\n"
+    }
+  },
+  "day365": {
+    "buckets": 365,
+    "raw": {
+      "p95_ms": 7.197461,
+      "rows_examined": [
+        35040
+      ],
+      "plan": "-> Table scan on <temporary>  (actual time=8.67..8.7 rows=365 loops=1)\n    -> Aggregate using temporary table  (actual time=8.67..8.67 rows=365 loops=1)\n        -> Filter: ((generation_hourly.data_status = 'COMPLETE') and (generation_hourly.plant_id = 1) and (generation_hourly.hour_at >= TIMESTAMP'2025-01-01 00:00:00') and (generation_hourly.hour_at < TIMESTAMP'2026-01-01 00:00:00') and (generation_hourly.generation_kwh is not null))  (cost=3504 rows=1477) (actual time=0.0477..6.89 rows=8760 loops=1)\n            -> Table scan on generation_hourly  (cost=3504 rows=35040) (actual time=0.0401..4.02 rows=35040 loops=1)\n"
+    },
+    "rollup": {
+      "p95_ms": 0.241542,
+      "rows_examined": [
+        365
+      ],
+      "plan": "-> Filter: ((generation_daily_perf.plant_id = 1) and (generation_daily_perf.day_at >= DATE'2025-01-01') and (generation_daily_perf.day_at < DATE'2026-01-01'))  (cost=73.4 rows=365) (actual time=0.0197..0.0996 rows=365 loops=1)\n    -> Index range scan on generation_daily_perf using PRIMARY over (plant_id = 1 AND '2025-01-01' <= day_at < '2026-01-01')  (cost=73.4 rows=365) (actual time=0.0175..0.072 rows=365 loops=1)\n"
+    },
+    "forced_index": {
+      "p95_ms": 8.307779,
+      "rows_examined": [
+        8760
+      ],
+      "plan": "-> Table scan on <temporary>  (actual time=8.84..8.86 rows=365 loops=1)\n    -> Aggregate using temporary table  (actual time=8.84..8.84 rows=365 loops=1)\n        -> Filter: ((generation_hourly.data_status = 'COMPLETE') and (generation_hourly.generation_kwh is not null))  (cost=7383 rows=1477) (actual time=0.352..6.96 rows=8760 loops=1)\n            -> Index range scan on generation_hourly using plant_id over (plant_id = 1 AND '2025-01-01 00:00:00' <= hour_at < '2026-01-01 00:00:00'), with index condition: ((generation_hourly.plant_id = 1) and (generation_hourly.hour_at >= TIMESTAMP'2025-01-01 00:00:00') and (generation_hourly.hour_at < TIMESTAMP'2026-01-01 00:00:00'))  (cost=7383 rows=16406) (actual time=0.351..6.19 rows=8760 loops=1)\n"
+    }
+  },
+  "month12": {
+    "buckets": 12,
+    "raw": {
+      "p95_ms": 7.515133,
+      "rows_examined": [
+        35040
+      ],
+      "plan": "-> Table scan on <temporary>  (actual time=8.57..8.57 rows=12 loops=1)\n    -> Aggregate using temporary table  (actual time=8.57..8.57 rows=12 loops=1)\n        -> Filter: ((generation_hourly.data_status = 'COMPLETE') and (generation_hourly.plant_id = 1) and (generation_hourly.hour_at >= TIMESTAMP'2025-01-01 00:00:00') and (generation_hourly.hour_at < TIMESTAMP'2026-01-01 00:00:00') and (generation_hourly.generation_kwh is not null))  (cost=3504 rows=1477) (actual time=0.0402..6.57 rows=8760 loops=1)\n            -> Table scan on generation_hourly  (cost=3504 rows=35040) (actual time=0.0374..3.83 rows=35040 loops=1)\n"
+    },
+    "rollup": {
+      "p95_ms": 0.105079,
+      "rows_examined": [
+        12
+      ],
+      "plan": "-> Filter: ((generation_monthly_perf.plant_id = 1) and (generation_monthly_perf.month_at >= DATE'2025-01-01') and (generation_monthly_perf.month_at < DATE'2026-01-01'))  (cost=2.67 rows=12) (actual time=0.0116..0.0142 rows=12 loops=1)\n    -> Index range scan on generation_monthly_perf using PRIMARY over (plant_id = 1 AND '2025-01-01' <= month_at < '2026-01-01')  (cost=2.67 rows=12) (actual time=0.00933..0.0111 rows=12 loops=1)\n"
+    },
+    "forced_index": {
+      "p95_ms": 8.05512,
+      "rows_examined": [
+        8760
+      ],
+      "plan": "-> Table scan on <temporary>  (actual time=9.32..9.32 rows=12 loops=1)\n    -> Aggregate using temporary table  (actual time=9.32..9.32 rows=12 loops=1)\n        -> Filter: ((generation_hourly.data_status = 'COMPLETE') and (generation_hourly.generation_kwh is not null))  (cost=7383 rows=1477) (actual time=0.316..7.29 rows=8760 loops=1)\n            -> Index range scan on generation_hourly using plant_id over (plant_id = 1 AND '2025-01-01 00:00:00' <= hour_at < '2026-01-01 00:00:00'), with index condition: ((generation_hourly.plant_id = 1) and (generation_hourly.hour_at >= TIMESTAMP'2025-01-01 00:00:00') and (generation_hourly.hour_at < TIMESTAMP'2026-01-01 00:00:00'))  (cost=7383 rows=16406) (actual time=0.314..6.5 rows=8760 loops=1)\n"
+    }
+  },
+  "partial": {
+    "buckets": 4,
+    "raw": {
+      "p95_ms": 1.916781,
+      "rows_examined": [
+        1944
+      ],
+      "plan": "-> Table scan on <temporary>  (actual time=1.76..1.76 rows=4 loops=1)\n    -> Aggregate using temporary table  (actual time=1.75..1.75 rows=4 loops=1)\n        -> Filter: ((generation_hourly.data_status = 'COMPLETE') and (generation_hourly.generation_kwh is not null))  (cost=875 rows=175) (actual time=0.144..1.37 rows=1944 loops=1)\n            -> Index range scan on generation_hourly using plant_id over (plant_id = 1 AND '2025-01-21 00:00:00' <= hour_at < '2025-04-12 00:00:00'), with index condition: ((generation_hourly.plant_id = 1) and (generation_hourly.hour_at >= TIMESTAMP'2025-01-21 00:00:00') and (generation_hourly.hour_at < TIMESTAMP'2025-04-12 00:00:00'))  (cost=875 rows=1944) (actual time=0.143..1.22 rows=1944 loops=1)\n"
+    },
+    "rollup": {
+      "p95_ms": 0.15265,
+      "rows_examined": [
+        81
+      ],
+      "plan": "-> Table scan on <temporary>  (actual time=0.0594..0.0597 rows=4 loops=1)\n    -> Aggregate using temporary table  (actual time=0.0583..0.0583 rows=4 loops=1)\n        -> Filter: ((generation_daily_perf.plant_id = 1) and (generation_daily_perf.day_at >= DATE'2025-01-21') and (generation_daily_perf.day_at < DATE'2025-04-12'))  (cost=16.5 rows=81) (actual time=0.0152..0.0247 rows=81 loops=1)\n            -> Index range scan on generation_daily_perf using PRIMARY over (plant_id = 1 AND '2025-01-21' <= day_at < '2025-04-12')  (cost=16.5 rows=81) (actual time=0.0132..0.0174 rows=81 loops=1)\n"
+    }
+  },
+  "after_correction": [
+    [
+      "2025-01-31 22:00:00\t23\t4600.000000000",
+      "2025-02-01 23:00:00\t24\t3595.456000000"
+    ],
+    [
+      "2025-01-31 22:00:00\t743\t144949.000000000",
+      "2025-02-28 23:00:00\t648\t124162.456000000"
+    ],
+    [
+      "2025-01-31 22:00:00\t23\t4600.000000000",
+      "2025-02-01 23:00:00\t24\t3595.456000000"
+    ]
+  ]
+}
