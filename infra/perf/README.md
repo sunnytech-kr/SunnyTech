@@ -4,6 +4,8 @@
 
 [월 정산 기지급액 누적 관리와 마이그레이션 (#156)](paid-total.md)
 
+[배당 지급 SQL 일괄 처리와 거래 경합 비교 (#157)](payment-sql.md)
+
 JDK 17과 Docker Compose v2 이상이 필요하다. 저장소 루트에서 PowerShell로 실행한다.
 Docker Desktop은 Linux 컨테이너 모드로 시작한다.
 

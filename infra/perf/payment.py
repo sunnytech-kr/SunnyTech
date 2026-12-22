@@ -9,7 +9,14 @@ from pathlib import Path
 from seed import HERE, compose, run
 
 
-def experiment(size, workload=None, *, recipients=500, inspect=None):
+def run_batch(docker, size):
+    docker("run", "--rm", "--no-deps", "-T", "-v",
+           "../../backend/batch/build/libs/batch.jar:/app/batch.jar:ro",
+           "api", "java", "-jar", "/app/batch.jar", "--settlement.run.enabled=true",
+           f"--settlement.payment.chunk-size={size}")
+
+
+def experiment(size, workload=None, *, recipients=500, inspect=None, batch=run_batch):
     project = "sunnytech-payment-" + secrets.token_hex(8)
 
     def docker(*args, stdin=None):
@@ -49,10 +56,7 @@ def experiment(size, workload=None, *, recipients=500, inspect=None):
         if workload:
             return workload(project, size, docker, sql, metrics)
         before = metrics()
-        docker("run", "--rm", "--no-deps", "-T", "-v",
-               "../../backend/batch/build/libs/batch.jar:/app/batch.jar:ro",
-               "api", "java", "-jar", "/app/batch.jar", "--settlement.run.enabled=true",
-               f"--settlement.payment.chunk-size={size}")
+        batch(docker, size)
         delta = {k: v - before[k] for k, v in metrics().items()}
         times = sql("""
           SELECT o.settlement_id,TIMESTAMPDIFF(MICROSECOND,o.started_at,o.completed_at)/1000,
