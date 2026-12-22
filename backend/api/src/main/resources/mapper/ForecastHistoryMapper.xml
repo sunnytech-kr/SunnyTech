@@ -12,6 +12,7 @@
             <arg column="turnover" javaType="java.math.BigDecimal"/>
             <arg column="volume" javaType="java.math.BigDecimal"/>
             <arg column="rec_days" javaType="_int"/>
+            <arg column="rec_dates" javaType="java.lang.String"/>
             <arg column="invalid_days" javaType="_int"/>
         </constructor>
     </resultMap>
@@ -20,6 +21,7 @@
          per month. A correction received after asOf cannot be used for historical forecasts. -->
     <select id="totals" resultMap="total">
         SELECT e.*, r.turnover, r.volume, COALESCE(r.rec_days, 0) AS rec_days,
+               r.rec_dates,
                COALESCE(r.invalid_days, 0) AS invalid_days
         FROM (
             SELECT YEAR(g.hour_at) AS yr, MONTH(g.hour_at) AS mo,
@@ -42,6 +44,7 @@
         LEFT JOIN (
             SELECT YEAR(d.trade_date) AS yr, MONTH(d.trade_date) AS mo,
                    COUNT(DISTINCT d.trade_date) AS rec_days,
+                   GROUP_CONCAT(DISTINCT DAYOFMONTH(d.trade_date)) AS rec_dates,
                    SUM(d.average_price_krw * d.trade_volume) AS turnover,
                    SUM(d.trade_volume) AS volume,
                    SUM(CASE WHEN d.data_status = 'COMPLETE' AND

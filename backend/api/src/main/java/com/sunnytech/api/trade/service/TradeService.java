@@ -3,6 +3,7 @@ package com.sunnytech.api.trade.service;
 import com.sunnytech.api.global.GeneratedId;
 import com.sunnytech.api.global.exception.BusinessException;
 import com.sunnytech.api.global.exception.ErrorCode;
+import com.sunnytech.api.global.observability.OperationLog.*;
 import com.sunnytech.api.trade.dto.TradeRequest;
 import com.sunnytech.api.trade.dto.TradeRequest.Side;
 import com.sunnytech.api.trade.dto.TradeResponse;
@@ -53,9 +54,25 @@ public class TradeService {
   }
 
   public Result execute(long memberId, String key, TradeRequest request) {
+    var timing = new Timing();
+    Outcome result = Outcome.FAILED;
+    try {
+      Result trade = executeTimed(memberId, key, request, timing);
+      result = trade.replayed() ? Outcome.REPLAYED : Outcome.COMMITTED;
+      return trade;
+    } catch (BusinessException error) {
+      if (error.isClientError()) result = Outcome.REJECTED;
+      throw error;
+    } finally {
+      if (request.side() != null)
+        timing.finish(request.side() == Side.BUY ? Operation.BUY : Operation.REDEEM, result);
+    }
+  }
+
+  private Result executeTimed(long memberId, String key, TradeRequest request, Timing timing) {
     String hash = requestHash(request);
     try {
-      return executeOrReplayOnConflict(memberId, key, request, hash);
+      return executeOrReplayOnConflict(memberId, key, request, hash, timing);
     } catch (TransientDataAccessException
         | RecoverableDataAccessException
         | DataAccessResourceFailureException
@@ -73,9 +90,9 @@ public class TradeService {
   }
 
   private Result executeOrReplayOnConflict(
-      long memberId, String key, TradeRequest request, String hash) {
+      long memberId, String key, TradeRequest request, String hash, Timing timing) {
     try {
-      return transaction.execute(status -> executeLocked(memberId, key, request, hash));
+      return transaction.execute(status -> executeLocked(memberId, key, request, hash, timing));
     } catch (DuplicateKeyException conflict) {
       // The failed transaction has rolled back. Read the winning response in a new transaction.
       Result replay = transaction.execute(status -> replay(memberId, key, hash));
@@ -86,13 +103,14 @@ public class TradeService {
     }
   }
 
-  private Result executeLocked(long memberId, String key, TradeRequest request, String hash) {
+  private Result executeLocked(
+      long memberId, String key, TradeRequest request, String hash, Timing timing) {
     Result existing = replay(memberId, key, hash);
     if (existing != null) {
       return existing;
     }
     long plantId = request.plantId();
-    Plant plant = mapper.lockPlant(plantId);
+    Plant plant = timing.lockQuery(() -> mapper.lockPlant(plantId));
     if (plant == null) {
       throw new BusinessException(ErrorCode.PLANT_NOT_FOUND);
     }
@@ -109,8 +127,8 @@ public class TradeService {
       throw processingFailed("missing_trade_accounts");
     }
     // Lock one PK at a time so execution plans cannot change the acquisition order.
-    Account first = mapper.lockAccount(accountIds.get(0));
-    Account second = mapper.lockAccount(accountIds.get(1));
+    Account first = timing.lockQuery(() -> mapper.lockAccount(accountIds.get(0)));
+    Account second = timing.lockQuery(() -> mapper.lockAccount(accountIds.get(1)));
     if (first == null || second == null || first.kind().equals(second.kind())) {
       throw processingFailed("inconsistent_trade_accounts");
     }
@@ -119,8 +137,8 @@ public class TradeService {
     if (existing != null) {
       return existing;
     }
-    Holding firstHolding = mapper.lockHolding(plantId, first.id());
-    Holding secondHolding = mapper.lockHolding(plantId, second.id());
+    Holding firstHolding = timing.lockQuery(() -> mapper.lockHolding(plantId, first.id()));
+    Holding secondHolding = timing.lockQuery(() -> mapper.lockHolding(plantId, second.id()));
     boolean userFirst = first.kind().equals("USER");
     Account user = userFirst ? first : second;
     Account platform = userFirst ? second : first;

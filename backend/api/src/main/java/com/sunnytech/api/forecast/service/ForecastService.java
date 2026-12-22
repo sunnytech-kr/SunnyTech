@@ -6,6 +6,7 @@ import com.sunnytech.api.forecast.repository.ForecastHistoryMapper;
 import com.sunnytech.api.global.time.KoreanTime;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
@@ -13,8 +14,10 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -89,6 +92,41 @@ public class ForecastService {
         .truncatedTo(ChronoUnit.MICROS);
   }
 
+  // KPX market rules 11.1.6. Only closures on Tuesdays and Thursdays affect coverage.
+  private static final Set<LocalDate> REC_CLOSURES =
+      Set.of(
+          LocalDate.of(2024, 6, 6),
+          LocalDate.of(2024, 8, 15),
+          LocalDate.of(2024, 9, 17),
+          LocalDate.of(2024, 10, 1),
+          LocalDate.of(2024, 10, 3),
+          LocalDate.of(2025, 1, 28),
+          LocalDate.of(2025, 1, 30),
+          LocalDate.of(2025, 5, 1),
+          LocalDate.of(2025, 5, 6),
+          LocalDate.of(2025, 6, 3),
+          LocalDate.of(2025, 10, 7),
+          LocalDate.of(2025, 10, 9),
+          LocalDate.of(2025, 12, 25),
+          LocalDate.of(2026, 1, 1),
+          LocalDate.of(2026, 2, 17),
+          LocalDate.of(2026, 5, 5),
+          LocalDate.of(2026, 9, 24));
+
+  private static boolean hasRecCoverage(YearMonth month, ForecastHistoryMapper.Total total) {
+    if (total.recDays() == month.lengthOfMonth()) return true;
+    if (total.recDates() == null) return false;
+    var observed = new HashSet<Integer>();
+    for (String day : total.recDates().split(",")) observed.add(Integer.parseInt(day));
+    for (int day = 1; day <= month.lengthOfMonth(); day++) {
+      LocalDate date = month.atDay(day);
+      DayOfWeek weekday = date.getDayOfWeek();
+      if (weekday != DayOfWeek.TUESDAY && weekday != DayOfWeek.THURSDAY) continue;
+      if (!observed.remove(day) && !REC_CLOSURES.contains(date)) return false;
+    }
+    return observed.isEmpty();
+  }
+
   private History inputs(long plantId, OffsetDateTime cutoff) {
     var end = YearMonth.from(cutoff).atDay(1).atStartOfDay();
     var generation = new ArrayList<Generation>();
@@ -100,7 +138,7 @@ public class ForecastService {
       generation.add(new Generation(month.toString(), total.kwh(), "COMPLETE"));
       if (total.pricedHours() != total.hours()
           || total.kwh().signum() == 0
-          || total.recDays() != month.lengthOfMonth()
+          || !hasRecCoverage(month, total)
           || total.invalidDays() != 0
           || total.volume() == null
           || total.volume().signum() <= 0) continue;
