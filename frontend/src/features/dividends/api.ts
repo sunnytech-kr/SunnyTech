@@ -27,6 +27,8 @@ interface Statement extends Dividend {
   totalIssuedUnits: number;
   settlementDurationSeconds: number;
   allocatedPnlKrw: number;
+  rawPnlNumerator: string | null;
+  rawPnlDenominator: string | null;
   accountingAdjustmentKrw: number | null;
 }
 
