@@ -12,3 +12,10 @@ dependencies {
 tasks.named('test') {
     useJUnitPlatform()
 }
+
+tasks.register('dividendWriterBenchmark', JavaExec) {
+    group = 'verification'
+    description = 'Compare dividend INSERT strategies against the isolated local MySQL fixture'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.sunnytech.batch.settlement.DividendWriterBenchmark'
+}

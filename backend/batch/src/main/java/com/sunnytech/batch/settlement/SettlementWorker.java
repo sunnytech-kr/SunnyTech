@@ -17,6 +17,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import org.springframework.batch.core.BatchStatus;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Component;
@@ -27,12 +29,23 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 public class SettlementWorker {
   private final JdbcTemplate jdbc;
+  private final DividendWriter dividends;
+  static final int DEFAULT_BATCH_SIZE = 500;
   private final TransactionTemplate transaction;
   private final ObjectMapper json = new ObjectMapper();
   private final SettlementCalculation calculation = new SettlementCalculation();
 
   SettlementWorker(JdbcTemplate jdbc, PlatformTransactionManager manager) {
+    this(jdbc, manager, DEFAULT_BATCH_SIZE);
+  }
+
+  @Autowired
+  SettlementWorker(
+      JdbcTemplate jdbc,
+      PlatformTransactionManager manager,
+      @Value("${settlement.dividend.batch-size:" + DEFAULT_BATCH_SIZE + "}") int batchSize) {
     this.jdbc = jdbc;
+    this.dividends = new DividendWriter(jdbc, batchSize);
     transaction = new TransactionTemplate(manager);
     transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     transaction.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
@@ -448,9 +461,7 @@ public class SettlementWorker {
                   result.rec(),
                   result.cost(),
                   result.income());
-              for (var allocation : result.users()) {
-                writeAllocation(period, allocation);
-              }
+              dividends.write(period.id, result.users());
               if (!result.users().isEmpty()) {
                 requireSafeId(
                     scalar("SELECT MAX(id) FROM dividend WHERE settlement_id=?", period.id));
@@ -842,33 +853,7 @@ public class SettlementWorker {
         period.id);
   }
 
-  private void writeAllocation(Period period, SettlementCalculation.Allocation value) {
-    requireSafeIntegers(value.unitSeconds(), value.scheduled());
-    jdbc.update(
-        """
-        INSERT INTO dividend(settlement_id,account_id,holding_unit_seconds,allocated_smp_revenue_krw,
-          allocated_rec_revenue_krw,allocated_operating_cost_krw,allocated_pnl_krw,
-          scheduled_amount_krw,status,raw_pnl_numerator,raw_pnl_denominator,payout_numerator,
-          payout_denominator,accounting_adjustment_krw)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-        """,
-        period.id,
-        value.account(),
-        value.unitSeconds(),
-        value.smp(),
-        value.rec(),
-        value.cost(),
-        value.pnl(),
-        value.scheduled(),
-        value.scheduled() == 0 ? "SKIPPED" : "PENDING",
-        value.rawPnl().numerator().toString(),
-        value.rawPnl().denominator().toString(),
-        value.payout().numerator().toString(),
-        value.payout().denominator().toString(),
-        value.accountingAdjustment());
-  }
-
-  private static void requireSafeIntegers(long... values) {
+  static void requireSafeIntegers(long... values) {
     final long max = 9_007_199_254_740_991L;
     for (long value : values) {
       if (value < -max || value > max) {
