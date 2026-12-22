@@ -282,9 +282,11 @@ button,
   min-height: 56px;
   background: var(--canvas);
   border-radius: var(--radius-sm);
-  padding-left: 12px;
+  gap: 0;
 }
 input {
+  align-self: stretch;
+  padding-left: 12px;
   width: 100%;
   min-width: 0;
   border: none;
