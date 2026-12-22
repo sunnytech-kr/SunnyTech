@@ -43,7 +43,12 @@ for (const width of [360, 390]) {
         }),
       );
       await page.route("**/api/v1/dividends/1", (r) =>
-        r.fulfill({ json: example("dividends/{dividendId}") }),
+        r.fulfill({
+          json: {
+            ...example("dividends/{dividendId}"),
+            accountingAdjustmentKrw: -2e-12,
+          },
+        }),
       );
       await page.route(
         "**/api/v1/dividends/1",
@@ -63,6 +68,12 @@ for (const width of [360, 390]) {
       await expect(page.getByRole("alert")).toContainText("접근할 수 없는");
       await page.getByRole("button", { name: "다시 시도" }).click();
       await expect(page.getByText("5,184,000 조각·초")).toBeVisible();
+      await expect(
+        page
+          .locator(".detail-row")
+          .filter({ hasText: "회계 조정액" })
+          .locator("strong"),
+      ).toHaveText("0원");
       await expect(
         page.getByText("1,200원", { exact: true }).first(),
       ).toBeVisible();
