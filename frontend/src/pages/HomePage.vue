@@ -7,7 +7,13 @@ import StState from "@/shared/ui/StState.vue";
 import PlantPhoto from "@/shared/ui/PlantPhoto.vue";
 import HomeBalance from "@/features/portfolio/HomeBalance.vue";
 import PlantCard from "@/features/plants/PlantCard.vue";
-import { search, sorts, type Catalog } from "@/features/plants/catalog";
+import {
+  regionLabel,
+  regions,
+  search,
+  sorts,
+  type Catalog,
+} from "@/features/plants/catalog";
 
 const route = useRoute(),
   router = useRouter();
@@ -17,16 +23,46 @@ const keyword = ref(""),
 const result = ref<Catalog>(),
   error = ref("");
 const sort = computed(() => String(route.query.sort ?? "NAME_ASC"));
-function submit() {
+const region = computed(() =>
+  typeof route.query.region === "string" ? route.query.region.trim() : "",
+);
+// The API accepts exact regional codes and free-form locations saved by admins.
+const seenRegions = ref(new Set(Object.keys(regions)));
+const regionOptions = computed(() => {
+  const options = new Set(seenRegions.value);
+  if (region.value) options.add(region.value);
+  return [...options];
+});
+const loading = computed(() => !result.value && !error.value);
+const sameSearch = computed(
+  () =>
+    keyword.value.trim() === (route.query.keyword ?? "") &&
+    ai.value === (route.query.ai === "1"),
+);
+function submit(selectedRegion = region.value) {
   const q = keyword.value.trim();
   if (ai.value && !q) return;
+  if (sameSearch.value && selectedRegion === region.value) {
+    if (loading.value) return;
+    if (!Number(route.query.page)) {
+      retry.value++;
+      return;
+    }
+  }
   router.push({
     path: "/",
     query: {
       keyword: q || undefined,
       ai: ai.value ? "1" : undefined,
+      region: ai.value ? undefined : selectedRegion || undefined,
       sort: ai.value ? undefined : route.query.sort,
     },
+  });
+}
+function correctPage(page: number) {
+  router.replace({
+    path: "/",
+    query: { ...route.query, page: page ? String(page) : undefined },
   });
 }
 function update(changes: { page?: string; sort?: string }) {
@@ -40,18 +76,32 @@ watch(
     cleanup(() => controller.abort());
     keyword.value = String(route.query.keyword ?? "").slice(0, 255);
     ai.value = route.query.ai === "1" && !!keyword.value.trim();
-    const page = Number(route.query.page);
+    const page = Number(route.query.page ?? 0);
+    if (!Number.isInteger(page) || page < 0 || page > 2_147_483_647) {
+      correctPage(0);
+      return;
+    }
     error.value = "";
     result.value = undefined;
     search(
       keyword.value,
       ai.value,
       sort.value,
-      Number.isSafeInteger(page) && page >= 0 ? page : 0,
+      page,
       controller.signal,
+      region.value,
     )
       .then((data) => {
-        if (!controller.signal.aborted) result.value = data;
+        if (controller.signal.aborted) return;
+        const lastPage = Math.max(0, data.totalPages - 1);
+        if (page > lastPage) {
+          correctPage(lastPage);
+          return;
+        }
+        for (const item of data.items) {
+          if (item.region) seenRegions.value.add(item.region);
+        }
+        result.value = data;
       })
       .catch((e) => {
         if (controller.signal.aborted) return;
@@ -70,7 +120,7 @@ watch(
   <section class="intro">
     <HomeBalance v-if="route.fullPath === '/'" />
     <h1>태양광에 투자하기</h1>
-    <form role="search" @submit.prevent="submit">
+    <form role="search" @submit.prevent="submit()">
       <div class="mode">
         <button type="button" :aria-pressed="!ai" @click="ai = false">
           이름 검색
@@ -78,6 +128,17 @@ watch(
         <button type="button" :aria-pressed="ai" @click="ai = true">
           <Sparkles :size="15" />AI 검색
         </button>
+        <select
+          v-if="!ai"
+          aria-label="지역"
+          :value="region"
+          @change="submit(($event.target as HTMLSelectElement).value)"
+        >
+          <option value="">전체 지역</option>
+          <option v-for="value in regionOptions" :key="value" :value="value">
+            {{ regionLabel(value) }}
+          </option>
+        </select>
       </div>
       <div class="field">
         <input
@@ -93,7 +154,7 @@ watch(
         <button
           type="submit"
           aria-label="검색하기"
-          :disabled="ai && !keyword.trim()"
+          :disabled="(ai && !keyword.trim()) || (loading && sameSearch)"
         >
           <Search :size="20" />
         </button>
@@ -149,7 +210,7 @@ watch(
         :key="item.plantId"
         :item="item"
       />
-      <div v-if="result.totalPages > 1 || result.page > 0" class="pages">
+      <div v-if="result.totalPages > 1" class="pages">
         <button
           :disabled="!result.page"
           @click="update({ page: String(result.page - 1) })"
@@ -191,6 +252,11 @@ button,
   display: flex;
   align-items: center;
   gap: 6px;
+}
+.mode select {
+  margin-left: auto;
+  max-width: 36%;
+  text-overflow: ellipsis;
 }
 .mode button {
   font-weight: 700;
