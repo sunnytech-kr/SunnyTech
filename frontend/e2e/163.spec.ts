@@ -40,6 +40,16 @@ for (const width of [320, 360, 390, 768, 1440]) {
       const last = page.getByText("써니솔라 " + count + "호", { exact: true });
       await expect(last).toBeVisible();
       await capture("products" + count);
+      if (count === 6) {
+        const columns = await page
+          .locator(".cards > a")
+          .evaluateAll(
+            (cards) =>
+              new Set(cards.map((card) => card.getBoundingClientRect().left))
+                .size,
+          );
+        expect(columns).toBe(width >= 1024 ? 3 : width >= 768 ? 2 : 1);
+      }
       await last.click({ trial: true });
     }
     await page
@@ -50,6 +60,9 @@ for (const width of [320, 360, 390, 768, 1440]) {
     await expect(sell).toBeVisible();
     await expect(page.getByText("-400원 (-2%)")).toBeVisible();
     await capture("portfolio");
+    const summary = await page.locator(".overview").boundingBox();
+    const holdings = await page.locator(".positions").boundingBox();
+    expect(holdings!.x >= summary!.x + summary!.width).toBe(width >= 768);
     await sell.click({ trial: true });
   });
 }

@@ -128,47 +128,49 @@ watch(
 <template>
   <section class="intro">
     <HomeBalance v-if="route.fullPath === '/'" />
-    <h1>태양광에 투자하기</h1>
-    <form role="search" @submit.prevent="submit()">
-      <div class="mode">
-        <button type="button" :aria-pressed="!ai" @click="ai = false">
-          이름 검색
-        </button>
-        <button type="button" :aria-pressed="ai" @click="ai = true">
-          <Sparkles :size="15" />AI 검색
-        </button>
-        <select
-          v-if="!ai"
-          aria-label="지역"
-          :value="region"
-          @change="submit(($event.target as HTMLSelectElement).value)"
-        >
-          <option value="">전체 지역</option>
-          <option v-for="value in regionOptions" :key="value" :value="value">
-            {{ regionLabel(value) }}
-          </option>
-        </select>
-      </div>
-      <div class="field">
-        <input
-          v-model="keyword"
-          aria-label="상품 검색"
-          type="search"
-          maxlength="255"
-          :required="ai"
-          :placeholder="
-            ai ? '전남에서 배당률 8% 이상' : '발전소 이름을 입력하세요'
-          "
-        />
-        <button
-          type="submit"
-          aria-label="검색하기"
-          :disabled="(ai && !keyword.trim()) || (loading && sameSearch)"
-        >
-          <Search :size="20" />
-        </button>
-      </div>
-    </form>
+    <div class="search-panel">
+      <h1>태양광에 투자하기</h1>
+      <form role="search" @submit.prevent="submit()">
+        <div class="mode">
+          <button type="button" :aria-pressed="!ai" @click="ai = false">
+            이름 검색
+          </button>
+          <button type="button" :aria-pressed="ai" @click="ai = true">
+            <Sparkles :size="15" />AI 검색
+          </button>
+          <select
+            v-if="!ai"
+            aria-label="지역"
+            :value="region"
+            @change="submit(($event.target as HTMLSelectElement).value)"
+          >
+            <option value="">전체 지역</option>
+            <option v-for="value in regionOptions" :key="value" :value="value">
+              {{ regionLabel(value) }}
+            </option>
+          </select>
+        </div>
+        <div class="field">
+          <input
+            v-model="keyword"
+            aria-label="상품 검색"
+            type="search"
+            maxlength="255"
+            :required="ai"
+            :placeholder="
+              ai ? '전남에서 배당률 8% 이상' : '발전소 이름을 입력하세요'
+            "
+          />
+          <button
+            type="submit"
+            aria-label="검색하기"
+            :disabled="(ai && !keyword.trim()) || (loading && sameSearch)"
+          >
+            <Search :size="20" />
+          </button>
+        </div>
+      </form>
+    </div>
   </section>
   <section class="products" aria-label="투자상품 목록">
     <div class="heading">
@@ -214,12 +216,14 @@ watch(
         title="검색 결과가 없어요"
         description="다른 이름이나 조건으로 검색해 주세요."
       />
-      <PlantCard
-        v-for="(item, index) in result.items"
-        :key="item.plantId"
-        :item="item"
-        :priority="index === 0"
-      />
+      <div v-else class="cards">
+        <PlantCard
+          v-for="(item, index) in result.items"
+          :key="item.plantId"
+          :item="item"
+          :priority="index === 0"
+        />
+      </div>
       <div v-if="result.totalPages > 1" class="pages">
         <button
           :disabled="!result.page"
@@ -338,5 +342,36 @@ p {
   font-size: 13px;
   line-height: 1.55;
   padding: 6px 8px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+@media (min-width: 768px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .intro:has(.balance) {
+    display: grid;
+    grid-template-columns: minmax(300px, 35%) minmax(0, 1fr);
+    align-items: center;
+    gap: 24px;
+  }
+  .intro .balance {
+    margin-bottom: 0;
+  }
+}
+@media (min-width: 1024px) {
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .intro {
+    padding-block: 32px;
+  }
+  .heading h2 {
+    font-size: 20px;
+  }
 }
 </style>
