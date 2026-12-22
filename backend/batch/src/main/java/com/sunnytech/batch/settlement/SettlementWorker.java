@@ -654,6 +654,20 @@ public class SettlementWorker {
   }
 
   private void payChunk(long settlementId, List<PaymentTarget> chunk) {
+    for (int attempt = 1; ; attempt++) {
+      try {
+        payChunkOnce(settlementId, chunk, attempt < 3);
+        return;
+      } catch (org.springframework.dao.CannotAcquireLockException contention) {
+        if (attempt >= 3) {
+          throw contention;
+        }
+        // A recipient may own two plants. Retry only after the entire chunk rolled back.
+      }
+    }
+  }
+
+  private void payChunkOnce(long settlementId, List<PaymentTarget> chunk, boolean canRetry) {
     // Only a payOne failure identifies a recipient. A commit failure affects the entire chunk.
     class PaymentFailure extends RuntimeException {
       final long id;
@@ -700,6 +714,11 @@ public class SettlementWorker {
             }
           });
     } catch (PaymentFailure failure) {
+      if (canRetry
+          && failure.getCause()
+              instanceof org.springframework.dao.CannotAcquireLockException contention) {
+        throw contention;
+      }
       transaction.executeWithoutResult(
           tx -> {
             lockPeriod(settlementId);
