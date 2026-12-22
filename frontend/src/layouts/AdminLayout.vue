@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ShieldCheck, PanelsTopLeft, ArrowUpRight } from "@lucide/vue";
-import logo from "@/shared/assets/sunnytech-horizontal.png";
+import logo from "@/shared/assets/sunnytech-horizontal.webp";
 </script>
 <template>
   <div class="admin">

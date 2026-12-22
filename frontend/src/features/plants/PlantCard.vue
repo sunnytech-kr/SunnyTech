@@ -5,7 +5,7 @@ import StBadge from "@/shared/ui/StBadge.vue";
 import { computed } from "vue";
 import { type Product, regionLabel } from "./catalog";
 import { percent, won, shares } from "@/shared/format";
-const props = defineProps<{ item: Product }>();
+const props = defineProps<{ item: Product; priority?: boolean }>();
 const risk = computed(() => {
   const labels: Record<string, string> = {
     LOW: "낮음",
@@ -20,7 +20,7 @@ const risk = computed(() => {
 </script>
 <template>
   <RouterLink :to="'/plants/' + item.plantId" class="plant">
-    <PlantPhoto :plant-id="item.plantId" />
+    <PlantPhoto :priority="priority" :plant-id="item.plantId" />
     <div class="head">
       <div>
         <small>{{ regionLabel(item.region) }} · 태양광</small>

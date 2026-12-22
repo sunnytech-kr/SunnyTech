@@ -6,4 +6,6 @@ frontend에서 Node 24, npm ci, npx playwright install chromium, npm run build �
 - Playwright Chromium은 각 화면을 새 컨텍스트에서 360·390 × 812, DPR 2, 네트워크 제한 없이 3회 측정한다. 준비 시간은 첫 상품 링크, 분석 링크, 분석 근거 제목이 탐지될 때까지다. 전환은 상세 로딩 종료 후 클릭부터 분석 근거 제목 표시까지다. API는 사진을 포함한 /api/v1 리소스 수다. 전환에는 페이지 로드 지표를 적용하지 않는다.
 - Lighthouse 12.8.2는 별도로 기본 모바일 시뮬레이션을 각 경로 3회 실행한다. 지표별 중앙값이며 Playwright와 측정 조건이 다르다. 작은 시간 차이는 반복 편차일 수 있다.
 
-[기준선](baseline.md)
+상세 페이지만 Lighthouse로 비교할 때는 `npm run perf -- selected --detail-only`를 쓴다. Playwright는 같은 흐름을 전체 실행한다.
+
+[기준선](baseline.md) · [이미지 최적화](images.md)

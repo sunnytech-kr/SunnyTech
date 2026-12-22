@@ -81,7 +81,10 @@ async function audit() {
   });
   try {
     const runs = [];
-    for (const path of ["/", "/plants/1", "/plants/1/analysis"]) {
+    const paths = argv.includes("--detail-only")
+      ? ["/plants/1"]
+      : ["/", "/plants/1", "/plants/1/analysis"];
+    for (const path of paths) {
       for (let i = 0; i < 3; i++) {
         const { lhr } = await lighthouse(url + path, {
           port,
