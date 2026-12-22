@@ -27,7 +27,10 @@ python -B batch.py
 - 전용 DB에서 배치 실행 전후 Innodb_row_lock_waits와 Innodb_row_lock_time 차이를 기록한다.
   웜업을 포함한 4건 전체 차이이며 JVM 대기 시간은 포함하지 않는다.
 
-## 기준 측정 결과
+## #141 기준 측정 결과
+
+아래 값은 #142 적용 전 기록이다. 현재 코드에서는 `python -B batch.py --single`로
+건별 저장을 재현한다. 기본 실행과의 비교는 [#142 보고서](dividend.md)를 참고한다.
 
 API 부하 테스트와 데이터 적재를 마치고 전용 프로젝트를 종료한 뒤 별도로 측정했다.
 

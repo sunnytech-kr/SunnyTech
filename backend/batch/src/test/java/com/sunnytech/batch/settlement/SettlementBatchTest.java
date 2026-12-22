@@ -30,6 +30,10 @@ class SettlementBatchTest {
   private record Fixture(JdbcTemplate jdbc, SettlementWorker worker, ApplicationRunner runner) {}
 
   private Fixture fixture() throws Exception {
+    return fixture(SettlementWorker.DEFAULT_BATCH_SIZE);
+  }
+
+  private Fixture fixture(int batchSize) throws Exception {
     var db =
         new DriverManagerDataSource(
             "jdbc:h2:mem:" + UUID.randomUUID() + ";MODE=MySQL;DB_CLOSE_DELAY=-1", "sa", "");
@@ -49,11 +53,52 @@ class SettlementBatchTest {
     var launcher = new TaskExecutorJobLauncher();
     launcher.setJobRepository(jobs);
     launcher.afterPropertiesSet();
-    var worker = new SettlementWorker(jdbc, manager);
+    var worker = new SettlementWorker(jdbc, manager, batchSize);
     var configuration = new SettlementJobConfiguration();
     var job = configuration.monthlySettlementJob(jobs, manager, worker);
     var runner = configuration.settlementQueueRunner(launcher, job, worker);
     return new Fixture(jdbc, worker, runner);
+  }
+
+  @Test
+  void failedSecondSnapshotRowRollsBackAndRetryMatchesSingleInserts() throws Exception {
+    var single = fixture(1);
+    var args = new DefaultApplicationArguments();
+    single.runner.run(args);
+    assertEquals("COMPLETED", status(single.jdbc, 1));
+    var batched = fixture();
+    var jdbc = batched.jdbc;
+    jdbc.update("ALTER TABLE dividend ADD CONSTRAINT fail_second CHECK (account_id<>4)");
+    batched.runner.run(args);
+    assertEquals("FAILED", status(jdbc, 1));
+    assertEquals(0L, count(jdbc, "SELECT COUNT(*) FROM dividend"));
+    assertEquals(0L, count(jdbc, "SELECT COUNT(*) FROM cash_entry"));
+    assertEquals(
+        0L, count(jdbc, "SELECT COUNT(*) FROM settlement WHERE snapshot_fixed_at IS NOT NULL"));
+
+    jdbc.update("ALTER TABLE dividend DROP CONSTRAINT fail_second");
+    // The retry API requeues the same settlement because its snapshot was not fixed.
+    jdbc.update("UPDATE settlement SET status='PROCESSING'");
+    jdbc.update(
+        "INSERT INTO operation_log(id,settlement_id,operation_type,status,active_range_key) "
+            + "VALUES(2,1,'SETTLEMENT_RUN','QUEUED','SETTLEMENT:1')");
+    batched.runner.run(args);
+    assertEquals("COMPLETED", status(jdbc, 2));
+    assertEquals(1L, count(jdbc, "SELECT COUNT(*) FROM BATCH_JOB_INSTANCE"));
+    assertEquals(2L, count(jdbc, "SELECT COUNT(*) FROM BATCH_JOB_EXECUTION"));
+    String rows =
+        """
+        SELECT account_id,holding_unit_seconds,allocated_smp_revenue_krw,allocated_rec_revenue_krw,
+          allocated_operating_cost_krw,allocated_pnl_krw,scheduled_amount_krw,paid_amount_krw,status,
+          raw_pnl_numerator,raw_pnl_denominator,payout_numerator,payout_denominator,accounting_adjustment_krw
+        FROM dividend ORDER BY account_id
+        """;
+    assertEquals(single.jdbc.queryForList(rows), jdbc.queryForList(rows));
+    assertEquals(200L, count(jdbc, "SELECT SUM(paid_amount_krw) FROM dividend"));
+    assertEquals(2L, count(jdbc, "SELECT COUNT(*) FROM ledger_event WHERE kind='DIVIDEND'"));
+    for (long account : List.of(2L, 3L, 4L)) {
+      assertEquals(balance(single.jdbc, account), balance(jdbc, account));
+    }
   }
 
   @Test
