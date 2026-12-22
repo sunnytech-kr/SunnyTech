@@ -27,6 +27,8 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
 class SettlementBatchTest {
+  private int parallelism = 1;
+
   private record Fixture(JdbcTemplate jdbc, SettlementWorker worker, ApplicationRunner runner) {}
 
   private Fixture fixture() throws Exception {
@@ -38,10 +40,6 @@ class SettlementBatchTest {
   }
 
   private Fixture fixture(int batchSize, int chunkSize) throws Exception {
-    return fixture(batchSize, chunkSize, 1);
-  }
-
-  private Fixture fixture(int batchSize, int chunkSize, int parallelism) throws Exception {
     var db =
         new DriverManagerDataSource(
             "jdbc:h2:mem:" + UUID.randomUUID() + ";MODE=MySQL;DB_CLOSE_DELAY=-1", "sa", "");
@@ -96,7 +94,8 @@ class SettlementBatchTest {
 
   @Test
   void parallelFailurePreservesOtherPlantAndSharedRecipientOnRetry() throws Exception {
-    var fixture = fixture(100, 1, 2);
+    parallelism = 2;
+    var fixture = fixture(100, 1);
     var jdbc = fixture.jdbc;
     jdbc.update(
         "INSERT INTO plant SELECT 2, market_region,rec_weight,monthly_cost_krw,3,issued_at FROM plant WHERE id=1");
