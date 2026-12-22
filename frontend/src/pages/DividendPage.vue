@@ -211,7 +211,7 @@ function month(value: string) {
             label="조정 후 배분 손익"
             :value="pnlWon(item.allocatedPnlKrw)"
           />
-          <p v-if="item.accountingAdjustmentKrw !== 0">
+          <p v-if="pnlWon(item.accountingAdjustmentKrw) !== '0원'">
             월 매출을 원 단위로 반올림하면서 생긴 차이를 반영해요.
             <template v-if="item.accountingAdjustmentKrw < 0"
               >음수 조정액은 배분 손익만 줄이고 계좌에서 차감하지
