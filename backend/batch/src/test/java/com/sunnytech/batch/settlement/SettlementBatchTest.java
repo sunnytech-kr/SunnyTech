@@ -34,6 +34,10 @@ class SettlementBatchTest {
   }
 
   private Fixture fixture(int batchSize) throws Exception {
+    return fixture(batchSize, 1);
+  }
+
+  private Fixture fixture(int batchSize, int chunkSize) throws Exception {
     var db =
         new DriverManagerDataSource(
             "jdbc:h2:mem:" + UUID.randomUUID() + ";MODE=MySQL;DB_CLOSE_DELAY=-1", "sa", "");
@@ -53,11 +57,111 @@ class SettlementBatchTest {
     var launcher = new TaskExecutorJobLauncher();
     launcher.setJobRepository(jobs);
     launcher.afterPropertiesSet();
-    var worker = new SettlementWorker(jdbc, manager, batchSize);
+    var worker = new SettlementWorker(jdbc, manager, batchSize, chunkSize);
     var configuration = new SettlementJobConfiguration();
     var job = configuration.monthlySettlementJob(jobs, manager, worker);
     var runner = configuration.settlementQueueRunner(launcher, job, worker);
     return new Fixture(jdbc, worker, runner);
+  }
+
+  @Test
+  void rejectsUnsupportedPaymentChunkSize() {
+    assertThrows(IllegalArgumentException.class, () -> fixture(1, 0));
+    assertThrows(IllegalArgumentException.class, () -> fixture(1, 11));
+  }
+
+  private Fixture twentyOneRecipients(int chunkSize) throws Exception {
+    var fixture = fixture(SettlementWorker.DEFAULT_BATCH_SIZE, chunkSize);
+    var jdbc = fixture.jdbc;
+    // Two existing one-unit buyers, 19 more buying 3 through 21 units, one platform unit.
+    jdbc.update("UPDATE plant SET total_issued_units=231");
+    jdbc.update("UPDATE unit_entry SET delta_units=231 WHERE event_id=10");
+    jdbc.update("UPDATE settlement SET cutoff_trade_seq=21");
+    jdbc.update("UPDATE smp_hourly SET price_krw_per_kwh=23100");
+    for (int seq = 3; seq <= 21; seq++) {
+      int user = seq + 2;
+      int event = seq + 10;
+      jdbc.update("INSERT INTO account(id,kind,balance_krw) VALUES(?,'USER',0)", user);
+      jdbc.update(
+          "INSERT INTO trade VALUES(?,1,?,'2026-11-30 14:00:00',?,'BUY',?)", seq, seq, user, seq);
+      jdbc.update("INSERT INTO ledger_event(id,kind,trade_id) VALUES(?,'BUY',?)", event, seq);
+      jdbc.update(
+          "INSERT INTO unit_entry VALUES(?,?,1,1,?),(?,?,1,?,?)",
+          seq * 2,
+          event,
+          -seq,
+          seq * 2 + 1,
+          event,
+          user,
+          seq);
+    }
+    return fixture;
+  }
+
+  @Test
+  void failedChunkRollsBackAndRestartMatchesSingleAndChunkedPayments() throws Exception {
+    var args = new DefaultApplicationArguments();
+    var single = twentyOneRecipients(1);
+    single.runner.run(args);
+    assertEquals("COMPLETED", status(single.jdbc, 1));
+    var chunked = twentyOneRecipients(10);
+    chunked.runner.run(args);
+    assertEquivalentPayments(single.jdbc, chunked.jdbc, 1);
+
+    var interrupted = twentyOneRecipients(10);
+    var jdbc = interrupted.jdbc;
+    jdbc.update("ALTER TABLE cash_entry ADD CONSTRAINT fail_fifteenth CHECK (account_id<>17)");
+    interrupted.runner.run(args);
+    assertEquals("PARTIAL_FAILED", status(jdbc, 1));
+    for (int user = 3; user <= 23; user++) {
+      String expected = user <= 12 ? "PAID" : user == 17 ? "FAILED" : "PENDING";
+      assertEquals(
+          expected,
+          jdbc.queryForObject(
+              "SELECT status FROM dividend WHERE account_id=?", String.class, user));
+      assertEquals(user <= 12 ? balance(single.jdbc, user) : 0L, balance(jdbc, user));
+    }
+    assertEquals(
+        List.of(17L),
+        jdbc.queryForList(
+            "SELECT account_id FROM dividend WHERE failure_code='DIVIDEND_PAYMENT_FAILED'",
+            Long.class));
+    assertEquals(17700L, balance(jdbc, 2));
+    assertEquals(5400L, count(jdbc, "SELECT SUM(paid_amount_krw) FROM dividend"));
+    assertEquals(10L, count(jdbc, "SELECT COUNT(*) FROM ledger_event WHERE kind='DIVIDEND'"));
+    assertEquals(21L, count(jdbc, "SELECT COUNT(*) FROM cash_entry"));
+
+    jdbc.update("ALTER TABLE cash_entry DROP CONSTRAINT fail_fifteenth");
+    jdbc.update(
+        "INSERT INTO operation_log(id,settlement_id,operation_type,status,active_range_key) "
+            + "VALUES(2,1,'SETTLEMENT_RUN','QUEUED','SETTLEMENT:1')");
+    interrupted.runner.run(args);
+    assertEquals(1L, count(jdbc, "SELECT COUNT(*) FROM BATCH_JOB_INSTANCE"));
+    assertEquals(2L, count(jdbc, "SELECT COUNT(*) FROM BATCH_JOB_EXECUTION"));
+    assertEquivalentPayments(single.jdbc, jdbc, 2);
+  }
+
+  private static void assertEquivalentPayments(JdbcTemplate single, JdbcTemplate actual, long run) {
+    assertEquals("COMPLETED", status(actual, run));
+    assertEquals(23000L, count(actual, "SELECT SUM(paid_amount_krw) FROM dividend"));
+    assertEquals(
+        21L,
+        count(
+            actual, "SELECT COUNT(*) FROM dividend WHERE status='PAID' AND failure_code IS NULL"));
+    assertEquals(21L, count(actual, "SELECT COUNT(*) FROM ledger_event WHERE kind='DIVIDEND'"));
+    assertEquals(43L, count(actual, "SELECT COUNT(*) FROM cash_entry"));
+    for (String sql :
+        List.of(
+            "SELECT account_id,scheduled_amount_krw,paid_amount_krw FROM dividend ORDER BY account_id",
+            "SELECT id,balance_krw FROM account ORDER BY id",
+            """
+        SELECT e.kind,d.account_id AS recipient,c.account_id,c.delta_krw,c.balance_after_krw
+        FROM cash_entry c JOIN ledger_event e ON c.event_id=e.id
+        LEFT JOIN dividend d ON d.id=e.dividend_id
+        ORDER BY e.kind,d.account_id,c.account_id
+        """)) {
+      assertEquals(single.queryForList(sql), actual.queryForList(sql));
+    }
   }
 
   @Test
