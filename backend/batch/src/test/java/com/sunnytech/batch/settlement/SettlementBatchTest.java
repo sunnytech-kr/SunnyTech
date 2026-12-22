@@ -38,6 +38,10 @@ class SettlementBatchTest {
   }
 
   private Fixture fixture(int batchSize, int chunkSize) throws Exception {
+    return fixture(batchSize, chunkSize, 1);
+  }
+
+  private Fixture fixture(int batchSize, int chunkSize, int parallelism) throws Exception {
     var db =
         new DriverManagerDataSource(
             "jdbc:h2:mem:" + UUID.randomUUID() + ";MODE=MySQL;DB_CLOSE_DELAY=-1", "sa", "");
@@ -60,8 +64,69 @@ class SettlementBatchTest {
     var worker = new SettlementWorker(jdbc, manager, batchSize, chunkSize);
     var configuration = new SettlementJobConfiguration();
     var job = configuration.monthlySettlementJob(jobs, manager, worker);
-    var runner = configuration.settlementQueueRunner(launcher, job, worker);
+    var runner = configuration.settlementQueueRunner(launcher, job, worker, db, parallelism, false);
     return new Fixture(jdbc, worker, runner);
+  }
+
+  @Test
+  void parallelDispatchOverlapsPlantsButPreservesQueueOrderWithinPlant() {
+    var first = new SettlementWorker.Run(1, 1, 10, java.time.LocalDate.of(2026, 10, 1));
+    var second = new SettlementWorker.Run(2, 2, 10, java.time.LocalDate.of(2026, 11, 1));
+    var other = new SettlementWorker.Run(3, 3, 20, java.time.LocalDate.of(2026, 10, 1));
+    var ready = new java.util.concurrent.CountDownLatch(2);
+    var events = new java.util.concurrent.CopyOnWriteArrayList<Long>();
+    SettlementJobConfiguration.dispatch(
+        List.of(first, second, other),
+        2,
+        run -> {
+          if (run != second) {
+            ready.countDown();
+            try {
+              assertTrue(ready.await(5, java.util.concurrent.TimeUnit.SECONDS));
+            } catch (InterruptedException exception) {
+              Thread.currentThread().interrupt();
+              throw new AssertionError(exception);
+            }
+          }
+          events.add(run.id());
+        });
+    assertEquals(3, events.size());
+    assertTrue(events.indexOf(1L) < events.indexOf(2L));
+  }
+
+  @Test
+  void parallelFailurePreservesOtherPlantAndSharedRecipientOnRetry() throws Exception {
+    var fixture = fixture(100, 1, 2);
+    var jdbc = fixture.jdbc;
+    jdbc.update(
+        "INSERT INTO plant SELECT 2, market_region,rec_weight,monthly_cost_krw,3,issued_at FROM plant WHERE id=1");
+    jdbc.update(
+        "INSERT INTO settlement(id,plant_id,settlement_month,period_start_at,period_end_at,cutoff_trade_seq,status) SELECT 2,2,settlement_month,period_start_at,period_end_at,1,status FROM settlement WHERE id=1");
+    jdbc.update(
+        "INSERT INTO operation_log(id,settlement_id,operation_type,status,active_range_key) VALUES(2,2,'SETTLEMENT_RUN','QUEUED','SETTLEMENT:2')");
+    jdbc.update(
+        "INSERT INTO account(id,plant_id,kind,balance_krw) VALUES (5,2,'TRADING',0),(6,2,'BUSINESS',0)");
+    jdbc.update("INSERT INTO trade VALUES(3,2,1,'2026-11-30 14:00:00',3,'BUY',1)");
+    jdbc.update(
+        "INSERT INTO ledger_event(id,kind,issued_plant_id,trade_id) VALUES(13,'ISSUE',2,NULL),(14,'BUY',NULL,3)");
+    jdbc.update("INSERT INTO unit_entry VALUES(6,13,2,5,3),(7,14,2,5,-1),(8,14,2,3,1)");
+    jdbc.update(
+        "INSERT INTO generation_hourly SELECT 2,hour_at,generation_kwh,import_log_id,data_status FROM generation_hourly WHERE plant_id=1");
+    jdbc.update("ALTER TABLE cash_entry ADD CONSTRAINT block_second CHECK(account_id<>4)");
+    var args = new DefaultApplicationArguments();
+    fixture.runner.run(args);
+    assertEquals("PARTIAL_FAILED", status(jdbc, 1));
+    assertEquals("COMPLETED", status(jdbc, 2));
+    assertEquals(200L, balance(jdbc, 3));
+    jdbc.update("ALTER TABLE cash_entry DROP CONSTRAINT block_second");
+    jdbc.update(
+        "INSERT INTO operation_log(id,settlement_id,operation_type,status,active_range_key) VALUES(3,1,'SETTLEMENT_RUN','QUEUED','SETTLEMENT:1')");
+    fixture.runner.run(args);
+    assertEquals("COMPLETED", status(jdbc, 3));
+    assertEquals(200L, balance(jdbc, 3));
+    assertEquals(100L, balance(jdbc, 4));
+    assertEquals(3L, count(jdbc, "SELECT COUNT(*) FROM ledger_event WHERE kind='DIVIDEND'"));
+    assertEquals(300L, count(jdbc, "SELECT SUM(paid_total_krw) FROM settlement"));
   }
 
   @Test
