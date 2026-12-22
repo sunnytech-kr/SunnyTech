@@ -4,6 +4,7 @@ import com.sunnytech.api.global.GeneratedId;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -66,6 +67,13 @@ public interface ValuationMapper {
       String status,
       LocalDateTime now,
       LocalDateTime expiry) {}
+
+  List<Long> duePlantIds(
+      @Param("now") LocalDateTime now,
+      @Param("deadline") LocalDateTime deadline,
+      @Param("start") LocalDateTime start,
+      @Param("end") LocalDateTime end,
+      @Param("today") LocalDate today);
 
   Plant find(@Param("id") long id, @Param("lock") boolean lock);
 

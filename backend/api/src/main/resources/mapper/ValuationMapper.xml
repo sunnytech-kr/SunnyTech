@@ -1,6 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.sunnytech.api.valuation.repository.ValuationMapper">
+    <select id="duePlantIds" resultType="long">
+        SELECT p.id
+        FROM plant p JOIN plant_price pp ON pp.plant_id = p.id AND pp.version = p.current_version
+        WHERE p.issued_at &lt;= #{now} AND pp.effective_at &lt;= #{now}
+          AND p.operation_status NOT IN ('ENDED', 'CLOSED')
+          AND p.operation_end_date > #{today}
+          AND pp.trading_status IN ('ACTIVE', 'SUSPENDED')
+          AND COALESCE(p.admin_trading_status, pp.trading_status) = 'ACTIVE'
+          AND pp.valid_until_at &lt;= #{deadline}
+          AND NOT EXISTS (
+              SELECT 1 FROM valuation v
+              WHERE v.plant_id = p.id AND v.valuation_status = 'SUCCESS'
+                AND v.valued_at >= #{start} AND v.valued_at &lt; #{end}
+          )
+        ORDER BY pp.valid_until_at, p.id
+    </select>
     <select id="find" resultType="com.sunnytech.api.valuation.repository.ValuationMapper$Plant">
         SELECT id, discount_rate_pct, rec_weight, monthly_cost_krw, operation_start_date,
                operation_end_date, issued_at, total_issued_units, current_version, market_region, updated_at
