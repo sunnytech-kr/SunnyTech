@@ -9,7 +9,7 @@ from pathlib import Path
 from seed import HERE, compose, run
 
 
-def experiment(size, workload=None):
+def experiment(size, workload=None, *, recipients=500, inspect=None):
     project = "sunnytech-payment-" + secrets.token_hex(8)
 
     def docker(*args, stdin=None):
@@ -42,7 +42,8 @@ def experiment(size, workload=None):
         docker('-f','-','up','-d','--wait','api',stdin='services:\n  mysql:\n    environment:\n      MYSQL_RANDOM_ROOT_PASSWORD: ""\n      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}\n')
         if workload is None:
             docker("stop", "api")
-        run(Namespace(members=2000, plants=4, trades=2000, hours=1416,
+        members = 4 * recipients
+        run(Namespace(members=members, plants=4, trades=members, hours=1416,
                       seed=140, reset=False, verify=False), project)
         sql((HERE / "batch.sql").read_text(encoding="utf8"))
         if workload:
@@ -70,10 +71,12 @@ def experiment(size, workload=None):
             AND x.delta_krw=-c.delta_krw AND c.balance_after_krw=a.balance_krw
             AND a.balance_krw=9990000+c.delta_krw ORDER BY d.settlement_id,d.account_id
         """).splitlines()
-        if (len(times) != 4 or len(paid) != 2000 or delta["commits"] <= 0
-                or len({row.split()[1] for row in paid}) != 2000
-                or sql("SELECT COUNT(*) FROM dividend") != "2000"):
+        if (len(times) != 4 or len(paid) != members or delta["commits"] <= 0
+                or len({row.split()[1] for row in paid}) != members
+                or int(sql("SELECT COUNT(*) FROM dividend")) != members):
             raise RuntimeError((times, delta, len(paid)))
+        if inspect:
+            inspect(sql)
         return [size, *(float(t) for row in times for t in row.split()[1:]),
                 delta["commits"], round(delta["ps"] / 1e9, 3), delta["Innodb_row_lock_waits"],
                 delta["Innodb_row_lock_time"], delta["lock_deadlocks"]], paid

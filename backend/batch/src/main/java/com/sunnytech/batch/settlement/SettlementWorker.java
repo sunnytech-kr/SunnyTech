@@ -79,6 +79,7 @@ public class SettlementWorker {
       long cutoff,
       boolean fixed,
       long income,
+      long paidTotal,
       long platformAmount,
       long remainder,
       String status) {}
@@ -545,6 +546,7 @@ public class SettlementWorker {
         period.cutoff,
         period.fixed,
         period.income,
+        period.paidTotal,
         period.platformAmount,
         period.remainder,
         period.status);
@@ -663,12 +665,22 @@ public class SettlementWorker {
                 lockAccount(target.account);
               }
             }
+            long paid = period.paidTotal;
             for (PaymentTarget target : chunk) {
               try {
-                payOne(period, target.id);
+                paid = payOne(period, target.id, paid);
               } catch (RuntimeException failure) {
                 throw new PaymentFailure(target.id, failure);
               }
+            }
+            if (paid != period.paidTotal
+                && jdbc.update(
+                        "UPDATE settlement SET paid_total_krw=? WHERE id=? AND paid_total_krw=?",
+                        paid,
+                        settlementId,
+                        period.paidTotal)
+                    != 1) {
+              throw new SettlementReconciliationException("Settlement paid total update failed");
             }
           });
     } catch (PaymentFailure failure) {
@@ -785,7 +797,7 @@ public class SettlementWorker {
         period.id);
   }
 
-  private void payOne(Period period, long dividendId) {
+  private long payOne(Period period, long dividendId, long paid) {
     Dividend item =
         jdbc.queryForObject(
             """
@@ -795,7 +807,7 @@ public class SettlementWorker {
             dividendId,
             period.id);
     if (item == null || item.status.equals("PAID")) {
-      return;
+      return paid;
     }
     long businessId = accountFor(period.plant, "BUSINESS");
     Account first = lockAccount(Math.min(item.account, businessId));
@@ -808,11 +820,8 @@ public class SettlementWorker {
         || business.balance < item.scheduled) {
       throw new IllegalStateException("Invalid dividend payment");
     }
-    long paid =
-        scalar(
-            "SELECT COALESCE(SUM(paid_amount_krw),0) FROM dividend WHERE settlement_id=? AND status='PAID'",
-            period.id);
-    if (Math.addExact(paid, item.scheduled) > period.income) {
+    long nextPaid = Math.addExact(paid, item.scheduled);
+    if (nextPaid > period.income) {
       throw new IllegalStateException("Payment exceeds this month's funds");
     }
     long event =
@@ -830,6 +839,7 @@ public class SettlementWorker {
         """,
         item.scheduled,
         item.id);
+    return nextPaid;
   }
 
   private void finish(Period period) {
@@ -871,6 +881,14 @@ public class SettlementWorker {
         scalar(
             "SELECT COALESCE(SUM(scheduled_amount_krw),0) FROM dividend WHERE settlement_id=?",
             period.id);
+    // Reconcile only at payment start (including restarts) and before completion.
+    long actualPaid =
+        scalar(
+            "SELECT COALESCE(SUM(paid_amount_krw),0) FROM dividend WHERE settlement_id=? AND status='PAID'",
+            period.id);
+    if (period.paidTotal != actualPaid || actualPaid > scheduled) {
+      throw new SettlementReconciliationException("Settlement paid total reconciliation failed");
+    }
     if (Math.addExact(scheduled, Math.addExact(period.platformAmount, period.remainder))
         != period.income) {
       throw new SettlementReconciliationException("Dividend plan reconciliation failed");
@@ -923,7 +941,8 @@ public class SettlementWorker {
     return jdbc.queryForObject(
         """
         SELECT id,plant_id,settlement_month,period_start_at,period_end_at,cutoff_trade_seq,
-          snapshot_fixed_at,distributable_income_krw,platform_amount_krw,rounding_remainder_krw,status
+          snapshot_fixed_at,distributable_income_krw,paid_total_krw,platform_amount_krw,
+          rounding_remainder_krw,status
         FROM settlement WHERE id=? FOR UPDATE
         """,
         (rs, row) ->
@@ -938,7 +957,8 @@ public class SettlementWorker {
                 rs.getLong(8),
                 rs.getLong(9),
                 rs.getLong(10),
-                rs.getString(11)),
+                rs.getLong(11),
+                rs.getString(12)),
         id);
   }
 
