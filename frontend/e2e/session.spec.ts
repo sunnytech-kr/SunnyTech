@@ -1,6 +1,59 @@
 import { test, expect } from "@playwright/test";
 import { example } from "./contract";
 
+for (const change of ["login", "logout"]) {
+  test(
+    "initial protected navigation during cross-tab " + change,
+    async ({ page, context }) => {
+      const target = "/dividends?from=account#summary";
+      const other = await context.newPage();
+      await other.route("**/sender", (r) =>
+        r.fulfill({ contentType: "text/html", body: "<title>sender</title>" }),
+      );
+      await other.goto("/sender");
+      let calls = 0;
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route("**/api/v1/members/me", async (route) => {
+        const first = ++calls === 1;
+        if (first) await held;
+        const guest = first ? change === "login" : change === "logout";
+        return guest
+          ? route.fulfill({ status: 401 })
+          : route.fulfill({ json: example("/members/me") });
+      });
+      await page.route("**/api/v1/dividends?*", (r) =>
+        r.fulfill({ json: { items: [], totalPages: 0, hasNext: false } }),
+      );
+      try {
+        await page.goto(target, { waitUntil: "domcontentloaded" });
+        await expect.poll(() => calls).toBe(1);
+        await other.evaluate(() => {
+          const channel = new BroadcastChannel("sunnytech-session");
+          channel.postMessage("changed");
+          channel.close();
+        });
+        await expect.poll(() => calls).toBeGreaterThan(1);
+      } finally {
+        release();
+      }
+      if (change === "logout") {
+        await expect(page).toHaveURL(
+          (url) =>
+            url.pathname === "/login" &&
+            url.searchParams.get("redirect") === target,
+        );
+        await expect(page.locator("input[type=email]")).toBeVisible();
+      } else {
+        await expect(page.getByText("확정된 배당 내역이 없어요")).toBeVisible();
+        await expect(page).toHaveURL(target);
+      }
+    },
+  );
+}
+
 for (const width of [360, 390]) {
   test(
     "session updates across tabs and after filtered home reload " + width,

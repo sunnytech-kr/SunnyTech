@@ -2,7 +2,7 @@ import { registerPwa } from "./app/install";
 import { createApp, h, ref } from "vue";
 import { onSessionChange, useSessionStore } from "@/features/auth/session";
 import { createPinia } from "pinia";
-import { RouterView } from "vue-router";
+import { RouterView, START_LOCATION } from "vue-router";
 import { createAppRouter } from "./app/router";
 import "./shared/styles/base.css";
 const pinia = createPinia();
@@ -17,6 +17,12 @@ const app = createApp(() =>
 onSessionChange(async () => {
   const route = router.currentRoute.value;
   session.clear();
+  // The first guard may still be waiting for the session we just invalidated.
+  // Until it commits, only history knows the requested path, query and hash.
+  if (route === START_LOCATION) {
+    await router.replace(router.options.history.location);
+    return;
+  }
   // Leave public forms alone. Dispose private data before checking access again.
   if (
     !route.meta.access &&
