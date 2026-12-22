@@ -37,7 +37,10 @@ function back() {
 }
 </script>
 <template>
-  <div class="mobile">
+  <div
+    class="mobile"
+    :class="{ wide: route.name === 'home' || route.name === 'portfolio' }"
+  >
     <header class="bar" :class="{ detail: !branded }">
       <RouterLink v-if="branded" to="/" aria-label="SunnyTech 상품 홈"
         ><img :src="logo" alt="SunnyTech" width="165" height="34"
@@ -94,6 +97,11 @@ function back() {
   display: flex;
   flex-direction: column;
   box-shadow: 0 0 44px #183b3510;
+}
+@media (min-width: 768px) {
+  .mobile.wide {
+    max-width: 1040px;
+  }
 }
 main {
   flex: 1;

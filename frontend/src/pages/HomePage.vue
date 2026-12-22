@@ -214,12 +214,14 @@ watch(
         title="검색 결과가 없어요"
         description="다른 이름이나 조건으로 검색해 주세요."
       />
-      <PlantCard
-        v-for="(item, index) in result.items"
-        :key="item.plantId"
-        :item="item"
-        :priority="index === 0"
-      />
+      <div v-if="result.items.length" class="cards">
+        <PlantCard
+          v-for="(item, index) in result.items"
+          :key="item.plantId"
+          :item="item"
+          :priority="index === 0"
+        />
+      </div>
       <div v-if="result.totalPages > 1" class="pages">
         <button
           :disabled="!result.page"
@@ -317,6 +319,28 @@ button:disabled {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+@media (min-width: 768px) {
+  .cards {
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 20px;
+  }
+  .cards > :only-child {
+    display: grid;
+    grid-template-columns: 42% minmax(0, 1fr);
+    column-gap: 24px;
+    align-items: center;
+  }
+  .cards > :only-child :deep(.plant-photo) {
+    grid-row: 1 / 4;
+    margin: 0;
+    aspect-ratio: 2;
+  }
 }
 .heading {
   justify-content: space-between;

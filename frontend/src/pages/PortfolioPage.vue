@@ -75,149 +75,158 @@ loadHistory();
         <p>{{ kst(account.summary.valuedAt) }} 기준</p>
         <details>
           <summary>내 포트폴리오</summary>
-          <StRow
-            label="총 평가 자산"
-            :value="won(account.summary.totalAssetsKrw)"
-          />
-          <StRow
-            label="예수금"
-            :value="won(account.summary.availableCashKrw)"
-          />
-          <StRow
-            label="조각 평가액"
-            :value="won(account.summary.totalHoldingValueKrw)"
-          />
-          <StRow
-            label="평가 손익"
-            :value="won(account.summary.unrealizedPnlKrw)"
-          />
-          <StRow
-            label="실현 손익"
-            :value="won(account.summary.realizedPnlKrw)"
-          />
-          <StRow
-            label="누적 배당금"
-            :value="won(account.summary.paidDividendsKrw)"
-          />
-          <StRow label="총손익" :value="won(account.summary.totalPnlKrw)" />
-          <StRow
-            label="총수익률"
-            :value="percent(account.summary.totalReturnPct)"
-          />
+          <div class="metrics">
+            <StRow
+              label="총 평가 자산"
+              :value="won(account.summary.totalAssetsKrw)"
+            />
+            <StRow
+              label="예수금"
+              :value="won(account.summary.availableCashKrw)"
+            />
+            <StRow
+              label="조각 평가액"
+              :value="won(account.summary.totalHoldingValueKrw)"
+            />
+            <StRow
+              label="평가 손익"
+              :value="won(account.summary.unrealizedPnlKrw)"
+            />
+            <StRow
+              label="실현 손익"
+              :value="won(account.summary.realizedPnlKrw)"
+            />
+            <StRow
+              label="누적 배당금"
+              :value="won(account.summary.paidDividendsKrw)"
+            />
+            <StRow label="총손익" :value="won(account.summary.totalPnlKrw)" />
+            <StRow
+              label="총수익률"
+              :value="percent(account.summary.totalReturnPct)"
+            />
+          </div>
         </details>
       </div>
-      <h2>
-        보유 상품 <span>{{ account.holdings.length }}</span>
-      </h2>
-      <div v-if="!account.holdings.length" class="panel empty">
-        <Sun :size="36" aria-hidden="true" />
-        <h3>아직 보유한 조각이 없어요</h3>
-        <p>상품에서 발전소별 예상 수익을 살펴보세요.</p>
-        <RouterLink class="action" to="/">투자상품 둘러보기</RouterLink>
-      </div>
-      <article v-for="item in account.holdings" :key="item.plantId">
-        <div class="panel">
-          <RouterLink
-            class="title"
-            :to="{ name: 'plant', params: { plantId: item.plantId } }"
-          >
-            <span class="plant-label"
-              ><PlantPhoto thumbnail :plant-id="item.plantId" />
-              <h3>{{ item.plantName }}</h3></span
+      <section class="holdings">
+        <h2>
+          보유 상품 <span>{{ account.holdings.length }}</span>
+        </h2>
+        <div v-if="!account.holdings.length" class="panel empty">
+          <Sun :size="36" aria-hidden="true" />
+          <h3>아직 보유한 조각이 없어요</h3>
+          <p>상품에서 발전소별 예상 수익을 살펴보세요.</p>
+          <RouterLink class="action" to="/">투자상품 둘러보기</RouterLink>
+        </div>
+        <article v-for="item in account.holdings" :key="item.plantId">
+          <div class="panel">
+            <RouterLink
+              class="title"
+              :to="{ name: 'plant', params: { plantId: item.plantId } }"
             >
-            <ChevronRight :size="20" aria-hidden="true" />
-          </RouterLink>
-          <p>
-            {{ shares(item.quantity) }} · 조각당
-            {{ won(item.currentUnitPriceKrw) }}
-          </p>
-          <StRow label="모의 평가액" :value="won(item.marketValueKrw)" />
-          <StRow
-            label="평가 손익"
-            :value="
-              won(item.unrealizedPnlKrw) + ' (' + percent(item.returnPct) + ')'
-            "
-          />
-          <p
-            v-if="
-              item.priceExpired ||
-              !item.priceVersion ||
-              item.currentUnitPriceKrw === null
-            "
-            class="warning"
-          >
-            {{
-              item.priceExpired
-                ? "기준가가 만료됐어요."
-                : "기준가를 확인할 수 없어요."
-            }}
-            거래 가능 여부는 상세에서 확인하세요.
-          </p>
-        </div>
-        <div
-          v-if="
-            !item.priceExpired &&
-            item.priceVersion &&
-            item.currentUnitPriceKrw !== null
-          "
-          class="buttons"
-        >
-          <RouterLink
-            v-for="side in ['BUY', 'REDEEM']"
-            :key="side"
-            class="action"
-            :to="{
-              name: 'trade',
-              params: { plantId: item.plantId },
-              query: { side },
-            }"
-            >{{ side === "BUY" ? "매수하기" : "매도하기" }}</RouterLink
-          >
-        </div>
-      </article>
-      <h2>거래 내역</h2>
-      <div class="panel">
-        <StState v-if="historyFailed" status="error" @retry="loadHistory()" />
-        <StState v-else-if="!history" status="loading" />
-        <template v-else>
-          <p v-if="!history.items.length">체결된 거래가 없어요.</p>
-          <div
-            v-for="trade in history.items"
-            :key="trade.tradeId"
-            class="trade"
-          >
-            <b>{{ trade.plantName }}</b>
-            <p>{{ kst(trade.executedAt) }}</p>
+              <span class="plant-label"
+                ><PlantPhoto thumbnail :plant-id="item.plantId" />
+                <h3>{{ item.plantName }}</h3></span
+              >
+              <ChevronRight :size="20" aria-hidden="true" />
+            </RouterLink>
+            <p>
+              {{ shares(item.quantity) }} · 조각당
+              {{ won(item.currentUnitPriceKrw) }}
+            </p>
+            <StRow label="모의 평가액" :value="won(item.marketValueKrw)" />
             <StRow
-              :label="
-                (trade.side === 'BUY' ? '매수' : '환매') +
-                ' · ' +
-                shares(trade.quantity)
+              label="평가 손익"
+              :value="
+                won(item.unrealizedPnlKrw) +
+                ' (' +
+                percent(item.returnPct) +
+                ')'
               "
-              :value="won(trade.amountKrw)"
             />
-            <StRow
-              v-if="trade.side === 'REDEEM'"
-              label="실현 손익"
-              :value="won(trade.realizedPnlKrw)"
-            />
-          </div>
-          <div v-if="page || history.hasNext" class="buttons">
-            <StButton
-              variant="secondary"
-              :disabled="!page"
-              @click="loadHistory(page - 1)"
-              >이전</StButton
+            <p
+              v-if="
+                item.priceExpired ||
+                !item.priceVersion ||
+                item.currentUnitPriceKrw === null
+              "
+              class="warning"
             >
-            <StButton
-              variant="secondary"
-              :disabled="!history.hasNext"
-              @click="loadHistory(page + 1)"
-              >다음</StButton
+              {{
+                item.priceExpired
+                  ? "기준가가 만료됐어요."
+                  : "기준가를 확인할 수 없어요."
+              }}
+              거래 가능 여부는 상세에서 확인하세요.
+            </p>
+          </div>
+          <div
+            v-if="
+              !item.priceExpired &&
+              item.priceVersion &&
+              item.currentUnitPriceKrw !== null
+            "
+            class="buttons"
+          >
+            <RouterLink
+              v-for="side in ['BUY', 'REDEEM']"
+              :key="side"
+              class="action"
+              :to="{
+                name: 'trade',
+                params: { plantId: item.plantId },
+                query: { side },
+              }"
+              >{{ side === "BUY" ? "매수하기" : "매도하기" }}</RouterLink
             >
           </div>
-        </template>
-      </div>
+        </article>
+      </section>
+      <section class="history">
+        <h2>거래 내역</h2>
+        <div class="panel">
+          <StState v-if="historyFailed" status="error" @retry="loadHistory()" />
+          <StState v-else-if="!history" status="loading" />
+          <template v-else>
+            <p v-if="!history.items.length">체결된 거래가 없어요.</p>
+            <div
+              v-for="trade in history.items"
+              :key="trade.tradeId"
+              class="trade"
+            >
+              <b>{{ trade.plantName }}</b>
+              <p>{{ kst(trade.executedAt) }}</p>
+              <StRow
+                :label="
+                  (trade.side === 'BUY' ? '매수' : '환매') +
+                  ' · ' +
+                  shares(trade.quantity)
+                "
+                :value="won(trade.amountKrw)"
+              />
+              <StRow
+                v-if="trade.side === 'REDEEM'"
+                label="실현 손익"
+                :value="won(trade.realizedPnlKrw)"
+              />
+            </div>
+            <div v-if="page || history.hasNext" class="buttons">
+              <StButton
+                variant="secondary"
+                :disabled="!page"
+                @click="loadHistory(page - 1)"
+                >이전</StButton
+              >
+              <StButton
+                variant="secondary"
+                :disabled="!history.hasNext"
+                @click="loadHistory(page + 1)"
+                >다음</StButton
+              >
+            </div>
+          </template>
+        </div>
+      </section>
       <p>
         모의 기준가로 평가한 금액으로, 실제 보유 자산이나 거래 내역이 아닙니다.
       </p>
@@ -230,6 +239,27 @@ loadHistory();
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   padding: 24px var(--gutter) 32px;
+}
+.holdings,
+.history {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-content: start;
+}
+@media (min-width: 768px) {
+  .portfolio {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .portfolio > :not(.holdings, .history) {
+    grid-column: 1 / -1;
+  }
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 28px;
+  }
 }
 h2 {
   margin-top: 8px;
