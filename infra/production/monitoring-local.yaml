@@ -1,0 +1,41 @@
+name: sunnytech-monitor-preview
+services:
+  mysql:
+    extends:
+      file: ../perf/compose.yaml
+      service: mysql
+    networks: [db]
+  api:
+    extends:
+      file: ../perf/compose.yaml
+      service: api
+    environment:
+      SPRING_PROFILES_ACTIVE: monitoring
+      MANAGEMENT_SERVER_ADDRESS: "0.0.0.0"
+      GENERATION_ROLLUP_DELAY_MS: "5000"
+    ports: ["127.0.0.1:18081:8080"]
+    networks: [app, db]
+  prometheus:
+    ports: ["127.0.0.1:19091:9090"]
+  demo:
+    image: mysql:8.4
+    networks: [db]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      MYSQL_PWD: ${PERF_DB_PASSWORD:?required}
+    entrypoint: ["/bin/bash", "/demo.sh"]
+    volumes:
+      - ./monitoring/demo.sh:/demo.sh:ro
+    restart: unless-stopped
+networks:
+  app:
+    external: false
+    name: sunnytech-monitor-preview_app
+  db: {}
+volumes:
+  data:
+secrets:
+  grafana_admin:
+    file: ./.preview/grafana-password.txt

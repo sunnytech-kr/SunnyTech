@@ -23,6 +23,8 @@ services:
         bind:
           create_host_path: false
     environment:
+      SPRING_PROFILES_ACTIVE: ${SUNNYTECH_API_PROFILES:-default}
+      MANAGEMENT_SERVER_ADDRESS: "0.0.0.0"
       JAVA_TOOL_OPTIONS: "-Djavax.net.ssl.trustStore=/app/truststore -Djavax.net.ssl.trustStorePassword=changeit"
       SPRING_DATASOURCE_URL: "jdbc:mysql://${RDS_HOST:?required}:3306/sunnytech?connectionTimeZone=Asia/Seoul&sslMode=VERIFY_IDENTITY&fallbackToSystemTrustStore=true"
       SPRING_DATASOURCE_USERNAME: ${DB_USER:?required}

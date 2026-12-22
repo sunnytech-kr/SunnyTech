@@ -1,5 +1,7 @@
 # 시드니 시연 서버 배포 준비 (#103)
 
+[운영 Prometheus·Grafana 설치와 별도 로컬 미리보기](MONITORING.md)
+
 두 ARM64 호스트에 Docker와 Compose v2를 설치하고 [이미지 게시 절차](../IMAGES.md)의 동일한 main 실행에서 성공한 세 digest를 확보한다. SSM에서 root로 작업한다. GHCR 읽기 권한을 준비하고 각 호스트의 같은 버전 infra/production 디렉터리에서 실행한다. 이 구성은 AWS 리소스를 생성하지 않는다.
 
 ## Vue 배포

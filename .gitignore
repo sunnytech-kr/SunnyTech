@@ -13,3 +13,4 @@ frontend/playwright-report/
 
 .vercel/
 /infra/perf/__pycache__/
+/infra/production/.preview/

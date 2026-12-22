@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile("perf")
+@Profile({"perf", "monitoring"})
 class GenerationQueueMetrics {
   GenerationQueueMetrics(MeterRegistry metrics, GenerationRefreshRepository repository) {
     metrics.gauge("generation.rollup.pending", repository, GenerationRefreshRepository::pending);
