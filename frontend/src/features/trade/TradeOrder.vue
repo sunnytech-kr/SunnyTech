@@ -253,7 +253,7 @@ async function submit() {
         }}
       </h1>
       <div class="plant-label">
-        <PlantPhoto thumbnail />
+        <PlantPhoto thumbnail :plant-id="props.plantId" />
         <h3>{{ quote.plant.name }}</h3>
       </div>
       <p>

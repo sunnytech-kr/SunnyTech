@@ -51,7 +51,8 @@ routes = JSON.parse(File.read(File.expand_path('../../docs/openapi.yaml', __dir_
   record = ingest(input.to_json).fetch(0)
   raise unless record.fields == input && record.doc_id == input['event_id']
 end
-['/api/v1/plants/123', '/api/v1/plants?token=abc', '/api/v1/members/alice', nil].each do |url|
+['/api/v1/plants/123', '/api/v1/plants/123/photo', '/api/v1/admin/plants/123/photo',
+ '/api/v1/plants/{plantId}/photo?token=abc', '/api/v1/plants?token=abc', '/api/v1/members/alice', nil].each do |url|
   raise unless ingest(spring.merge('route' => url).to_json).empty?
 end
 [{'source' => 'edge'}, {'exception' => 'message: secret'}, {'stack' => 'secret'},

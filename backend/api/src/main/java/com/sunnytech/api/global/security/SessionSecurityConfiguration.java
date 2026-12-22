@@ -6,6 +6,8 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -25,6 +27,17 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 @Configuration(proxyBeanMethods = false)
 public class SessionSecurityConfiguration {
+  @Bean
+  @Profile("perf")
+  @Order(1)
+  SecurityFilterChain prometheusSecurity(HttpSecurity http) throws Exception {
+    return http.securityMatcher(
+            PathPatternRequestMatcher.withDefaults()
+                .matcher(HttpMethod.GET, "/actuator/prometheus"))
+        .authorizeHttpRequests(config -> config.anyRequest().permitAll())
+        .build();
+  }
+
   @Bean
   HttpSessionSecurityContextRepository sessionSecurityContextRepository() {
     return new HttpSessionSecurityContextRepository();
@@ -77,6 +90,8 @@ public class SessionSecurityConfiguration {
                 .matcher(HttpMethod.POST, "/api/v1/admin/plants/{plantId}/valuations"),
             PathPatternRequestMatcher.withDefaults()
                 .matcher(HttpMethod.POST, "/api/v1/admin/plants"),
+            PathPatternRequestMatcher.withDefaults()
+                .matcher(HttpMethod.POST, "/api/v1/admin/plants/{plantId}/photo"),
             PathPatternRequestMatcher.withDefaults()
                 .matcher(HttpMethod.PATCH, "/api/v1/admin/plants/{plantId}"),
             PathPatternRequestMatcher.withDefaults()
@@ -157,6 +172,7 @@ public class SessionSecurityConfiguration {
                         "/api/v1/plants",
                         "/api/v1/plants/*",
                         "/api/v1/plants/*/generation",
+                        "/api/v1/plants/*/photo",
                         "/api/v1/plants/*/prices",
                         "/api/v1/plants/*/revenue")
                     .permitAll()

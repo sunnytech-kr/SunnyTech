@@ -1,11 +1,13 @@
 package com.sunnytech.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.sunnytech.api.plantadmin.storage.PlantPhotoStorage;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -23,6 +25,8 @@ import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.security.web.csrf.XorCsrfTokenRequestAttributeHandler;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,7 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
     properties = {
       "spring.datasource.url=jdbc:h2:mem:plantadmin;MODE=MySQL",
       "spring.sql.init.mode=always",
-      "spring.sql.init.schema-locations=classpath:db/issuance-h2.sql"
+      "spring.sql.init.schema-locations=classpath:db/issuance-h2.sql,classpath:db/migration/V9__plant_photo.sql"
     })
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -42,6 +46,7 @@ class PlantAdminApiTest {
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate db;
   @Autowired ObjectMapper json;
+  @MockitoBean PlantPhotoStorage storage;
 
   private ObjectNode input() {
     return json.createObjectNode()
@@ -72,6 +77,115 @@ class PlantAdminApiTest {
             .andExpect(jsonPath("$.createdAt").exists())
             .andReturn();
     return json.readTree(r.getResponse().getContentAsString()).get("plantId").longValue();
+  }
+
+  @Test
+  void photoValidation() throws Exception {
+    long id = register();
+    String upload = ITEM + "/photo";
+    String read = "/api/v1/plants/{id}/photo";
+    mvc.perform(post(upload, id)).andExpect(status().isUnauthorized());
+    mvc.perform(authenticate(post(upload, id), "USER")).andExpect(status().isForbidden());
+    mvc.perform(authenticate(get(read, id), "ADMIN")).andExpect(status().isNoContent());
+    mvc.perform(authenticate(post(upload, id), "ADMIN").contentType("text/plain"))
+        .andExpect(status().isUnsupportedMediaType());
+    mvc.perform(authenticate(post(upload, id), "ADMIN").contentType("image/png").content("invalid"))
+        .andExpect(status().isBadRequest());
+    mvc.perform(
+            authenticate(post(upload, id), "ADMIN")
+                .contentType("image/png")
+                .content(new byte[5242881]))
+        .andExpect(status().isPayloadTooLarge());
+  }
+
+  @Test
+  void photoUploadAndVisibility() throws Exception {
+    long id = register();
+    var objects = new java.util.HashMap<String, byte[]>();
+    when(storage.upload(eq(id), any()))
+        .thenAnswer(
+            call -> {
+              String url = "https://images.example.org/" + objects.size() + ".jpg";
+              objects.put(url, call.getArgument(1));
+              return url;
+            });
+    when(storage.read(anyString())).thenAnswer(call -> objects.get(call.getArgument(0)));
+    String upload = ITEM + "/photo";
+    String read = "/api/v1/plants/{id}/photo";
+    for (String format : java.util.List.of("png", "jpeg")) {
+      var bytes = new java.io.ByteArrayOutputStream();
+      var image =
+          new java.awt.image.BufferedImage(
+              format.length(), 2, java.awt.image.BufferedImage.TYPE_INT_RGB);
+      javax.imageio.ImageIO.write(image, format, bytes);
+      mvc.perform(
+              authenticate(post(upload, id), "ADMIN")
+                  .contentType("image/" + format)
+                  .content(bytes.toByteArray()))
+          .andExpect(status().isNoContent());
+      mvc.perform(get(read, id)).andExpect(status().isNotFound());
+      var photo =
+          mvc.perform(authenticate(get(read, id), "ADMIN"))
+              .andExpect(status().isOk())
+              .andExpect(content().contentType("image/jpeg"))
+              .andReturn()
+              .getResponse()
+              .getContentAsByteArray();
+      assertThat(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(photo)).getWidth())
+          .isEqualTo(format.length());
+      assertThat(
+              db.queryForObject(
+                  "SELECT photo_url FROM plant_photo WHERE plant_id=?", String.class, id))
+          .isEqualTo("https://images.example.org/" + (objects.size() - 1) + ".jpg");
+    }
+    verify(storage, never()).delete(anyString());
+    TestTransaction.flagForCommit();
+    TestTransaction.end();
+    verify(storage).delete("https://images.example.org/0.jpg");
+    verify(storage, never()).delete("https://images.example.org/1.jpg");
+    db.update("UPDATE plant SET issued_at=CURRENT_TIMESTAMP WHERE id=?", id);
+    mvc.perform(get(read, id)).andExpect(status().isOk());
+    when(storage.read("https://images.example.org/1.jpg")).thenThrow(new IllegalStateException());
+    mvc.perform(get(read, id))
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(jsonPath("$.code").value("PHOTO_STORAGE_UNAVAILABLE"));
+    doThrow(new IllegalStateException()).when(storage).upload(eq(id), any());
+    mvc.perform(
+            authenticate(post(upload, id), "ADMIN")
+                .contentType("image/jpeg")
+                .content(objects.get("https://images.example.org/1.jpg")))
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(jsonPath("$.code").value("PHOTO_STORAGE_UNAVAILABLE"));
+    assertThat(
+            db.queryForObject(
+                "SELECT photo_url FROM plant_photo WHERE plant_id=?", String.class, id))
+        .isEqualTo("https://images.example.org/1.jpg");
+    db.update("UPDATE plant SET issued_at=NULL WHERE id=?", id);
+    mvc.perform(authenticate(delete(ITEM, id), "ADMIN")).andExpect(status().isNoContent());
+    verify(storage).delete("https://images.example.org/1.jpg");
+    assertThat(
+            db.queryForObject("SELECT COUNT(*) FROM plant_photo WHERE plant_id=?", Long.class, id))
+        .isZero();
+  }
+
+  @Test
+  void rollbackDiscardsUploadedObject() throws Exception {
+    long id = register();
+    var bytes = new java.io.ByteArrayOutputStream();
+    javax.imageio.ImageIO.write(
+        new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_RGB),
+        "png",
+        bytes);
+    String url = "https://images.example.org/new.jpg";
+    when(storage.upload(eq(id), any())).thenReturn(url);
+    mvc.perform(
+            authenticate(post(ITEM + "/photo", id), "ADMIN")
+                .contentType("image/png")
+                .content(bytes.toByteArray()))
+        .andExpect(status().isNoContent());
+    TestTransaction.flagForRollback();
+    TestTransaction.end();
+    verify(storage).delete(url);
   }
 
   @Test

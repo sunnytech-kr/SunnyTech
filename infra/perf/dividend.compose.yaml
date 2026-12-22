@@ -1,0 +1,5 @@
+services:
+  mysql:
+    # Only the benchmark JVM on this host needs a JDBC port.
+    ports:
+      - "127.0.0.1::3306"

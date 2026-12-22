@@ -1,0 +1,68 @@
+name: sunnytech-perf
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: sunnytech_perf
+      MYSQL_USER: perf
+      MYSQL_PASSWORD: ${PERF_DB_PASSWORD:?Generate a local password}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      TZ: Asia/Seoul
+    volumes:
+      - data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h127.0.0.1 -uperf sunnytech_perf -e 'SELECT 1' >/dev/null"]
+      interval: 3s
+      timeout: 4s
+      retries: 40
+
+  api:
+    image: eclipse-temurin:17-jre-jammy
+    user: "10001"
+    volumes:
+      - ../../backend/api/build/libs/api.jar:/app/api.jar:ro
+    command: ["java", "-jar", "/app/api.jar"]
+    environment:
+      SPRING_PROFILES_ACTIVE: perf
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/sunnytech_perf?connectionTimeZone=Asia/Seoul
+      SPRING_DATASOURCE_USERNAME: perf
+      SPRING_DATASOURCE_PASSWORD: ${PERF_DB_PASSWORD}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/9091 && printf 'GET /actuator/prometheus HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '^HTTP/.* 200' <&3"]
+      interval: 5s
+      timeout: 4s
+      retries: 25
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports: ["127.0.0.1:19090:9090"]
+
+  grafana:
+    image: grafana/grafana:12.2.0
+    ports: ["127.0.0.1:13000:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+    volumes:
+      - ./provisioning:/etc/grafana/provisioning:ro
+      - ./dashboards:/var/lib/grafana/dashboards:ro
+
+  k6:
+    image: grafana/k6:1.3.0
+    profiles: [test]
+    volumes:
+      - ./smoke.js:/scripts/smoke.js:ro
+    command: ["run", "/scripts/smoke.js"]
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  data:

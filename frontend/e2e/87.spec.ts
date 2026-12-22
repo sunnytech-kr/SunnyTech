@@ -1,6 +1,10 @@
 import { fullScreen } from "./screen";
 import { test, expect } from "@playwright/test";
 import { example } from "./contract";
+import { noPlantPhoto } from "./plantPhoto";
+
+test.beforeEach(noPlantPhoto);
+
 for (const width of [360, 390]) {
   test("simulation controls and affordability " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 812 });

@@ -25,10 +25,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class PlantAdminService {
   private final PlantAdminMapper mapper;
   private final Clock clock;
+  private final PlantPhotoService photos;
 
-  PlantAdminService(PlantAdminMapper mapper, Clock clock) {
+  PlantAdminService(PlantAdminMapper mapper, Clock clock, PlantPhotoService photos) {
     this.mapper = mapper;
     this.clock = clock;
+    this.photos = photos;
   }
 
   @Transactional(readOnly = true)
@@ -102,6 +104,7 @@ public class PlantAdminService {
 
   public void delete(long id) {
     if (issued(lock(id))) throw new BusinessException(ErrorCode.ALREADY_ISSUED);
+    photos.removeAfterCommit(id);
     try {
       if (mapper.delete(id) != 1) throw new BusinessException(ErrorCode.ALREADY_ISSUED);
     } catch (DataIntegrityViolationException e) {

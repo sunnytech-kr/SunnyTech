@@ -1,6 +1,10 @@
 import { fullScreen } from "./screen";
 import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
+import { noPlantPhoto } from "./plantPhoto";
+
+test.beforeEach(noPlantPhoto);
+
 const { paths } = JSON.parse(readFileSync("../docs/openapi.yaml", "utf8"));
 const example = (path: string) =>
   paths["/api/v1/" + path].get.responses[200].content["application/json"]

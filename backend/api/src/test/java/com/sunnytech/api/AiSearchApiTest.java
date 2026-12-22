@@ -48,7 +48,7 @@ class AiSearchApiTest {
         "INSERT INTO plant_price(plant_id,version,valuation_id,unit_price_krw,trading_status)"
             + " SELECT id,'v1',id,10000,'ACTIVE' FROM plant");
     db.update(
-        "INSERT INTO valuation VALUES"
+        "INSERT INTO valuation(id,plant_id,forecast_id,annual_dividend_per_unit_krw,risk_level) VALUES"
             + " (1,1,null,980,'LOW'),(2,2,null,800,'LOW'),(3,3,null,799,'LOW'),(4,4,null,1300,'LOW'),(5,5,null,1100,'HIGH')");
     db.update("INSERT INTO account VALUES (1,1,'TRADING')");
     db.update("INSERT INTO holding VALUES (1,1,50)");

@@ -26,6 +26,15 @@ for (const width of [360, 390]) {
       const query = url.searchParams;
       const endpoint = url.pathname.slice("/api/v1".length);
       if (endpoint === path) return route.fulfill({ json: plant });
+      if (endpoint === path + "/photo")
+        return route.fulfill(
+          jeju
+            ? { status: 204 }
+            : {
+                path: "src/shared/assets/plant-placeholder.jpg",
+                contentType: "image/jpeg",
+              },
+        );
       const contract = endpoint.replace(path, source);
       const data = example(contract);
       if ("plantId" in data) data.plantId = id;
@@ -74,6 +83,16 @@ for (const width of [360, 390]) {
     };
     await page.goto(path);
     await expect(page.locator("h1")).toHaveText(plant.name);
+    const photo = page.locator(".intro .plant-photo img");
+    if (jeju) {
+      await expect(page.getByText("예시 이미지")).toBeVisible();
+    } else {
+      await expect(photo).toHaveAttribute("src", "/api/v1" + path + "/photo");
+      await expect(page.getByText("예시 이미지")).toHaveCount(0);
+    }
+    await expect
+      .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
     await expect(page.getByText("9.8%", { exact: true })).toBeVisible();
     await expect(page.locator("main li")).toHaveCount(4);
     const buy = page.getByRole("button", { name: "조각 매수하기" });

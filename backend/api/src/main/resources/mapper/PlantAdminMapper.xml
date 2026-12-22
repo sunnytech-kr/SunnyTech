@@ -72,4 +72,12 @@
         DELETE FROM plant WHERE id = #{id} AND issued_at IS NULL
           AND current_version IS NULL AND total_issued_units IS NULL
     </delete>
+    <select id="photo" resultType="com.sunnytech.api.plantadmin.repository.PlantAdminMapper$Photo">
+        SELECT p.id, f.photo_url AS photoUrl FROM plant p LEFT JOIN plant_photo f ON f.plant_id = p.id
+        WHERE p.id = #{id} AND (#{admin} OR p.issued_at IS NOT NULL)
+    </select>
+    <insert id="savePhoto">
+        INSERT INTO plant_photo (plant_id, photo_url) VALUES (#{id}, #{url})
+        ON DUPLICATE KEY UPDATE photo_url = #{url}
+    </insert>
 </mapper>

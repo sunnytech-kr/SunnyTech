@@ -101,7 +101,7 @@ function month(value: string) {
           >
         </div>
         <div class="plant-label">
-          <PlantPhoto thumbnail />
+          <PlantPhoto thumbnail :plant-id="entry.plantId" />
           <h3>{{ entry.plantName }}</h3>
         </div>
         <div class="line amount">

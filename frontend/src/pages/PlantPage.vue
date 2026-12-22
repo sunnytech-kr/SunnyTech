@@ -69,7 +69,7 @@ function trade(side: "BUY" | "REDEEM") {
     <StState v-else-if="!plant" status="loading" />
     <template v-else>
       <div class="intro">
-        <PlantPhoto v-if="route.name === 'plant'" />
+        <PlantPhoto v-if="route.name === 'plant'" :plant-id="plant.plantId" />
         <h1>{{ plant.name }}</h1>
         <p>
           {{

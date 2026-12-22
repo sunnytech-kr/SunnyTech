@@ -2,6 +2,7 @@
 import { computed, ref, nextTick } from "vue";
 import { changedTerms, termFields, termKeys } from "@/features/admin/terms";
 import PlantList from "@/features/admin/PlantList.vue";
+import PhotoEditor from "@/features/admin/PhotoEditor.vue";
 import { ShieldCheck, ClipboardCheck, ArrowRight } from "@lucide/vue";
 import {
   actions,
@@ -246,7 +247,7 @@ async function submit() {
 <template>
   <h1>조각 발행 관리</h1>
   <p class="intro">
-    발전소 등록부터 가치평가, 최초 발행과 거래 상태까지 관리합니다.
+    발전소를 등록하거나 목록에서 관리를 선택하면 대표 사진을 올릴 수 있습니다.
   </p>
   <PlantList
     :revision="revision"
@@ -453,6 +454,18 @@ async function submit() {
       </fieldset>
     </form>
     <aside>
+      <section
+        v-if="!registering && validId && selectedName"
+        aria-label="대표 사진"
+      >
+        <h2>대표 사진</h2>
+        <PhotoEditor
+          :key="id"
+          :plant-id="id"
+          :name="selectedName"
+          v-model:busy="busy"
+        />
+      </section>
       <section aria-live="polite" v-if="latest" class="result">
         <h2><ClipboardCheck :size="20" />최근 처리 결과</h2>
         <strong>#{{ latest.id }} · {{ latest.summary }}</strong>

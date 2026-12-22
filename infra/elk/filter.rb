@@ -11,6 +11,7 @@ def valid_route(route)
     /api/v1/admin/plants
     /api/v1/admin/plants/{plantId}
     /api/v1/admin/plants/{plantId}/issuance
+    /api/v1/admin/plants/{plantId}/photo
     /api/v1/admin/plants/{plantId}/trading-status
     /api/v1/admin/plants/{plantId}/valuations
     /api/v1/admin/reconciliation
@@ -28,6 +29,7 @@ def valid_route(route)
     /api/v1/plants/{plantId}
     /api/v1/plants/{plantId}/analysis
     /api/v1/plants/{plantId}/generation
+    /api/v1/plants/{plantId}/photo
     /api/v1/plants/{plantId}/prices
     /api/v1/plants/{plantId}/revenue
     /api/v1/plants/{plantId}/simulation

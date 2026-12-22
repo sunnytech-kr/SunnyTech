@@ -1,4 +1,9 @@
 dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
+    implementation 'com.drewnoakes:metadata-extractor:2.19.0'
+    implementation 'software.amazon.awssdk:s3:2.31.78'
+    implementation 'software.amazon.awssdk:apache-client:2.31.78'
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-jdbc'
     implementation 'org.springframework.boot:spring-boot-starter-security'

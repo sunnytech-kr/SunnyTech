@@ -41,7 +41,7 @@ resource "aws_instance" "server" {
 
   metadata_options {
     http_tokens                 = "required"
-    http_put_response_hop_limit = 1
+    http_put_response_hop_limit = each.key == "app" && var.photo_imds_guard_verified ? 2 : 1
   }
 
   credit_specification {
