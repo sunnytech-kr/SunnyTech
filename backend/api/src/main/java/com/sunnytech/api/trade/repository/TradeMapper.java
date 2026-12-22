@@ -14,7 +14,8 @@ public interface TradeMapper {
 
   Plant lockPlant(@Param("plantId") long plantId);
 
-  Price findPrice(@Param("plantId") long plantId, @Param("version") String version);
+  Execution execution(
+      @Param("plantId") long plantId, @Param("version") String version, @Param("seq") long seq);
 
   List<Long> findAccountIds(@Param("memberId") long memberId, @Param("plantId") long plantId);
 
@@ -22,21 +23,15 @@ public interface TradeMapper {
 
   Holding lockHolding(@Param("plantId") long plantId, @Param("accountId") long accountId);
 
-  LocalDateTime currentUtcTime();
-
-  LocalDateTime previousExecution(@Param("plantId") long plantId, @Param("seq") long seq);
-
-  LocalDateTime latestSettlementCutoff(@Param("plantId") long plantId);
-
   void insertTrade(
       @Param("id") GeneratedId id, @Param("trade") Trade trade, @Param("key") String key);
 
   void setTradeSequence(
       @Param("plantId") long plantId, @Param("seq") long seq, @Param("now") LocalDateTime now);
 
-  void setBalance(
-      @Param("accountId") long accountId,
-      @Param("balance") long balance,
+  void setBalances(
+      @Param("user") Entry user,
+      @Param("platform") Entry platform,
       @Param("now") LocalDateTime now);
 
   void insertHolding(
@@ -59,20 +54,20 @@ public interface TradeMapper {
       @Param("side") Side side,
       @Param("now") LocalDateTime now);
 
-  void insertCashEntry(
+  void insertCashEntries(
       @Param("eventId") long eventId,
-      @Param("accountId") long accountId,
-      @Param("delta") long delta,
-      @Param("balance") long balance,
+      @Param("user") Entry user,
+      @Param("platform") Entry platform,
       @Param("now") LocalDateTime now);
 
-  void insertUnitEntry(
+  void insertUnitEntries(
       @Param("eventId") long eventId,
-      @Param("accountId") long accountId,
       @Param("plantId") long plantId,
-      @Param("delta") long delta,
-      @Param("quantity") long quantity,
+      @Param("user") Entry user,
+      @Param("platform") Entry platform,
       @Param("now") LocalDateTime now);
+
+  record Entry(long accountId, long cashDelta, long balance, long unitDelta, long quantity) {}
 
   record Plant(
       String currentVersion,
@@ -82,11 +77,14 @@ public interface TradeMapper {
       LocalDate operationStartDate,
       LocalDate operationEndDate) {}
 
-  record Price(
+  record Execution(
       long unitPriceKrw,
       String tradingStatus,
       LocalDateTime effectiveAt,
-      LocalDateTime validUntilAt) {}
+      LocalDateTime validUntilAt,
+      LocalDateTime now,
+      LocalDateTime previousExecution,
+      LocalDateTime latestCutoff) {}
 
   record Account(long id, String kind, long balanceKrw) {}
 
