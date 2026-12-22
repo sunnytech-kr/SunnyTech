@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.sunnytech.api.plantadmin.service.PlantAdminService;
+import org.apache.ibatis.session.SqlSession;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -36,6 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 class PlantDetailApiTest {
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate db;
+  @Autowired SqlSession session;
   @Autowired PlantAdminService admin;
 
   @BeforeEach
@@ -166,6 +168,29 @@ class PlantDetailApiTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.priceVersion").value("v12"))
         .andExpect(jsonPath("$.expectedAnnualDividendYieldPct").value(12.34));
+  }
+
+  @Test
+  void unchangedPriceReflectsNewSuccessfulDividendAndIgnoresLaterFailure() throws Exception {
+    db.update("UPDATE plant_price SET unit_price_krw=1000 WHERE plant_id=1 AND version='v12'");
+    db.update("UPDATE valuation SET annual_dividend_per_unit_krw=50 WHERE id=12");
+    mvc.perform(get("/api/v1/plants/1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.unitPriceKrw").value(1000))
+        .andExpect(jsonPath("$.expectedAnnualDividendYieldPct").value(5.0));
+
+    db.update(
+        """
+        INSERT INTO valuation(id,plant_id,annual_dividend_per_unit_krw,valued_at,valuation_status)
+        VALUES (13,1,60,'2025-02-01','SUCCESS'), (14,1,NULL,'2025-03-01','FAILED')
+        """);
+    // The test transaction shares a MyBatis session across both HTTP requests.
+    session.clearCache();
+    mvc.perform(get("/api/v1/plants/1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.priceVersion").value("v12"))
+        .andExpect(jsonPath("$.unitPriceKrw").value(1000))
+        .andExpect(jsonPath("$.expectedAnnualDividendYieldPct").value(6.0));
   }
 
   @Test
