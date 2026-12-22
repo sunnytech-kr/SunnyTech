@@ -55,13 +55,14 @@ public class SettlementRunStatusService {
         fixed ? run.platformAmountKrw() : null,
         fixed ? run.roundingRemainderKrw() : null,
         fixed ? run.skippedRecipients() : null,
-        reconciliation(run.settlementStatus(), run.latestFailureCode()));
+        reconciliation(run));
   }
 
-  private static String reconciliation(String settlementStatus, String latestFailureCode) {
-    return switch (settlementStatus) {
+  private static String reconciliation(SettlementRunStatusMapper.Snapshot run) {
+    if (run.recordedPaidTotalKrw().compareTo(run.totalPaidAmountKrw()) != 0) return "FAIL";
+    return switch (run.settlementStatus()) {
       case "COMPLETED", "NO_DIVIDEND" -> "PASS";
-      case "FAILED" -> "RECONCILIATION_FAILED".equals(latestFailureCode) ? "FAIL" : null;
+      case "FAILED" -> "RECONCILIATION_FAILED".equals(run.latestFailureCode()) ? "FAIL" : null;
       default -> null;
     };
   }
