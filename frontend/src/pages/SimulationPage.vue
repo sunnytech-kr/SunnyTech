@@ -16,6 +16,7 @@ interface Plant {
 }
 interface Estimate {
   plantId: number;
+  currentUnitPriceKrw: number;
   quantity: number;
   holdingMonths: number;
   investedAmountKrw: number;
@@ -33,6 +34,8 @@ const route = useRoute(),
 const id = String(route.params.plantId);
 const plant = ref<Plant>();
 const result = ref<Estimate>();
+const currentPrice = ref<number>();
+const previousPrice = ref<number>();
 const amountMode = ref(false);
 const quantity = ref("5"),
   amount = ref(""),
@@ -52,6 +55,7 @@ async function load() {
       error.value = "현재 기준가가 없어 계산할 수 없어요.";
       return;
     }
+    currentPrice.value = detail.unitPriceKrw;
     price.value = String(detail.unitPriceKrw);
     plant.value = detail;
   } catch {
@@ -98,10 +102,16 @@ watch([plant, amountMode, input, months, price, retry], (_, __, cleanup) => {
       if (request.signal.aborted) return;
       if (
         String(data.plantId) !== id ||
+        !Number.isSafeInteger(data.currentUnitPriceKrw) ||
+        data.currentUnitPriceKrw < 1 ||
         !Number.isSafeInteger(data.quantity) ||
         data.quantity < 1
       )
         throw new Error();
+      if (data.currentUnitPriceKrw !== currentPrice.value) {
+        previousPrice.value = currentPrice.value;
+        currentPrice.value = data.currentUnitPriceKrw;
+      }
       result.value = data;
     } catch (e) {
       if (!request.signal.aborted)
@@ -140,7 +150,7 @@ function trade() {
       <div class="summary" aria-live="polite">
         <span>향후 {{ months }}개월 예상 배당금</span>
         <strong>{{ result ? won(result.estimatedDividendKrw) : "—" }}</strong>
-        <small>현재 기준가 {{ won(plant.unitPriceKrw) }} · 조각당</small>
+        <small>현재 기준가 {{ won(currentPrice) }} · 조각당</small>
       </div>
       <div class="card">
         <div class="choices">
@@ -236,6 +246,11 @@ function trade() {
           >예측 기준 {{ kst(result.forecastAsOf) }}<br />모의 계산은 계좌를
           변경하지 않으며 실제 수익을 보장하지 않아요.</small
         >
+        <p v-if="previousPrice != null" role="status">
+          기준가가 {{ won(previousPrice) }}에서
+          {{ won(result.currentUnitPriceKrw) }}으로 변경됐어요. 매수 전에 금액을
+          다시 확인해 주세요.
+        </p>
         <p v-if="!plant.buyable">현재 매수할 수 없는 상품이에요.</p>
         <p v-else-if="!result.stockAvailable">매수 가능한 조각이 부족해요.</p>
         <p v-else-if="result.affordable === false">예수금이 부족해요.</p>
