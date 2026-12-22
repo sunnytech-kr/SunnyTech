@@ -91,3 +91,12 @@ Caddy가 HTTP를 HTTPS로 전환하고 공개 인증서를 발급·갱신한다.
 서버 중지, 입력 누락 또는 장시간 장애로 만료되면 갱신 성공 전까지 거래할 수 없다.
 적용 후 상품 상세 API의 priceVersion, validUntilAt, buyable, redeemable을 확인한다.
 자동 갱신을 중단하려면 위 설정을 false로 변경하고 API 컨테이너를 재생성한다.
+
+#### 앱 EC2의 사진 접근 권한
+
+- 전용 비공개 버킷 이름은 `sunnytech-plant-photos-<계정 ID>-ap-southeast-2`이다. 버킷 수명주기는 Terraform 네트워크 상태와 별도로 관리한다.
+- 새 호스트는 IMDSv2 필수, IPv6 메타데이터 비활성, 홉 제한 1로 시작한다. 앱·Caddy·Filebeat가 모두 Docker 브리지 모드에서 실행 중일 때 앱 호스트에서 `sudo bash infra/production/imds/install.sh`를 실행한다. 호스트 네트워크, 특권 컨테이너 또는 Docker 소켓 접근을 허용하지 않는다. 이 필터는 호스트 프로세스를 격리하지 않는다.
+- Docker 기동 전 IMDS 전달을 차단한다. systemd 타이머가 10초마다 API 이름·이미지·Compose 레이블로 호스트측 veth를 확인한다. 재생성 직후 첫 동기화 전에는 API에서도 IMDS를 사용할 수 없다. Caddy나 Filebeat가 메타데이터에 접근할 수 있다면 홉 제한을 높이지 않는다.
+- 설치 결과는 API 401(토큰 없이 도달), 나머지 000(연결 차단)과 iptables DROP 카운터로 확인한다. 이후 앱 호스트에 한해 Terraform 변수 `TF_VAR_photo_imds_guard_verified=true`를 지정한다. 기본값 false는 홉 제한 1이다. 기존 운영 역할 정책은 네트워크 상태에 최초 반영 전에 `terraform import 'aws_iam_role_policy.plant_photos[0]' 'sunnytech-app-ec2:SunnyTechPlantPhotos'`로 가져온 뒤 plan을 검토한다. 운영 계획에도 변수를 유지한다.
+- 호스트 교체 또는 방화벽 제거 전에는 기존 호스트에서 먼저 홉 제한을 1로 복원하고 변수를 false로 전환한다. 교체 호스트에 방화벽 설치와 차단 검증을 반복한다.
+- 실제 업로드 검증은 사진 기능 배포 후 관리자 화면에서 테스트 상품의 JPEG를 저장하고 POST 204, GET 200 및 이미지 표시를 확인한다.
