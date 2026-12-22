@@ -2,6 +2,7 @@
 from argparse import Namespace
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
+from math import ceil
 import json
 import os
 from pathlib import Path
@@ -21,21 +22,38 @@ CHANGE = 'UPDATE generation_hourly SET generation_kwh=generation_kwh+1 WHERE id<
 RESTORE = 'UPDATE generation_hourly SET generation_kwh=generation_kwh-1 WHERE id<=24;'
 
 
+def timings(output):
+    # Server clock inside the same MySQL session, including durable COMMIT.
+    pairs = [tuple(int(t) / 1000 for t in line.split()) for line in output.splitlines()]
+    totals = [a + b for a, b in pairs]
+
+    def quantiles(values):
+        values = sorted(values)
+        return dict(median_ms=median(values), p95_ms=values[ceil(.95 * len(values)) - 1],
+                    p99_ms=values[ceil(.99 * len(values)) - 1])
+
+    dml, commit = zip(*pairs)
+    index = totals.index(max(totals))
+    return dict(commits=len(pairs), **quantiles(totals), dml=quantiles(dml),
+                commit=quantiles(commit), dml_ms=sum(dml), commit_ms=sum(commit),
+                slowest=dict(dml_ms=dml[index], commit_ms=commit[index]))
+
+
 def write_stream():
     batch = """SET @started=NOW(6);
     START TRANSACTION;
     DELETE FROM generation_hourly WHERE id<=24;
     INSERT INTO generation_hourly SELECT * FROM saved;
     %s
+    SET @written=NOW(6);
     COMMIT;
-    SELECT TIMESTAMPDIFF(MICROSECOND,@started,NOW(6));
+    SELECT TIMESTAMPDIFF(MICROSECOND,@started,@written), TIMESTAMPDIFF(MICROSECOND,@written,NOW(6));
     DO SLEEP(0.1);
     """
     times = sql(SAVE + (batch % CHANGE + batch % '') * 75)
-    values = sorted(int(t) / 1000 for t in times.splitlines())
-    require(len(values) == 150, 'incomplete ingestion')
-    return dict(commits=len(values), median_ms=median(values), p95_ms=values[142],
-                p99_ms=values[148])
+    result = timings(times)
+    require(result['commits'] == 150, 'incomplete ingestion')
+    return result
 
 
 def snapshot(url):

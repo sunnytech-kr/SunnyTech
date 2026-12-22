@@ -23,10 +23,12 @@ def sql(statement):
     return query(PROJECT, statement)
 
 
-def boot(before=False, refresh=False, initial=False, monitor=False, whole=False):
+def boot(before=False, refresh=False, initial=False, monitor=False, whole=False, v13=False):
     jar = 'generation-before.jar' if before else 'libs/api.jar'
     if whole:
         jar = 'generation-whole.jar'
+    if v13:
+        jar = 'generation-v13.jar'
     require((HERE / '../../backend/api/build' / jar).is_file(), 'Missing jar: ' + jar)
     config = """
 services:
@@ -41,7 +43,7 @@ services:
       GENERATION_ROLLUP_DELAY_MS: "500"
       GENERATION_ROLLUP_BATCH_SIZE: "64"
 """ % (', "127.0.0.1::9091"' if monitor else '', str(refresh).lower())
-    if before or whole:
+    if before or whole or v13:
         config += f'    volumes: ["../../backend/api/build/{jar}:/app/api.jar:ro"]\n'
     flags = [] if before or initial else ['--no-deps', '--force-recreate']
     try:

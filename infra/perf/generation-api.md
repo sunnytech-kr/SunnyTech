@@ -2,15 +2,17 @@
 
 [후속 검증 — 수집 비용, 혼합 부하, 동시 작업자, 장애 복구, 모니터링과 부하 한계](generation-operations.md)
 
+[V14 트리거 교체, 지연 분석 및 검증](generation-trigger.md)
+
 GET /api/v1/plants/{id}/generation의 응답 계약은 유지한다. KST 기준 [from, to) 범위에 대해 DAILY는 일별, 월 첫날부터 다음 월 경계까지의 MONTHLY는 월별 테이블을 읽는다. 월 중간에 시작하거나 끝나는 MONTHLY는 해당 기간의 일별 값만 합친다. HOURLY와 TOTAL은 기존 원본 조회를 유지한다.
 
 - COMPLETE이면서 값이 있는 행의 합계, 관측 시간 수, 마지막 시각을 저장한다. 0은 관측값으로 세고, 누락과 부분 관측은 기존 서비스가 판정한다.
-- 원본 INSERT·UPDATE·DELETE 트리거가 같은 트랜잭션에서 해당 발전소와 월을 generation_dirty에 등록한다. 이동 시 이전·이후 월 모두 등록한다. [변경 월만 원본에서 읽는 방식](generation-partial.md)으로 대기 월과 집계 완료 월을 분리한다. 대기 목록, 집계, 원본은 동일한 REPEATABLE READ 스냅샷에서 읽는다.
+- 원본 INSERT·UPDATE·DELETE 트리거가 같은 트랜잭션에서 집계에 영향을 주는 발전소와 월을 generation_dirty에 등록한다. V14부터 같은 월의 정정은 한 번만 등록하고 이동 시 집계 대상이었던 이전 월과 집계 대상이 된 이후 월을 등록한다. [변경 월만 원본에서 읽는 방식](generation-partial.md)으로 대기 월과 집계 완료 월을 분리한다. 대기 목록, 집계, 원본은 동일한 REPEATABLE READ 스냅샷에서 읽는다.
 - 작업자는 FOR UPDATE SKIP LOCKED로 월 하나를 확보한다. READ COMMITTED에서 일별 재작성, 월별 재작성, 대기 행 삭제를 함께 커밋한다. 같은 월의 원본 쓰기가 대기 행에서 기다리면 작업자 커밋 뒤 다시 등록된다. 실패 시 롤백 후 대기 순서를 뒤로 미루며 다음 주기에 재시도한다.
 
 ## 배포 순서
 
-1. #145의 V12와 함께 릴리스한다면 V12 → V13 순서를 지킨다. V13 적용 후 뒤늦게 V12를 추가하면 Flyway 순서 문제가 생길 수 있어 배포 전에 버전을 확정한다. 데이터 스냅샷을 확보하고 복제 환경에서 최초 스캔 시간과 쓰기 지연을 확인한다.
+1. #145의 V12와 함께 릴리스한다면 V12 → V13 → V14 순서를 지킨다. V13 적용 후 뒤늦게 V12를 추가하면 Flyway 순서 문제가 생길 수 있어 배포 전에 버전을 확정한다. 데이터 스냅샷을 확보하고 복제 환경에서 최초 스캔 시간과 쓰기 지연을 확인한다.
 2. Flyway 계정으로 SHOW GRANTS와 아래 설정을 확인한다. 테이블 DDL, 원본 SELECT 및 TRIGGER, 대기열 SELECT·INSERT·UPDATE 권한이 필요하다. 트리거 생성 계정은 배포 이후에도 유지한다. API 읽기 계정에는 세 테이블 SELECT, 작업자에는 세 테이블의 필요한 DML 권한을 부여한다. 바이너리 로그가 켜진 RDS에서는 [AWS 트리거 설정 안내](https://repost.aws/knowledge-center/rds-mysql-functions)에 따라 승인된 변경 시간에만 전용 파라미터 그룹의 log_bin_trust_function_creators를 1로 설정하고 적용 여부를 확인한다. 생성 후 기존 값으로 복구한다. 로컬 Compose는 개발 DB에만 이 옵션을 설정한다.
 3. 수집 작업이 적은 시간에 API 한 대에서 Flyway를 실행한다. 최초 INSERT SELECT DISTINCT가 전체 원본을 읽어 기존 월을 등록한다. MySQL DDL은 부분 적용될 수 있으므로 실패 시 기존 API를 유지하고 테이블·트리거 및 Flyway 이력을 대조해 복구한 뒤 재시도한다. 읽기 플래그로 마이그레이션 실패를 우회할 수 없다.
 4. 첫 배포에는 GENERATION_ROLLUP_READ_ENABLED=false로 원본 조회를 유지하고 작업자를 실행한다. GENERATION_ROLLUP_REFRESH_ENABLED 기본 true, GENERATION_ROLLUP_BATCH_SIZE 기본 32개월, GENERATION_ROLLUP_DELAY_MS 기본 30000ms로 한 회차 종료 후 대기한다. DB 부하와 수집 주기에 맞춰 조정한다. 대기열이 줄어드는지, 경고 로그와 쓰기 지연이 증가하는지 확인한다.
