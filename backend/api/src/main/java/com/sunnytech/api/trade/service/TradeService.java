@@ -9,6 +9,8 @@ import com.sunnytech.api.trade.dto.TradeRequest.Side;
 import com.sunnytech.api.trade.dto.TradeResponse;
 import com.sunnytech.api.trade.repository.TradeMapper;
 import com.sunnytech.api.trade.repository.TradeMapper.Account;
+import com.sunnytech.api.trade.repository.TradeMapper.Entry;
+import com.sunnytech.api.trade.repository.TradeMapper.Execution;
 import com.sunnytech.api.trade.repository.TradeMapper.Holding;
 import com.sunnytech.api.trade.repository.TradeMapper.Plant;
 import com.sunnytech.api.trade.repository.TradeMapper.Trade;
@@ -114,12 +116,12 @@ public class TradeService {
     if (plant == null) {
       throw new BusinessException(ErrorCode.PLANT_NOT_FOUND);
     }
-    // Waiting for the plant lock may have let a trade finish on this plant.
-    existing = replay(memberId, key, hash);
-    if (existing != null) {
-      return existing;
-    }
     if (plant.issuedAt() == null || plant.currentVersion() == null) {
+      // Otherwise the replay check after the account locks covers both waits.
+      existing = replay(memberId, key, hash);
+      if (existing != null) {
+        return existing;
+      }
       throw new BusinessException(ErrorCode.TRADING_SUSPENDED);
     }
     var accountIds = mapper.findAccountIds(memberId, plantId);
@@ -165,23 +167,23 @@ public class TradeService {
     if (!plant.currentVersion().equals(request.priceVersion())) {
       throw new BusinessException(ErrorCode.PRICE_VERSION_MISMATCH);
     }
-    var price = mapper.findPrice(plantId, plant.currentVersion());
-    if (price == null) {
+    var execution = mapper.execution(plantId, plant.currentVersion(), plant.lastTradeSeq());
+    if (execution == null) {
       throw processingFailed("missing_current_price");
     }
-    LocalDateTime now = mapper.currentUtcTime();
+    LocalDateTime now = execution.now();
     long sequence = Math.incrementExact(plant.lastTradeSeq());
-    verifyExecutionTime(plantId, now, plant);
-    if (price.validUntilAt() != null && !now.isBefore(price.validUntilAt())) {
+    verifyExecutionTime(plant, execution);
+    if (execution.validUntilAt() != null && !now.isBefore(execution.validUntilAt())) {
       throw new BusinessException(ErrorCode.PRICE_EXPIRED);
     }
     var permission =
         TradingEligibility.evaluate(
-            TradingEligibility.adminStatus(plant.adminStatus(), price.tradingStatus()),
-            price.tradingStatus(),
-            price.unitPriceKrw(),
-            price.effectiveAt(),
-            price.validUntilAt(),
+            TradingEligibility.adminStatus(plant.adminStatus(), execution.tradingStatus()),
+            execution.tradingStatus(),
+            execution.unitPriceKrw(),
+            execution.effectiveAt(),
+            execution.validUntilAt(),
             plant.operationStartDate(),
             plant.operationEndDate(),
             now);
@@ -193,7 +195,7 @@ public class TradeService {
 
     Holding userHolding = currentUserHolding == null ? EMPTY_HOLDING : currentUserHolding;
     long quantity = request.quantity();
-    long amount = tradeAmount(price.unitPriceKrw(), quantity);
+    long amount = tradeAmount(execution.unitPriceKrw(), quantity);
     validateFundsAndUnits(buy, quantity, amount, user, platform, userHolding, platformHolding);
     long userCashDelta = buy ? -amount : amount;
     long userUnitDelta = buy ? quantity : -quantity;
@@ -217,7 +219,7 @@ public class TradeService {
             hash,
             request.side(),
             quantity,
-            price.unitPriceKrw(),
+            execution.unitPriceKrw(),
             amount,
             cost,
             buy ? 0 : amount - cost,
@@ -228,8 +230,12 @@ public class TradeService {
     var tradeId = new GeneratedId();
     mapper.insertTrade(tradeId, trade, key);
     mapper.setTradeSequence(plantId, sequence, now);
-    mapper.setBalance(user.id(), userCashAfter, now);
-    mapper.setBalance(platform.id(), platformCashAfter, now);
+    var userEntry =
+        new Entry(user.id(), userCashDelta, userCashAfter, userUnitDelta, userUnitsAfter);
+    var platformEntry =
+        new Entry(
+            platform.id(), -userCashDelta, platformCashAfter, -userUnitDelta, platformUnitsAfter);
+    mapper.setBalances(userEntry, platformEntry, now);
     if (currentUserHolding == null) {
       mapper.insertHolding(plantId, user.id(), userUnitsAfter, userCostAfter, now);
     } else {
@@ -240,22 +246,16 @@ public class TradeService {
 
     var event = new GeneratedId();
     mapper.insertEvent(event, tradeId.getId(), request.side(), now);
-    mapper.insertCashEntry(event.getId(), user.id(), userCashDelta, userCashAfter, now);
-    mapper.insertCashEntry(event.getId(), platform.id(), -userCashDelta, platformCashAfter, now);
-    mapper.insertUnitEntry(event.getId(), user.id(), plantId, userUnitDelta, userUnitsAfter, now);
-    mapper.insertUnitEntry(
-        event.getId(), platform.id(), plantId, -userUnitDelta, platformUnitsAfter, now);
+    mapper.insertCashEntries(event.getId(), userEntry, platformEntry, now);
+    mapper.insertUnitEntries(event.getId(), plantId, userEntry, platformEntry, now);
     return new Result(response(tradeId.getId(), trade), false);
   }
 
-  private void verifyExecutionTime(long plantId, LocalDateTime now, Plant plant) {
-    // Persist UTC microseconds, and derive dividend effectiveness by truncating to seconds.
-    // tradeSeq makes execution order deterministic when multiple trades share that second.
+  private static void verifyExecutionTime(Plant plant, Execution execution) {
+    LocalDateTime now = execution.now();
     LocalDateTime previous =
-        plant.lastTradeSeq() == 0
-            ? plant.issuedAt()
-            : mapper.previousExecution(plantId, plant.lastTradeSeq());
-    LocalDateTime cutoff = mapper.latestSettlementCutoff(plantId);
+        plant.lastTradeSeq() == 0 ? plant.issuedAt() : execution.previousExecution();
+    LocalDateTime cutoff = execution.latestCutoff();
     if (previous == null) {
       throw processingFailed("missing_previous_execution");
     }

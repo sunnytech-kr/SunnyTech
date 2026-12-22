@@ -22,6 +22,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -449,13 +451,18 @@ class TradeIntegrationTest {
     assertBalancedLedgers(1);
   }
 
-  @Test
-  void concurrentBuyersCannotOversellTenUnits() throws Exception {
+  @ParameterizedTest
+  @ValueSource(ints = {10, 100})
+  void concurrentOrdersCannotOversell(int stock) throws Exception {
+    db.update("UPDATE plant SET total_issued_units=? WHERE id=1", stock);
+    db.update("UPDATE holding SET quantity=? WHERE account_id=?", stock, TRADING);
+    // Keep the customer solvent even after every available unit has been bought.
+    db.update("UPDATE account SET initial_cash_krw=200000, balance_krw=200000 WHERE id=?", USER);
     var start = new CountDownLatch(1);
     var submissions = new ArrayList<Future<Integer>>();
     var executor = Executors.newFixedThreadPool(12);
     try {
-      for (int order = 0; order < 100; order++) {
+      for (int order = 0; order < stock * 10; order++) {
         String key = "concurrent-" + order;
         submissions.add(
             executor.submit(
@@ -476,16 +483,17 @@ class TradeIntegrationTest {
       for (Future<Integer> submission : submissions) {
         statuses.add(submission.get(40, TimeUnit.SECONDS));
       }
-      assertThat(statuses).containsOnly(201, 409).filteredOn(code -> code == 201).hasSize(10);
+      assertThat(statuses).containsOnly(201, 409).filteredOn(code -> code == 201).hasSize(stock);
     } finally {
       executor.shutdownNow();
     }
-    assertThat(count("trade")).isEqualTo(10);
+    assertThat(count("trade")).isEqualTo(stock);
     assertThat(quantity(TRADING)).isZero();
-    assertThat(quantity(USER)).isEqualTo(10);
-    assertThat(balance(TRADING)).isEqualTo(11_000);
-    assertThat(balance(USER)).isEqualTo(90_000);
-    assertBalancedLedgers(10);
+    assertThat(quantity(USER)).isEqualTo(stock);
+    assertThat(balance(TRADING)).isEqualTo(1_000L + stock * 1_000L);
+    assertThat(balance(USER)).isEqualTo(200_000L - stock * 1_000L);
+    assertThat(scalar("SELECT last_trade_seq FROM plant WHERE id=1")).isEqualTo(stock);
+    assertBalancedLedgers(stock);
   }
 
   private void addPrice(String version, long price) {
