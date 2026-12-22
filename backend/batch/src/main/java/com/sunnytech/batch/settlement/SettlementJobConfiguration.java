@@ -1,6 +1,16 @@
 package com.sunnytech.batch.settlement;
 
+import com.zaxxer.hikari.HikariDataSource;
+import com.zaxxer.hikari.metrics.IMetricsTracker;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.LongAccumulator;
+import java.util.concurrent.atomic.LongAdder;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import javax.sql.DataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.BatchStatus;
@@ -14,6 +24,7 @@ import org.springframework.batch.core.launch.JobLauncher;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.builder.StepBuilder;
 import org.springframework.batch.repeat.RepeatStatus;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -23,6 +34,17 @@ import org.springframework.transaction.PlatformTransactionManager;
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(name = "settlement.run.enabled", havingValue = "true")
 class SettlementJobConfiguration {
+  // The synchronous launcher creates SERIALIZABLE job metadata before invoking beforeJob.
+  // Serialize just that interval, leaving independent plants' steps free to overlap.
+  private final java.util.concurrent.locks.ReentrantLock creation =
+      new java.util.concurrent.locks.ReentrantLock(true);
+
+  private void releaseCreationLock() {
+    if (creation.isHeldByCurrentThread()) {
+      creation.unlock();
+    }
+  }
+
   private static final Logger LOG = LoggerFactory.getLogger(SettlementJobConfiguration.class);
   private static final Logger EVENTS = LoggerFactory.getLogger("sunnytech.settlement.events");
 
@@ -73,6 +95,7 @@ class SettlementJobConfiguration {
             new JobExecutionListener() {
               @Override
               public void beforeJob(JobExecution execution) {
+                releaseCreationLock();
                 worker.recordExecution(
                     execution.getJobParameters().getLong("runId"), execution.getId());
               }
@@ -92,7 +115,29 @@ class SettlementJobConfiguration {
 
   @Bean
   ApplicationRunner settlementQueueRunner(
-      JobLauncher launcher, Job monthlySettlementJob, SettlementWorker worker) {
+      JobLauncher launcher,
+      Job monthlySettlementJob,
+      SettlementWorker worker,
+      DataSource source,
+      @Value("${settlement.run.parallelism:1}") int parallelism,
+      @Value("${settlement.run.measure-pool:false}") boolean measurePool) {
+    if (parallelism != 1 && parallelism != 2 && parallelism != 4) {
+      throw new IllegalArgumentException("settlement.run.parallelism must be 1, 2 or 4");
+    }
+    // Each tasklet holds a connection while its payment transaction acquires another.
+    if (parallelism > 1
+        && source instanceof HikariDataSource pool
+        && pool.getMaximumPoolSize() > 0
+        && pool.getMaximumPoolSize() <= parallelism) {
+      throw new IllegalArgumentException("Hikari pool size must exceed settlement parallelism");
+    }
+    var stats = new PoolStats();
+    if (measurePool) {
+      if (!(source instanceof HikariDataSource pool)) {
+        throw new IllegalArgumentException("Pool measurement requires HikariCP");
+      }
+      pool.setMetricsTrackerFactory((name, poolStats) -> stats);
+    }
     return args -> {
       if (args.containsOption("settlement.run.recover-interrupted-id")) {
         if (!List.of("true").equals(args.getOptionValues("settlement.run.worker-stopped"))
@@ -113,72 +158,136 @@ class SettlementJobConfiguration {
           throw new IllegalStateException("Settlement run is not eligible for pre-launch recovery");
         }
       }
-      for (var run : worker.queued()) {
-        if (!worker.claim(run)) {
-          continue;
-        }
-        long start = System.nanoTime();
-        Outcome outcome = Outcome.ERROR;
-        try {
-          JobExecution execution;
-          try {
-            execution =
-                launcher.run(
-                    monthlySettlementJob,
-                    new JobParametersBuilder()
-                        .addLong("plantId", run.plant())
-                        .addString("settlementMonth", run.month().toString().substring(0, 7))
-                        .addLong("settlementId", run.settlement(), false)
-                        .addLong("runId", run.id(), false)
-                        .toJobParameters());
-          } catch (org.springframework.batch.core.JobExecutionException
-              | RuntimeException failure) {
-            LOG.error(
-                "Settlement launch failed for run {} ({})",
-                run.id(),
-                failure.getClass().getSimpleName());
-            worker.fail(run, "BATCH_START_FAILED");
-            outcome = Outcome.START_FAILED;
-            continue;
-          }
-          if (execution.getStatus() == BatchStatus.COMPLETED) {
-            worker.complete(run);
-            outcome =
-                execution.getStepExecutions().stream()
-                        .anyMatch(step -> NO_DIVIDEND.equals(step.getExitStatus().getExitCode()))
-                    ? Outcome.NO_DIVIDEND
-                    : Outcome.COMPLETED;
-          } else {
-            var missing =
-                execution.getAllFailureExceptions().stream()
-                    .filter(SettlementInputsMissingException.class::isInstance)
-                    .map(SettlementInputsMissingException.class::cast)
-                    .findFirst();
-            if (missing.isPresent()) {
-              worker.waitForInputs(run, missing.get().sources());
-              outcome = Outcome.WAITING_INPUTS;
-              continue;
-            }
-            boolean reconciliation =
-                execution.getAllFailureExceptions().stream()
-                    .anyMatch(SettlementReconciliationException::matches);
-            worker.fail(run, reconciliation ? "RECONCILIATION_FAILED" : "BATCH_EXECUTION_FAILED");
-            outcome = reconciliation ? Outcome.RECONCILIATION_FAILED : Outcome.EXECUTION_FAILED;
-          }
-        } finally {
-          if (EVENTS.isDebugEnabled()) {
-            String id = java.util.UUID.randomUUID().toString().replace("-", "");
-            EVENTS.debug(
-                """
-{"event_id":"{}","trace_id":"{}","operation":"SETTLEMENT","outcome":"{}","duration_ms":{}}""",
-                id,
-                id,
-                outcome,
-                java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
-          }
+      try {
+        dispatch(
+            worker.queued(),
+            parallelism,
+            run -> launch(run, launcher, monthlySettlementJob, worker));
+      } finally {
+        if (measurePool) {
+          LOG.info(
+              "SETTLEMENT_POOL acquisitions={} acquire_ns={} max_ns={} timeouts={}",
+              stats.count.sum(),
+              stats.elapsed.sum(),
+              stats.max.get(),
+              stats.timeouts.sum());
         }
       }
     };
+  }
+
+  private void launch(
+      SettlementWorker.Run run,
+      JobLauncher launcher,
+      Job monthlySettlementJob,
+      SettlementWorker worker) {
+    if (!worker.claim(run)) {
+      return;
+    }
+    long start = System.nanoTime();
+    Outcome outcome = Outcome.ERROR;
+    try {
+      JobExecution execution;
+      creation.lock();
+      try {
+        execution =
+            launcher.run(
+                monthlySettlementJob,
+                new JobParametersBuilder()
+                    .addLong("plantId", run.plant())
+                    .addString("settlementMonth", run.month().toString().substring(0, 7))
+                    .addLong("settlementId", run.settlement(), false)
+                    .addLong("runId", run.id(), false)
+                    .toJobParameters());
+      } catch (org.springframework.batch.core.JobExecutionException | RuntimeException failure) {
+        LOG.error(
+            "Settlement launch failed for run {} ({})",
+            run.id(),
+            failure.getClass().getSimpleName());
+        worker.fail(run, "BATCH_START_FAILED");
+        outcome = Outcome.START_FAILED;
+        return;
+      } finally {
+        releaseCreationLock();
+      }
+      if (execution.getStatus() == BatchStatus.COMPLETED) {
+        worker.complete(run);
+        outcome =
+            execution.getStepExecutions().stream()
+                    .anyMatch(step -> NO_DIVIDEND.equals(step.getExitStatus().getExitCode()))
+                ? Outcome.NO_DIVIDEND
+                : Outcome.COMPLETED;
+      } else {
+        var missing =
+            execution.getAllFailureExceptions().stream()
+                .filter(SettlementInputsMissingException.class::isInstance)
+                .map(SettlementInputsMissingException.class::cast)
+                .findFirst();
+        if (missing.isPresent()) {
+          worker.waitForInputs(run, missing.get().sources());
+          outcome = Outcome.WAITING_INPUTS;
+          return;
+        }
+        boolean reconciliation =
+            execution.getAllFailureExceptions().stream()
+                .anyMatch(SettlementReconciliationException::matches);
+        worker.fail(run, reconciliation ? "RECONCILIATION_FAILED" : "BATCH_EXECUTION_FAILED");
+        outcome = reconciliation ? Outcome.RECONCILIATION_FAILED : Outcome.EXECUTION_FAILED;
+      }
+    } finally {
+      if (EVENTS.isDebugEnabled()) {
+        String id = java.util.UUID.randomUUID().toString().replace("-", "");
+        EVENTS.debug(
+            """
+{"event_id":"{}","trace_id":"{}","operation":"SETTLEMENT","outcome":"{}","duration_ms":{}}""",
+            id,
+            id,
+            outcome,
+            java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
+      }
+    }
+  }
+
+  static void dispatch(
+      List<SettlementWorker.Run> queue, int parallelism, Consumer<SettlementWorker.Run> launch) {
+    if (parallelism == 1 || queue.size() < 2) {
+      queue.forEach(launch);
+      return;
+    }
+    var partitions =
+        queue.stream()
+            .collect(
+                Collectors.groupingBy(
+                    SettlementWorker.Run::plant, LinkedHashMap::new, Collectors.toList()));
+    var pool = Executors.newFixedThreadPool(Math.min(parallelism, partitions.size()));
+    try {
+      var tasks =
+          partitions.values().stream()
+              .map(runs -> CompletableFuture.runAsync(() -> runs.forEach(launch), pool))
+              .toArray(CompletableFuture[]::new);
+      CompletableFuture.allOf(tasks).join();
+    } finally {
+      pool.shutdown();
+    }
+  }
+
+  private static final class PoolStats implements IMetricsTracker {
+    final LongAdder count = new LongAdder();
+    final LongAdder elapsed = new LongAdder();
+    final LongAccumulator max = new LongAccumulator(Long::max, 0);
+    final LongAdder timeouts = new LongAdder();
+
+    @Override
+    public void recordConnectionAcquiredNanos(long nanos) {
+      count.increment();
+      elapsed.add(nanos);
+      max.accumulate(nanos);
+    }
+
+    @Override
+    public void recordConnectionTimeout() {
+      timeouts.increment();
+    }
   }
 
   private static long recoveryId(List<String> values) {

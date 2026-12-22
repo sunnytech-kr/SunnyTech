@@ -1,0 +1,1 @@
+{"parallelism": 4, "interrupted": true, "before_retry": ["PARTIAL_FAILED", "50", "450"], "peak_bytes": 222195712, "acquisitions": 39, "acquire_ns": 249181, "max_ns": 18689, "timeouts": 0, "Innodb_row_lock_time": 0, "Innodb_row_lock_waits": 0, "lock_deadlocks": 0, "ledger": "7c2022aa12ebe7a97862a03e7a5b06960e17d21b5aaf9f32e1079cf96c2d3955", "jobs": ["4", "5"]}

@@ -1,10 +1,14 @@
 # 로컬 API 성능 측정 (#139)
 
+[백엔드 성능 개선 보고서와 실험별 재현 방법 (#148)](performance-report.md)
+
 [#144 발전량 사전 집계 부하·복구 시험](generation-operations.md) · [Grafana 발전량 대시보드](http://127.0.0.1:13000/d/sunnytech-generation)
 
 [월 정산 지급 묶음 크기별 성능과 재시작 검증 (#155)](payment.md)
 
 [월 정산 기지급액 누적 관리와 마이그레이션 (#156)](paid-total.md)
+
+[배당 지급 SQL 일괄 처리와 거래 경합 비교 (#157)](payment-sql.md)
 
 JDK 17과 Docker Compose v2 이상이 필요하다. 저장소 루트에서 PowerShell로 실행한다.
 Docker Desktop은 Linux 컨테이너 모드로 시작한다.

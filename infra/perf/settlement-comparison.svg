@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="486" viewBox="0 0 940 486" role="img" aria-labelledby="title desc">
+<title id="title">발전소당 5천 명 정산의 처리 시간 변화</title>
+<desc id="desc">기지급액 합산 개선은 23.44초에서 8.33초, 지급 SQL 일괄 처리는 8.20초에서 3.33초로 단축됐다. 서로 다른 두 실험이다.</desc>
+<rect width="940" height="486" rx="18" fill="#101e32"/>
+<g font-family="Malgun Gothic, sans-serif" fill="#f3f6ff">
+<text x="38" y="47" font-size="24" font-weight="700">5,000명 정산 시간  ·  변경 전후 비교</text>
+<text x="38" y="77" fill="#b9c9dc" font-size="15">발전소 4곳 중 첫 곳을 제외한 3곳의 중앙값  /  지급 묶음 50명  /  단위 초</text>
+<g transform="translate(0 119)">
+<text x="38" y="0" font-size="18" font-weight="700">#156   기지급액 합산</text>
+<text x="898" y="0" text-anchor="end" fill="#69e1c2" font-size="19">64.5% 단축</text>
+<text x="38" y="40" font-size="15">변경 전</text><rect x="126" y="19" width="679.888499" height="28" rx="4" fill="#819ac2"/><text x="818.888499" y="40" font-size="17">23.44</text>
+<text x="38" y="84" font-size="15">변경 후</text><rect x="126" y="63" width="241.58481899999998" height="28" rx="4" fill="#54d4b4"/><text x="380.584819" y="84" font-size="17">8.33</text></g>
+<g transform="translate(0 277)">
+<text x="38" y="0" font-size="18" font-weight="700">#157   지급 SQL 일괄 처리</text>
+<text x="898" y="0" text-anchor="end" fill="#69e1c2" font-size="19">59.5% 단축</text>
+<text x="38" y="40" font-size="15">변경 전</text><rect x="126" y="19" width="237.87705300000002" height="28" rx="4" fill="#819ac2"/><text x="376.87705300000005" y="40" font-size="17">8.20</text>
+<text x="38" y="84" font-size="15">변경 후</text><rect x="126" y="63" width="96.456784" height="28" rx="4" fill="#54d4b4"/><text x="235.456784" y="84" font-size="17">3.33</text></g>
+<path d="M38 409H900" stroke="#3a4d65"/>
+<text x="38" y="450" font-size="15" fill="#b9c9dc">두 실험은 독립적으로 측정했다. 감소율은 각 실험의 변경 전 값을 기준으로 계산했다.</text>
+</g></svg>

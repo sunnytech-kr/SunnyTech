@@ -1,0 +1,10 @@
+# Only used by redis_probe.py with a fresh project, temporary credentials and seed.
+services:
+  mysql:
+    ports:
+      - "127.0.0.1::3306"
+  cache:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--requirepass", "${CACHE_PROBE_PASSWORD:?missing probe password}"]
+    ports:
+      - "127.0.0.1::6379"

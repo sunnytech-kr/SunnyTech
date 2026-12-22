@@ -1,0 +1,1 @@
+{"parallelism": 2, "interrupted": false, "peak_bytes": 866324480, "acquisitions": 201, "acquire_ns": 1075787, "max_ns": 84920, "timeouts": 0, "Innodb_row_lock_time": 0, "Innodb_row_lock_waits": 0, "lock_deadlocks": 0, "ledger": "7c2022aa12ebe7a97862a03e7a5b06960e17d21b5aaf9f32e1079cf96c2d3955", "elapsed_ms": 3159.378, "recipients_s": 633.04}

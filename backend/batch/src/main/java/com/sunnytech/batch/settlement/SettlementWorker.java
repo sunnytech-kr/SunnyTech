@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,6 +34,7 @@ public class SettlementWorker {
   static final int DEFAULT_BATCH_SIZE = 500;
   static final int DEFAULT_PAYMENT_CHUNK_SIZE = 1;
   private final int paymentChunkSize;
+  private final String sqlMode;
   private final TransactionTemplate transaction;
   private final ObjectMapper json = new ObjectMapper();
   private final SettlementCalculation calculation = new SettlementCalculation();
@@ -45,13 +47,23 @@ public class SettlementWorker {
     this(jdbc, manager, batchSize, DEFAULT_PAYMENT_CHUNK_SIZE);
   }
 
+  SettlementWorker(
+      JdbcTemplate jdbc, PlatformTransactionManager manager, int batchSize, int chunkSize) {
+    this(jdbc, manager, batchSize, chunkSize, "single");
+  }
+
   @Autowired
   SettlementWorker(
       JdbcTemplate jdbc,
       PlatformTransactionManager manager,
       @Value("${settlement.dividend.batch-size:" + DEFAULT_BATCH_SIZE + "}") int batchSize,
       @Value("${settlement.payment.chunk-size:" + DEFAULT_PAYMENT_CHUNK_SIZE + "}")
-          int paymentChunkSize) {
+          int paymentChunkSize,
+      @Value("${settlement.payment.sql-mode:single}") String sqlMode) {
+    if (!Set.of("single", "accounts", "cash", "bulk").contains(sqlMode)) {
+      throw new IllegalArgumentException("Unknown settlement.payment.sql-mode");
+    }
+    this.sqlMode = sqlMode;
     if (!Set.of(1, 10, 50, 100, 500).contains(paymentChunkSize)) {
       throw new IllegalArgumentException(
           "settlement.payment.chunk-size must be 1, 10, 50, 100 or 500");
@@ -642,6 +654,20 @@ public class SettlementWorker {
   }
 
   private void payChunk(long settlementId, List<PaymentTarget> chunk) {
+    for (int attempt = 1; ; attempt++) {
+      try {
+        payChunkOnce(settlementId, chunk, attempt < 3);
+        return;
+      } catch (org.springframework.dao.CannotAcquireLockException contention) {
+        if (attempt >= 3) {
+          throw contention;
+        }
+        // A recipient may own two plants. Retry only after the entire chunk rolled back.
+      }
+    }
+  }
+
+  private void payChunkOnce(long settlementId, List<PaymentTarget> chunk, boolean canRetry) {
     // Only a payOne failure identifies a recipient. A commit failure affects the entire chunk.
     class PaymentFailure extends RuntimeException {
       final long id;
@@ -655,7 +681,10 @@ public class SettlementWorker {
       transaction.executeWithoutResult(
           tx -> {
             Period period = lockPeriod(settlementId);
-            if (chunk.size() > 1) {
+            PaymentChunk payments = new PaymentChunk();
+            if (!sqlMode.equals("single")) {
+              payments.lock(period, chunk);
+            } else if (chunk.size() > 1) {
               // Acquire lower IDs before payOne takes the shared business account lock.
               long business = accountFor(period.plant, "BUSINESS");
               for (PaymentTarget target : chunk) {
@@ -668,11 +697,12 @@ public class SettlementWorker {
             long paid = period.paidTotal;
             for (PaymentTarget target : chunk) {
               try {
-                paid = payOne(period, target.id, paid);
+                paid = payOne(period, target.id, paid, payments);
               } catch (RuntimeException failure) {
                 throw new PaymentFailure(target.id, failure);
               }
             }
+            payments.flush();
             if (paid != period.paidTotal
                 && jdbc.update(
                         "UPDATE settlement SET paid_total_krw=? WHERE id=? AND paid_total_krw=?",
@@ -684,6 +714,11 @@ public class SettlementWorker {
             }
           });
     } catch (PaymentFailure failure) {
+      if (canRetry
+          && failure.getCause()
+              instanceof org.springframework.dao.CannotAcquireLockException contention) {
+        throw contention;
+      }
       transaction.executeWithoutResult(
           tx -> {
             lockPeriod(settlementId);
@@ -797,7 +832,106 @@ public class SettlementWorker {
         period.id);
   }
 
-  private long payOne(Period period, long dividendId, long paid) {
+  private static String placeholders(int count) {
+    return String.join(",", Collections.nCopies(count, "?"));
+  }
+
+  // Local to a locked settlement transaction. Each cash entry keeps its own running balance.
+  private final class PaymentChunk {
+    private final Map<Long, Account> accounts = new TreeMap<>();
+    private final List<Long> entries = new ArrayList<>();
+    private final List<Long> paidIds = new ArrayList<>();
+    private long businessId;
+
+    void lock(Period period, List<PaymentTarget> targets) {
+      businessId = accountFor(period.plant, "BUSINESS");
+      var ids = new java.util.TreeSet<Long>();
+      ids.add(businessId);
+      for (PaymentTarget target : targets) {
+        ids.add(target.account);
+      }
+      // MySQL must traverse the primary key, not sort rows after locking a secondary index.
+      String sql =
+          "SELECT id,balance_krw,kind FROM account /*! FORCE INDEX (PRIMARY) */ WHERE id IN ("
+              + placeholders(ids.size())
+              + ") ORDER BY id FOR UPDATE";
+      jdbc.query(
+          sql,
+          rs -> {
+            var account = new Account(rs.getLong(1), rs.getLong(2), rs.getString(3));
+            accounts.put(account.id, account);
+          },
+          ids.toArray());
+      if (!accounts.keySet().equals(ids)) {
+        throw new IllegalStateException("Missing payment account");
+      }
+    }
+
+    void post(long event, Account account, long delta) {
+      if (sqlMode.equals("single")) {
+        applyCash(event, account, delta);
+        return;
+      }
+      long balance = Math.addExact(account.balance, delta);
+      accounts.put(account.id, new Account(account.id, balance, account.kind));
+      if (sqlMode.equals("accounts")) {
+        applyCash(event, account, delta);
+        return;
+      }
+      if (!sqlMode.equals("bulk")) {
+        jdbc.update(
+            "UPDATE account SET balance_krw=?,updated_at=UTC_TIMESTAMP(6) WHERE id=?",
+            balance,
+            account.id);
+      }
+      Collections.addAll(entries, event, account.id, delta, balance);
+    }
+
+    void flush() {
+      if (entries.isEmpty()) {
+        return;
+      }
+      int count = entries.size() / 4;
+      String values = String.join(",", Collections.nCopies(count, "(?,?,?,?,UTC_TIMESTAMP(6))"));
+      if (jdbc.update(
+              "INSERT INTO cash_entry(event_id,account_id,delta_krw,balance_after_krw,created_at) VALUES "
+                  + values,
+              entries.toArray())
+          != count) {
+        throw new SettlementReconciliationException("Incomplete cash entries");
+      }
+      if (!sqlMode.equals("bulk")) {
+        return;
+      }
+      var args = new ArrayList<Long>();
+      for (Account a : accounts.values()) {
+        Collections.addAll(args, a.id, a.balance);
+      }
+      args.addAll(accounts.keySet());
+      String branches = " WHEN ? THEN ?".repeat(accounts.size());
+      if (jdbc.update(
+              "UPDATE account SET balance_krw=CASE id"
+                  + branches
+                  + " END,updated_at=UTC_TIMESTAMP(6) WHERE id IN ("
+                  + placeholders(accounts.size())
+                  + ")",
+              args.toArray())
+          != accounts.size()) {
+        throw new SettlementReconciliationException("Incomplete payment balances");
+      }
+      if (jdbc.update(
+              "UPDATE dividend SET status='PAID',paid_amount_krw=scheduled_amount_krw,"
+                  + "paid_at=UTC_TIMESTAMP(6),failure_code=NULL WHERE status<>'PAID' AND id IN ("
+                  + placeholders(paidIds.size())
+                  + ")",
+              paidIds.toArray())
+          != paidIds.size()) {
+        throw new SettlementReconciliationException("Incomplete dividend payments");
+      }
+    }
+  }
+
+  private long payOne(Period period, long dividendId, long paid, PaymentChunk payments) {
     Dividend item =
         jdbc.queryForObject(
             """
@@ -809,11 +943,18 @@ public class SettlementWorker {
     if (item == null || item.status.equals("PAID")) {
       return paid;
     }
-    long businessId = accountFor(period.plant, "BUSINESS");
-    Account first = lockAccount(Math.min(item.account, businessId));
-    Account second = lockAccount(Math.max(item.account, businessId));
-    Account user = first.id == item.account ? first : second;
-    Account business = first.id == businessId ? first : second;
+    Account user;
+    Account business;
+    if (sqlMode.equals("single")) {
+      long businessId = accountFor(period.plant, "BUSINESS");
+      Account first = lockAccount(Math.min(item.account, businessId));
+      Account second = lockAccount(Math.max(item.account, businessId));
+      user = first.id == item.account ? first : second;
+      business = first.id == businessId ? first : second;
+    } else {
+      user = payments.accounts.get(item.account);
+      business = payments.accounts.get(payments.businessId);
+    }
     if (!user.kind.equals("USER")
         || !business.kind.equals("BUSINESS")
         || item.scheduled <= 0
@@ -831,8 +972,12 @@ public class SettlementWorker {
         VALUES ('DIVIDEND',?,UTC_TIMESTAMP(6))
         """,
             item.id);
-    applyCash(event, business, -item.scheduled);
-    applyCash(event, user, item.scheduled);
+    payments.post(event, business, -item.scheduled);
+    payments.post(event, user, item.scheduled);
+    if (sqlMode.equals("bulk")) {
+      payments.paidIds.add(item.id);
+      return nextPaid;
+    }
     jdbc.update(
         """
         UPDATE dividend SET status='PAID',paid_amount_krw=?,paid_at=UTC_TIMESTAMP(6),failure_code=NULL WHERE id=?
