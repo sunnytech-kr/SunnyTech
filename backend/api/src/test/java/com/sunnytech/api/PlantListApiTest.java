@@ -77,6 +77,34 @@ class PlantListApiTest {
   }
 
   @Test
+  void countsByPriceRiskAndLatestYieldIndependentlyWhenValuationsTie() throws Exception {
+    db.update(
+        """
+        INSERT INTO valuation(id,plant_id,annual_dividend_per_unit_krw,risk_level,valuation_status,valued_at)
+        VALUES (7,1,500,'HIGH','SUCCESS','2025-03-01'),
+               (8,1,1400,'HIGH','SUCCESS','2025-03-01'),
+               (9,1,1900,'HIGH','FAILED','2025-04-01')
+        """);
+    mvc.perform(get("/api/v1/plants?keyword=alpha&size=1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.items[0].unitPriceKrw").value(10000))
+        .andExpect(jsonPath("$.items[0].expectedAnnualDividendYieldPct").value(14.0));
+    mvc.perform(get("/api/v1/plants?riskLevel=LOW"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.items[0].plantId").value(1));
+    mvc.perform(get("/api/v1/plants?minDividendYieldPct=14"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.items[0].plantId").value(1));
+    mvc.perform(get("/api/v1/plants?minDividendYieldPct=15"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(0))
+        .andExpect(jsonPath("$.items").isEmpty());
+  }
+
+  @Test
   void paginates() throws Exception {
     mvc.perform(get("/api/v1/plants?sortBy=PRICE&sortDirection=DESC&size=1"))
         .andExpect(status().isOk())

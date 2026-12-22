@@ -21,8 +21,9 @@
     <sql id="published">
         FROM plant p
         JOIN plant_price pp ON pp.plant_id = p.id AND pp.version = p.current_version
+    </sql>
+    <sql id="priceValuation">
         LEFT JOIN valuation v ON v.plant_id = p.id AND v.id = pp.valuation_id
-        <include refid="latestDividend"/>
     </sql>
     <sql id="filters">
         WHERE p.issued_at &lt;= #{now} AND pp.trading_status IN ('ACTIVE','SUSPENDED','CLOSED')
@@ -32,7 +33,10 @@
         <if test="minimum != null">AND <include refid="annualYield"/> >= #{minimum}</if>
     </sql>
     <select id="count" resultType="long">
-        SELECT COUNT(*) <include refid="published"/> <include refid="filters"/>
+        SELECT COUNT(*) <include refid="published"/>
+        <if test="riskLevel != null"><include refid="priceValuation"/></if>
+        <if test="minimum != null"><include refid="latestDividend"/></if>
+        <include refid="filters"/>
     </select>
     <select id="search" resultType="com.sunnytech.api.plant.repository.PlantListMapper$Row">
         SELECT p.id AS plantId, p.name, p.region, p.capacity_kw AS capacityKw,
@@ -40,6 +44,8 @@
                h.quantity AS availableUnits, <include refid="annualYield"/> AS annualYield,
                v.risk_level AS riskLevel, <include refid="effectiveStatus"/> AS status, f.data_as_of AS dataAsOf
         <include refid="published"/>
+        <include refid="priceValuation"/>
+        <include refid="latestDividend"/>
         LEFT JOIN forecast f ON f.plant_id = p.id AND f.id = v.forecast_id
         LEFT JOIN account a ON a.plant_id = p.id AND a.kind = 'TRADING'
         LEFT JOIN holding h ON h.account_id = a.id AND h.plant_id = p.id
