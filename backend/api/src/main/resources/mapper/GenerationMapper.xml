@@ -13,11 +13,42 @@
         SELECT EXISTS(SELECT 1 FROM plant WHERE id = #{plantId})
     </select>
 
+    <select id="findDirtyMonths" resultType="java.time.LocalDate">
+        SELECT month_at FROM generation_dirty
+          WHERE plant_id = #{plantId} AND month_at &gt;= #{firstMonth} AND month_at &lt; #{end} ORDER BY month_at
+    </select>
+
+    <!-- Column names below are fixed mapper literals. All bounds are bound parameters. -->
+    <sql id="inRanges">
+        <foreach collection="ranges" item="r" open="(" separator=" OR " close=")">
+            (${column} &gt;= #{r.start} AND ${column} &lt; #{r.end})
+        </foreach>
+    </sql>
+
+    <select id="findRollups" resultMap="bucket">
+        <choose>
+            <when test="monthly and wholeMonths">
+                SELECT latest, hours_known, kwh FROM generation_monthly
+                 WHERE plant_id = #{plantId} AND <include refid="inRanges"><property name="column" value="month_at"/></include>
+            </when>
+            <when test="monthly">
+                SELECT MAX(latest) AS latest, SUM(hours_known) AS hours_known, SUM(kwh) AS kwh
+                  FROM generation_daily
+                 WHERE plant_id = #{plantId} AND <include refid="inRanges"><property name="column" value="day_at"/></include>
+                 GROUP BY YEAR(day_at), MONTH(day_at)
+            </when>
+            <otherwise>
+                SELECT latest, hours_known, kwh FROM generation_daily
+                 WHERE plant_id = #{plantId} AND <include refid="inRanges"><property name="column" value="day_at"/></include>
+            </otherwise>
+        </choose>
+    </select>
+
     <!-- The importer stores KST interval starts in MySQL DATETIME. -->
     <select id="findBuckets" resultMap="bucket">
         SELECT MAX(hour_at) AS latest, COUNT(*) AS hours_known, SUM(generation_kwh) AS kwh
           FROM generation_hourly
-         WHERE plant_id = #{plantId} AND hour_at &gt;= #{start} AND hour_at &lt; #{end}
+         WHERE plant_id = #{plantId} AND <include refid="inRanges"><property name="column" value="hour_at"/></include>
            AND data_status = 'COMPLETE' AND generation_kwh IS NOT NULL
         <choose>
             <when test="granularity.name() == 'HOURLY'">GROUP BY hour_at</when>

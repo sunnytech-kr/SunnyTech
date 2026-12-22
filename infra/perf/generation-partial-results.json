@@ -1,0 +1,219 @@
+{
+  "whole": {
+    "clean": {
+      "requests": 39927,
+      "rps": 3992.8088962763095,
+      "p95_ms": 3.133078399999999,
+      "p99_ms": 4.386325579999993,
+      "errors": 0,
+      "corrected": 0,
+      "raw": 0,
+      "rollup": 39927,
+      "mixed_reads": 0,
+      "pool_pending": 0.0,
+      "pool_active": 10.0,
+      "pool_max": 10.0,
+      "vus": 10,
+      "mixed": false,
+      "lock_waits": 0,
+      "lock_ms": 0
+    },
+    "concurrent": [
+      {
+        "requests": 5541,
+        "rps": 552.9866146487171,
+        "p95_ms": 38.023317,
+        "p99_ms": 41.17658440000002,
+        "errors": 0,
+        "corrected": 2665,
+        "write": {
+          "commits": 150,
+          "median_ms": 7.3595,
+          "p95_ms": 15.781,
+          "p99_ms": 21.883
+        },
+        "raw": 2690,
+        "rollup": 2851,
+        "mixed_reads": 0,
+        "pool_pending": 0.0,
+        "pool_active": 10.0,
+        "pool_max": 10.0,
+        "vus": 10,
+        "mixed": true,
+        "lock_waits": 1,
+        "lock_ms": 11
+      },
+      {
+        "requests": 5102,
+        "rps": 508.852145871822,
+        "p95_ms": 37.6091035,
+        "p99_ms": 39.94817329,
+        "errors": 0,
+        "corrected": 2599,
+        "write": {
+          "commits": 150,
+          "median_ms": 7.333,
+          "p95_ms": 11.696,
+          "p99_ms": 14.637
+        },
+        "raw": 2782,
+        "rollup": 2320,
+        "mixed_reads": 0,
+        "pool_pending": 0.0,
+        "pool_active": 10.0,
+        "pool_max": 10.0,
+        "vus": 10,
+        "mixed": true,
+        "lock_waits": 1,
+        "lock_ms": 6
+      },
+      {
+        "requests": 5170,
+        "rps": 515.9730319922309,
+        "p95_ms": 37.344780300000004,
+        "p99_ms": 40.05029299000002,
+        "errors": 0,
+        "corrected": 2031,
+        "write": {
+          "commits": 150,
+          "median_ms": 7.336,
+          "p95_ms": 18.632,
+          "p99_ms": 432.7
+        },
+        "raw": 2786,
+        "rollup": 2384,
+        "mixed_reads": 0,
+        "pool_pending": 0.0,
+        "pool_active": 10.0,
+        "pool_max": 10.0,
+        "vus": 10,
+        "mixed": true,
+        "lock_waits": 3,
+        "lock_ms": 245
+      }
+    ],
+    "paused": {
+      "requests": 2914,
+      "rps": 290.83259450759306,
+      "p95_ms": 39.142388,
+      "p99_ms": 41.658699889999994,
+      "errors": 0,
+      "corrected": 0,
+      "rows_examined_per_request": {
+        "generation_hourly": 8760.0,
+        "generation_monthly": 0.0,
+        "generation_daily": 0.0,
+        "generation_dirty": 1.9993136582017845
+      }
+    }
+  },
+  "partial": {
+    "paused": {
+      "requests": 19723,
+      "rps": 1971.5840023139374,
+      "p95_ms": 6.282593499999999,
+      "p99_ms": 7.251743999999996,
+      "errors": 0,
+      "corrected": 0,
+      "rows_examined_per_request": {
+        "generation_hourly": 744.0,
+        "generation_monthly": 5.499721137757947,
+        "generation_daily": 167.00846727171322,
+        "generation_dirty": 0.9999492977741723
+      }
+    },
+    "clean": {
+      "requests": 38856,
+      "rps": 3884.7583604971096,
+      "p95_ms": 3.27476975,
+      "p99_ms": 4.543760149999992,
+      "errors": 0,
+      "corrected": 0,
+      "raw": 0,
+      "rollup": 38856,
+      "mixed_reads": 0,
+      "pool_pending": 0.0,
+      "pool_active": 9.0,
+      "pool_max": 10.0,
+      "vus": 10,
+      "mixed": false,
+      "lock_waits": 0,
+      "lock_ms": 0
+    },
+    "concurrent": [
+      {
+        "requests": 21262,
+        "rps": 2125.753542013544,
+        "p95_ms": 6.3329897,
+        "p99_ms": 7.252402079999998,
+        "errors": 0,
+        "corrected": 10783,
+        "write": {
+          "commits": 150,
+          "median_ms": 7.2385,
+          "p95_ms": 9.305,
+          "p99_ms": 11.361
+        },
+        "raw": 0,
+        "rollup": 3962,
+        "mixed_reads": 17300,
+        "pool_pending": 0.0,
+        "pool_active": 10.0,
+        "pool_max": 10.0,
+        "vus": 10,
+        "mixed": true,
+        "lock_waits": 0,
+        "lock_ms": 0
+      },
+      {
+        "requests": 20973,
+        "rps": 2096.494914924544,
+        "p95_ms": 6.309447199999999,
+        "p99_ms": 7.172563999999996,
+        "errors": 0,
+        "corrected": 10415,
+        "write": {
+          "commits": 150,
+          "median_ms": 7.587,
+          "p95_ms": 17.8,
+          "p99_ms": 21.702
+        },
+        "raw": 0,
+        "rollup": 3085,
+        "mixed_reads": 17888,
+        "pool_pending": 0.0,
+        "pool_active": 10.0,
+        "pool_max": 10.0,
+        "vus": 10,
+        "mixed": true,
+        "lock_waits": 3,
+        "lock_ms": 11
+      },
+      {
+        "requests": 20766,
+        "rps": 2075.604590890521,
+        "p95_ms": 6.21536525,
+        "p99_ms": 6.95683285,
+        "errors": 0,
+        "corrected": 9119,
+        "write": {
+          "commits": 150,
+          "median_ms": 7.286,
+          "p95_ms": 10.267,
+          "p99_ms": 719.719
+        },
+        "raw": 0,
+        "rollup": 2359,
+        "mixed_reads": 18407,
+        "pool_pending": 0.0,
+        "pool_active": 10.0,
+        "pool_max": 10.0,
+        "vus": 10,
+        "mixed": true,
+        "lock_waits": 3,
+        "lock_ms": 9
+      }
+    ]
+  },
+  "non_contiguous_match": true
+}

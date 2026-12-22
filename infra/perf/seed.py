@@ -49,7 +49,9 @@ CREATE TABLE IF NOT EXISTS perf_seed_owner (id INT PRIMARY KEY);
 INSERT INTO seed_guard SELECT EXISTS(SELECT 1 FROM perf_seed_owner WHERE id=1);
 SET FOREIGN_KEY_CHECKS=0;
 """
-        checks += "".join(f"TRUNCATE TABLE {table};\n" for table in TABLES)
+        # DELETE fires the generation invalidation trigger even for removed plants.
+        checks += "".join("DELETE FROM generation_hourly;\n" if table == "generation_hourly"
+                          else f"TRUNCATE TABLE {table};\n" for table in TABLES)
         checks += "SET FOREIGN_KEY_CHECKS=1;\n"
     return checks + "INSERT IGNORE INTO perf_seed_owner VALUES (1);\n"
 

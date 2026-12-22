@@ -73,7 +73,7 @@ network/rds.tf는 위 두 서브넷에 DB Subnet Group을 만들고 앱과 같�
 
 1. 관리자 암호는 RDS가 Secrets Manager에 보관한다. 앱 서브넷에서 별도 마이그레이션 계정과 런타임 계정을 발급한다. 권한은 sunnytech 스키마로 한정하고 런타임에는 필요한 DML만 허용한다. 관리자 암호를 앱에 주입하지 않는다.
 2. 앱 JVM 신뢰 저장소에 RDS CA를 등록한다. SPRING_DATASOURCE_URL은 jdbc:mysql://<RDS DNS>:3306/sunnytech?connectionTimeZone=Asia/Seoul&sslMode=VERIFY_IDENTITY 로 지정한다. Flyway 계정은 SPRING_FLYWAY_USER와 SPRING_FLYWAY_PASSWORD로 분리한다. 암호는 실행 시에만 주입한다.
-3. API 한 대에서 Flyway를 실행하고 flyway_schema_history에서 V1~V7 성공 및 후속 누락 여부를 확인한다. SHOW SESSION STATUS LIKE 'Ssl_cipher' 결과가 비어 있으면 중단한다. 외부와 AI에서 TCP 3306 연결이 실패하는지 별도로 확인한다.
+3. V13 포함 배포는 [발전량 사전 집계 배포 절차](../perf/generation-api.md)의 트리거 권한과 마이그레이션 순서를 먼저 확인한다. API 한 대에서 Flyway를 실행하고 flyway_schema_history에서 전체 버전의 성공 및 누락 여부를 확인한다. SHOW SESSION STATUS LIKE 'Ssl_cipher' 결과가 비어 있으면 중단한다. 외부와 AI에서 TCP 3306 연결이 실패하는지 별도로 확인한다.
 4. 관리자 수집으로 발전량, 지역별 SMP, 전국 REC를 같은 기간에 적재한다. 원천별 건수와 기간, 중복, 결측을 확인한 뒤 발행한다. 로컬 회원이나 거래 기록은 이관하지 않는다. 검증 계정으로 조회, 매수·매도, 정산 재실행 시 중복 지급 여부를 확인한다.
 
 ### 복구와 종료 (#104)

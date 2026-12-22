@@ -1,0 +1,989 @@
+{
+  "batch": 1000,
+  "mysql": "8.4.13\t1\t1",
+  "13": {
+    "mixed": [
+      {
+        "requests": 20786,
+        "rps": 2078.536406762928,
+        "p95_ms": 6.3655237499999995,
+        "p99_ms": 7.299999100000005,
+        "errors": 0,
+        "corrected": 10275,
+        "write": {
+          "commits": 150,
+          "median_ms": 7.2204999999999995,
+          "p95_ms": 13.354,
+          "p99_ms": 19.896,
+          "dml": {
+            "median_ms": 2.4635,
+            "p95_ms": 3.927,
+            "p99_ms": 7.4
+          },
+          "commit": {
+            "median_ms": 4.6195,
+            "p95_ms": 11.975,
+            "p99_ms": 17.289
+          },
+          "dml_ms": 375.354,
+          "commit_ms": 787.79,
+          "slowest": {
+            "dml_ms": 3.927,
+            "commit_ms": 18.157
+          }
+        },
+        "raw": 0,
+        "rollup": 2942,
+        "mixed_reads": 17844,
+        "pool_pending": 0.0,
+        "pool_active": 10.0,
+        "pool_max": 10.0,
+        "vus": 10,
+        "mixed": true,
+        "lock_waits": 4,
+        "lock_ms": 14
+      },
+      {
+        "requests": 21168,
+        "rps": 2115.85175205015,
+        "p95_ms": 6.263572900000001,
+        "p99_ms": 7.009513999999996,
+        "errors": 0,
+        "corrected": 10571,
+        "write": {
+          "commits": 150,
+          "median_ms": 7.3635,
+          "p95_ms": 9.588,
+          "p99_ms": 17.959,
+          "dml": {
+            "median_ms": 2.6895,
+            "p95_ms": 4.123,
+            "p99_ms": 4.682
+          },
+          "commit": {
+            "median_ms": 4.6884999999999994,
+            "p95_ms": 6.082,
+            "p99_ms": 14.877
+          },
+          "dml_ms": 402.741,
+          "commit_ms": 715.824,
+          "slowest": {
+            "dml_ms": 3.05,
+            "commit_ms": 16.538
+          }
+        },
+        "raw": 0,
+        "rollup": 3691,
+        "mixed_reads": 17477,
+        "pool_pending": 0.0,
+        "pool_active": 10.0,
+        "pool_max": 10.0,
+        "vus": 10,
+        "mixed": true,
+        "lock_waits": 2,
+        "lock_ms": 1
+      },
+      {
+        "requests": 24166,
+        "rps": 2417.132370987578,
+        "p95_ms": 6.11508975,
+        "p99_ms": 6.867864399999998,
+        "errors": 0,
+        "corrected": 15560,
+        "write": {
+          "commits": 150,
+          "median_ms": 7.486,
+          "p95_ms": 17.272,
+          "p99_ms": 333.87100000000004,
+          "dml": {
+            "median_ms": 2.6665,
+            "p95_ms": 4.044,
+            "p99_ms": 4.209
+          },
+          "commit": {
+            "median_ms": 4.6690000000000005,
+            "p95_ms": 14.324,
+            "p99_ms": 332.088
+          },
+          "dml_ms": 392.924,
+          "commit_ms": 4773.617,
+          "slowest": {
+            "dml_ms": 1.365,
+            "commit_ms": 3557.528
+          }
+        },
+        "raw": 0,
+        "rollup": 9705,
+        "mixed_reads": 14461,
+        "pool_pending": 0.0,
+        "pool_active": 10.0,
+        "pool_max": 10.0,
+        "vus": 10,
+        "mixed": true,
+        "lock_waits": 1,
+        "lock_ms": 0
+      }
+    ],
+    "bulk": [
+      [
+        {
+          "commits": 100,
+          "median_ms": 15.4845,
+          "p95_ms": 22.629,
+          "p99_ms": 27.942999999999998,
+          "dml": {
+            "median_ms": 12.307,
+            "p95_ms": 14.588,
+            "p99_ms": 20.823
+          },
+          "commit": {
+            "median_ms": 3.207,
+            "p95_ms": 4.705,
+            "p99_ms": 15.449
+          },
+          "dml_ms": 1256.823,
+          "commit_ms": 406.528,
+          "slowest": {
+            "dml_ms": 20.823,
+            "commit_ms": 41.82
+          },
+          "operation": "insert",
+          "rows": 100000,
+          "trigger_ms": 350.141218,
+          "queue_insert_attempts": 100000,
+          "queued": 138,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 60119.601936091654
+        },
+        {
+          "commits": 100,
+          "median_ms": 13.445,
+          "p95_ms": 20.698,
+          "p99_ms": 25.471,
+          "dml": {
+            "median_ms": 10.0305,
+            "p95_ms": 11.764,
+            "p99_ms": 13.789
+          },
+          "commit": {
+            "median_ms": 3.4745,
+            "p95_ms": 5.959,
+            "p99_ms": 14.049
+          },
+          "dml_ms": 1021.907,
+          "commit_ms": 412.852,
+          "slowest": {
+            "dml_ms": 10.751,
+            "commit_ms": 17.459
+          },
+          "operation": "correct",
+          "rows": 100000,
+          "trigger_ms": 576.946975,
+          "queue_insert_attempts": 200000,
+          "queued": 138,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 69698.11654779653
+        },
+        {
+          "commits": 100,
+          "median_ms": 13.907,
+          "p95_ms": 20.36,
+          "p99_ms": 38.653999999999996,
+          "dml": {
+            "median_ms": 10.023,
+            "p95_ms": 11.303,
+            "p99_ms": 11.846
+          },
+          "commit": {
+            "median_ms": 3.5404999999999998,
+            "p95_ms": 10.759,
+            "p99_ms": 25.073
+          },
+          "dml_ms": 1018.478,
+          "commit_ms": 546.995,
+          "slowest": {
+            "dml_ms": 9.758,
+            "commit_ms": 86.441
+          },
+          "operation": "metadata",
+          "rows": 100000,
+          "trigger_ms": 570.177635,
+          "queue_insert_attempts": 200000,
+          "queued": 138,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 63878.45718195076
+        },
+        {
+          "commits": 100,
+          "median_ms": 13.094000000000001,
+          "p95_ms": 19.491,
+          "p99_ms": 30.491,
+          "dml": {
+            "median_ms": 8.7345,
+            "p95_ms": 10.456,
+            "p99_ms": 12.247
+          },
+          "commit": {
+            "median_ms": 4.0280000000000005,
+            "p95_ms": 9.51,
+            "p99_ms": 22.856
+          },
+          "dml_ms": 917.0889999999999,
+          "commit_ms": 488.402,
+          "slowest": {
+            "dml_ms": 38.934,
+            "commit_ms": 23.642
+          },
+          "operation": "delete",
+          "rows": 100000,
+          "trigger_ms": 387.135196,
+          "queue_insert_attempts": 100000,
+          "queued": 138,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 71149.5128748601
+        }
+      ],
+      [
+        {
+          "commits": 100,
+          "median_ms": 14.1405,
+          "p95_ms": 21.695,
+          "p99_ms": 23.742,
+          "dml": {
+            "median_ms": 10.747499999999999,
+            "p95_ms": 13.748,
+            "p99_ms": 16.841
+          },
+          "commit": {
+            "median_ms": 3.384,
+            "p95_ms": 9.837,
+            "p99_ms": 13.684
+          },
+          "dml_ms": 1107.868,
+          "commit_ms": 426.35699999999997,
+          "slowest": {
+            "dml_ms": 14.567,
+            "commit_ms": 24.822
+          },
+          "operation": "insert",
+          "rows": 100000,
+          "trigger_ms": 361.392125,
+          "queue_insert_attempts": 100000,
+          "queued": 138,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 65179.48801512164
+        },
+        {
+          "commits": 100,
+          "median_ms": 14.0885,
+          "p95_ms": 18.909,
+          "p99_ms": 22.32,
+          "dml": {
+            "median_ms": 10.1815,
+            "p95_ms": 11.744,
+            "p99_ms": 12.473
+          },
+          "commit": {
+            "median_ms": 3.6205,
+            "p95_ms": 8.323,
+            "p99_ms": 11.559
+          },
+          "dml_ms": 1032.502,
+          "commit_ms": 430.535,
+          "slowest": {
+            "dml_ms": 10.038,
+            "commit_ms": 14.792
+          },
+          "operation": "correct",
+          "rows": 100000,
+          "trigger_ms": 581.533216,
+          "queue_insert_attempts": 200000,
+          "queued": 138,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 68350.97130147768
+        },
+        {
+          "commits": 100,
+          "median_ms": 14.071,
+          "p95_ms": 18.31,
+          "p99_ms": 25.777,
+          "dml": {
+            "median_ms": 10.262,
+            "p95_ms": 11.532,
+            "p99_ms": 13.892
+          },
+          "commit": {
+            "median_ms": 3.6100000000000003,
+            "p95_ms": 5.78,
+            "p99_ms": 15.972
+          },
+          "dml_ms": 1042.539,
+          "commit_ms": 537.766,
+          "slowest": {
+            "dml_ms": 9.935,
+            "commit_ms": 136.07
+          },
+          "operation": "metadata",
+          "rows": 100000,
+          "trigger_ms": 583.345427,
+          "queue_insert_attempts": 200000,
+          "queued": 138,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 63278.924005176224
+        },
+        {
+          "commits": 100,
+          "median_ms": 12.939,
+          "p95_ms": 19.988999999999997,
+          "p99_ms": 50.19799999999999,
+          "dml": {
+            "median_ms": 8.945,
+            "p95_ms": 12.295,
+            "p99_ms": 14.238
+          },
+          "commit": {
+            "median_ms": 3.9139999999999997,
+            "p95_ms": 9.2,
+            "p99_ms": 39.602
+          },
+          "dml_ms": 923.255,
+          "commit_ms": 590.058,
+          "slowest": {
+            "dml_ms": 9.84,
+            "commit_ms": 113.664
+          },
+          "operation": "delete",
+          "rows": 100000,
+          "trigger_ms": 371.959599,
+          "queue_insert_attempts": 100000,
+          "queued": 138,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 66080.18301567488
+        }
+      ],
+      [
+        {
+          "commits": 100,
+          "median_ms": 13.8245,
+          "p95_ms": 20.101,
+          "p99_ms": 32.61,
+          "dml": {
+            "median_ms": 10.508,
+            "p95_ms": 12.774,
+            "p99_ms": 17.609
+          },
+          "commit": {
+            "median_ms": 3.3049999999999997,
+            "p95_ms": 5.905,
+            "p99_ms": 14.037
+          },
+          "dml_ms": 1089.415,
+          "commit_ms": 395.39,
+          "slowest": {
+            "dml_ms": 11.075,
+            "commit_ms": 22.736
+          },
+          "operation": "insert",
+          "rows": 100000,
+          "trigger_ms": 348.681739,
+          "queue_insert_attempts": 100000,
+          "queued": 138,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 67348.9111364792
+        },
+        {
+          "commits": 100,
+          "median_ms": 13.4215,
+          "p95_ms": 17.957,
+          "p99_ms": 25.615000000000002,
+          "dml": {
+            "median_ms": 9.956,
+            "p95_ms": 11.448,
+            "p99_ms": 12.855
+          },
+          "commit": {
+            "median_ms": 3.459,
+            "p95_ms": 7.879,
+            "p99_ms": 14.584
+          },
+          "dml_ms": 1016.835,
+          "commit_ms": 410.585,
+          "slowest": {
+            "dml_ms": 14.305,
+            "commit_ms": 14.621
+          },
+          "operation": "correct",
+          "rows": 100000,
+          "trigger_ms": 575.380861,
+          "queue_insert_attempts": 200000,
+          "queued": 138,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 70056.46551120203
+        },
+        {
+          "commits": 100,
+          "median_ms": 13.642499999999998,
+          "p95_ms": 20.515,
+          "p99_ms": 29.878,
+          "dml": {
+            "median_ms": 10.1515,
+            "p95_ms": 11.207,
+            "p99_ms": 12.282
+          },
+          "commit": {
+            "median_ms": 3.439,
+            "p95_ms": 8.063,
+            "p99_ms": 16.222
+          },
+          "dml_ms": 1043.188,
+          "commit_ms": 428.299,
+          "slowest": {
+            "dml_ms": 26.549,
+            "commit_ms": 7.585
+          },
+          "operation": "metadata",
+          "rows": 100000,
+          "trigger_ms": 584.314896,
+          "queue_insert_attempts": 200000,
+          "queued": 138,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 67958.46650361165
+        },
+        {
+          "commits": 100,
+          "median_ms": 12.7125,
+          "p95_ms": 29.405,
+          "p99_ms": 88.865,
+          "dml": {
+            "median_ms": 8.941500000000001,
+            "p95_ms": 10.296,
+            "p99_ms": 10.587
+          },
+          "commit": {
+            "median_ms": 3.822,
+            "p95_ms": 18.818,
+            "p99_ms": 79.222
+          },
+          "dml_ms": 905.466,
+          "commit_ms": 666.447,
+          "slowest": {
+            "dml_ms": 9.751,
+            "commit_ms": 91.068
+          },
+          "operation": "delete",
+          "rows": 100000,
+          "trigger_ms": 363.079126,
+          "queue_insert_attempts": 100000,
+          "queued": 138,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 63616.752326623675
+        }
+      ]
+    ]
+  },
+  "transition_checks": 17,
+  "14": {
+    "mixed": [
+      {
+        "requests": 20954,
+        "rps": 2094.439046651016,
+        "p95_ms": 6.449102749999999,
+        "p99_ms": 7.365392970000001,
+        "errors": 0,
+        "corrected": 10380,
+        "write": {
+          "commits": 150,
+          "median_ms": 7.41,
+          "p95_ms": 10.36,
+          "p99_ms": 112.4,
+          "dml": {
+            "median_ms": 2.7495000000000003,
+            "p95_ms": 4.253,
+            "p99_ms": 7.13
+          },
+          "commit": {
+            "median_ms": 4.711,
+            "p95_ms": 6.159,
+            "p99_ms": 109.461
+          },
+          "dml_ms": 2711.8869999999997,
+          "commit_ms": 2253.685,
+          "slowest": {
+            "dml_ms": 2306.055,
+            "commit_ms": 1337.927
+          }
+        },
+        "raw": 0,
+        "rollup": 3466,
+        "mixed_reads": 17488,
+        "pool_pending": 0.0,
+        "pool_active": 10.0,
+        "pool_max": 10.0,
+        "vus": 10,
+        "mixed": true,
+        "lock_waits": 4,
+        "lock_ms": 2314
+      },
+      {
+        "requests": 21389,
+        "rps": 2138.405459736789,
+        "p95_ms": 6.2137104,
+        "p99_ms": 7.084199759999999,
+        "errors": 0,
+        "corrected": 10561,
+        "write": {
+          "commits": 150,
+          "median_ms": 7.371,
+          "p95_ms": 16.495,
+          "p99_ms": 19.475,
+          "dml": {
+            "median_ms": 2.479,
+            "p95_ms": 4.062,
+            "p99_ms": 4.662
+          },
+          "commit": {
+            "median_ms": 4.6135,
+            "p95_ms": 13.9,
+            "p99_ms": 17.071
+          },
+          "dml_ms": 384.027,
+          "commit_ms": 827.243,
+          "slowest": {
+            "dml_ms": 2.199,
+            "commit_ms": 17.413
+          }
+        },
+        "raw": 0,
+        "rollup": 3681,
+        "mixed_reads": 17708,
+        "pool_pending": 0.0,
+        "pool_active": 10.0,
+        "pool_max": 10.0,
+        "vus": 10,
+        "mixed": true,
+        "lock_waits": 2,
+        "lock_ms": 4
+      },
+      {
+        "requests": 21368,
+        "rps": 2136.4101645371743,
+        "p95_ms": 6.199089299999999,
+        "p99_ms": 6.959573679999999,
+        "errors": 0,
+        "corrected": 10652,
+        "write": {
+          "commits": 150,
+          "median_ms": 7.2835,
+          "p95_ms": 11.181999999999999,
+          "p99_ms": 17.227999999999998,
+          "dml": {
+            "median_ms": 2.529,
+            "p95_ms": 4.147,
+            "p99_ms": 5.607
+          },
+          "commit": {
+            "median_ms": 4.609,
+            "p95_ms": 7.844,
+            "p99_ms": 15.856
+          },
+          "dml_ms": 393.374,
+          "commit_ms": 737.951,
+          "slowest": {
+            "dml_ms": 4.147,
+            "commit_ms": 15.856
+          }
+        },
+        "raw": 0,
+        "rollup": 3863,
+        "mixed_reads": 17505,
+        "pool_pending": 0.0,
+        "pool_active": 10.0,
+        "pool_max": 10.0,
+        "vus": 10,
+        "mixed": true,
+        "lock_waits": 2,
+        "lock_ms": 12
+      }
+    ],
+    "bulk": [
+      [
+        {
+          "commits": 100,
+          "median_ms": 15.796,
+          "p95_ms": 18.604,
+          "p99_ms": 26.308999999999997,
+          "dml": {
+            "median_ms": 12.522,
+            "p95_ms": 14.872,
+            "p99_ms": 15.64
+          },
+          "commit": {
+            "median_ms": 3.2485,
+            "p95_ms": 5.769,
+            "p99_ms": 13.559
+          },
+          "dml_ms": 1246.914,
+          "commit_ms": 383.876,
+          "slowest": {
+            "dml_ms": 33.145,
+            "commit_ms": 33.157
+          },
+          "operation": "insert",
+          "rows": 100000,
+          "trigger_ms": 360.52524,
+          "queue_insert_attempts": 100000,
+          "queued": 138,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 61319.97375505124
+        },
+        {
+          "commits": 100,
+          "median_ms": 12.695,
+          "p95_ms": 21.542,
+          "p99_ms": 58.102000000000004,
+          "dml": {
+            "median_ms": 9.042000000000002,
+            "p95_ms": 11.244,
+            "p99_ms": 14.593
+          },
+          "commit": {
+            "median_ms": 3.5965,
+            "p95_ms": 12.133,
+            "p99_ms": 39.091
+          },
+          "dml_ms": 935.514,
+          "commit_ms": 644.294,
+          "slowest": {
+            "dml_ms": 8.433,
+            "commit_ms": 153.834
+          },
+          "operation": "correct",
+          "rows": 100000,
+          "trigger_ms": 466.818216,
+          "queue_insert_attempts": 100000,
+          "queued": 138,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 63298.83125037979
+        },
+        {
+          "commits": 100,
+          "median_ms": 9.1405,
+          "p95_ms": 15.718,
+          "p99_ms": 20.723,
+          "dml": {
+            "median_ms": 5.4905,
+            "p95_ms": 6.32,
+            "p99_ms": 8.348
+          },
+          "commit": {
+            "median_ms": 3.617,
+            "p95_ms": 9.937,
+            "p99_ms": 14.242
+          },
+          "dml_ms": 568.652,
+          "commit_ms": 446.747,
+          "slowest": {
+            "dml_ms": 5.494,
+            "commit_ms": 25.996
+          },
+          "operation": "metadata",
+          "rows": 100000,
+          "trigger_ms": 94.162015,
+          "queue_insert_attempts": 0,
+          "queued": 0,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 98483.45330259335
+        },
+        {
+          "commits": 100,
+          "median_ms": 13.517000000000001,
+          "p95_ms": 24.490000000000002,
+          "p99_ms": 34.876,
+          "dml": {
+            "median_ms": 9.434999999999999,
+            "p95_ms": 11.135,
+            "p99_ms": 13.964
+          },
+          "commit": {
+            "median_ms": 4.1295,
+            "p95_ms": 14.333,
+            "p99_ms": 22.755
+          },
+          "dml_ms": 953.36,
+          "commit_ms": 530.248,
+          "slowest": {
+            "dml_ms": 13.964,
+            "commit_ms": 21.341
+          },
+          "operation": "delete",
+          "rows": 100000,
+          "trigger_ms": 387.140591,
+          "queue_insert_attempts": 100000,
+          "queued": 138,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 67403.2493758459
+        }
+      ],
+      [
+        {
+          "commits": 100,
+          "median_ms": 14.036999999999999,
+          "p95_ms": 23.976,
+          "p99_ms": 42.919999999999995,
+          "dml": {
+            "median_ms": 10.677,
+            "p95_ms": 11.559,
+            "p99_ms": 12.298
+          },
+          "commit": {
+            "median_ms": 3.292,
+            "p95_ms": 11.202,
+            "p99_ms": 20.786
+          },
+          "dml_ms": 1095.038,
+          "commit_ms": 472.603,
+          "slowest": {
+            "dml_ms": 10.666,
+            "commit_ms": 38.618
+          },
+          "operation": "insert",
+          "rows": 100000,
+          "trigger_ms": 347.717383,
+          "queue_insert_attempts": 100000,
+          "queued": 138,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 63790.11521132708
+        },
+        {
+          "commits": 100,
+          "median_ms": 12.6035,
+          "p95_ms": 19.402,
+          "p99_ms": 29.222,
+          "dml": {
+            "median_ms": 9.1025,
+            "p95_ms": 10.069,
+            "p99_ms": 10.224
+          },
+          "commit": {
+            "median_ms": 3.6345,
+            "p95_ms": 8.65,
+            "p99_ms": 19.451
+          },
+          "dml_ms": 913.341,
+          "commit_ms": 571.037,
+          "slowest": {
+            "dml_ms": 9.704,
+            "commit_ms": 142.478
+          },
+          "operation": "correct",
+          "rows": 100000,
+          "trigger_ms": 451.595234,
+          "queue_insert_attempts": 100000,
+          "queued": 138,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 67368.2848977821
+        },
+        {
+          "commits": 100,
+          "median_ms": 9.212,
+          "p95_ms": 15.266,
+          "p99_ms": 37.935,
+          "dml": {
+            "median_ms": 5.427,
+            "p95_ms": 6.042,
+            "p99_ms": 6.502
+          },
+          "commit": {
+            "median_ms": 3.634,
+            "p95_ms": 9.897,
+            "p99_ms": 29.606
+          },
+          "dml_ms": 557.634,
+          "commit_ms": 472.082,
+          "slowest": {
+            "dml_ms": 14.88,
+            "commit_ms": 29.606
+          },
+          "operation": "metadata",
+          "rows": 100000,
+          "trigger_ms": 91.276248,
+          "queue_insert_attempts": 0,
+          "queued": 0,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 97114.15574779843
+        },
+        {
+          "commits": 100,
+          "median_ms": 13.1175,
+          "p95_ms": 26.219,
+          "p99_ms": 43.992,
+          "dml": {
+            "median_ms": 9.100999999999999,
+            "p95_ms": 10.696,
+            "p99_ms": 18.697
+          },
+          "commit": {
+            "median_ms": 3.973,
+            "p95_ms": 15.351,
+            "p99_ms": 34.424
+          },
+          "dml_ms": 939.204,
+          "commit_ms": 586.209,
+          "slowest": {
+            "dml_ms": 10.425,
+            "commit_ms": 48.392
+          },
+          "operation": "delete",
+          "rows": 100000,
+          "trigger_ms": 394.50293,
+          "queue_insert_attempts": 100000,
+          "queued": 138,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 65556.01663287255
+        }
+      ],
+      [
+        {
+          "commits": 100,
+          "median_ms": 14.303,
+          "p95_ms": 23.762,
+          "p99_ms": 40.104,
+          "dml": {
+            "median_ms": 10.869,
+            "p95_ms": 14.541,
+            "p99_ms": 24.825
+          },
+          "commit": {
+            "median_ms": 3.419,
+            "p95_ms": 11.158,
+            "p99_ms": 15.458
+          },
+          "dml_ms": 1151.412,
+          "commit_ms": 445.779,
+          "slowest": {
+            "dml_ms": 31.243,
+            "commit_ms": 25.106
+          },
+          "operation": "insert",
+          "rows": 100000,
+          "trigger_ms": 376.63308,
+          "queue_insert_attempts": 100000,
+          "queued": 138,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 62609.9195399924
+        },
+        {
+          "commits": 100,
+          "median_ms": 13.034500000000001,
+          "p95_ms": 21.03,
+          "p99_ms": 28.965,
+          "dml": {
+            "median_ms": 9.107,
+            "p95_ms": 10.382,
+            "p99_ms": 10.909
+          },
+          "commit": {
+            "median_ms": 3.668,
+            "p95_ms": 12.147,
+            "p99_ms": 19.898
+          },
+          "dml_ms": 928.295,
+          "commit_ms": 472.955,
+          "slowest": {
+            "dml_ms": 14.447,
+            "commit_ms": 29.153
+          },
+          "operation": "correct",
+          "rows": 100000,
+          "trigger_ms": 454.654649,
+          "queue_insert_attempts": 100000,
+          "queued": 138,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 71364.85280999108
+        },
+        {
+          "commits": 100,
+          "median_ms": 8.889,
+          "p95_ms": 16.739,
+          "p99_ms": 31.256,
+          "dml": {
+            "median_ms": 5.2669999999999995,
+            "p95_ms": 5.764,
+            "p99_ms": 5.982
+          },
+          "commit": {
+            "median_ms": 3.641,
+            "p95_ms": 7.649,
+            "p99_ms": 21.775
+          },
+          "dml_ms": 553.343,
+          "commit_ms": 503.23199999999997,
+          "slowest": {
+            "dml_ms": 5.424,
+            "commit_ms": 82.044
+          },
+          "operation": "metadata",
+          "rows": 100000,
+          "trigger_ms": 90.384835,
+          "queue_insert_attempts": 0,
+          "queued": 0,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 94645.43454085135
+        },
+        {
+          "commits": 100,
+          "median_ms": 13.1655,
+          "p95_ms": 22.750999999999998,
+          "p99_ms": 29.778,
+          "dml": {
+            "median_ms": 8.8965,
+            "p95_ms": 10.453,
+            "p99_ms": 10.962
+          },
+          "commit": {
+            "median_ms": 4.0755,
+            "p95_ms": 13.62,
+            "p99_ms": 20.155
+          },
+          "dml_ms": 909.288,
+          "commit_ms": 530.54,
+          "slowest": {
+            "dml_ms": 10.962,
+            "commit_ms": 38.196
+          },
+          "operation": "delete",
+          "rows": 100000,
+          "trigger_ms": 371.698112,
+          "queue_insert_attempts": 100000,
+          "queued": 138,
+          "lock_waits": 0,
+          "lock_ms": 0,
+          "rows_per_second": 69452.7401884114
+        }
+      ]
+    ]
+  }
+}

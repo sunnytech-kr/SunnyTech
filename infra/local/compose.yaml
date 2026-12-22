@@ -3,6 +3,7 @@ name: sunnytech-local-release
 services:
   mysql:
     image: mysql:8.4
+    command: ["--log-bin-trust-function-creators=1"]
     environment:
       MYSQL_DATABASE: sunnytech
       MYSQL_USER: sunnytech

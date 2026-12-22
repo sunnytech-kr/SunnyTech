@@ -1,0 +1,20 @@
+{
+  "commits_per_worker": [
+    38,
+    40,
+    42
+  ],
+  "distinct_months": 120,
+  "duplicate_commits": 0,
+  "initial_day_month_errors": [
+    0,
+    0
+  ],
+  "pending_after_kill": 1,
+  "recovery_commits": 1,
+  "recovered_day_month_errors": [
+    0,
+    0
+  ],
+  "deadlocks": 0
+}
