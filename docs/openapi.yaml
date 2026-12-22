@@ -277,7 +277,7 @@
       "get": {
         "operationId": "listPlants",
         "summary": "PLT-01 발전소 목록 및 검색",
-        "description": "발행된 공개 상품의 현재 버전만 조회. 검색어는 이름 부분 일치, 지역은 정확히 일치. 예상 연 배당률은 소수 8자리 반올림. 미산출 값은 정렬 시 마지막. 위험도는 저장값 사용.",
+        "description": "발행된 공개 상품의 현재 버전만 조회. 검색어는 이름 부분 일치, 지역은 알려진 한글명과 영문 코드를 같은 값으로 비교하고 그 외에는 전체 값으로 비교. 예상 연 배당률은 소수 8자리 반올림. 미산출 값은 정렬 시 마지막. 위험도는 저장값 사용.",
         "security": [],
         "parameters": [
           {
@@ -291,6 +291,7 @@
           },
           {
             "name": "region",
+            "description": "표시 지역 필터. 서울과 SEOUL은 같은 지역이며 기존 한글·영문 데이터 모두에 일치한다.",
             "in": "query",
             "required": false,
             "schema": {
@@ -406,6 +407,7 @@
                             "type": "string"
                           },
                           "region": {
+                            "description": "표시 지역. 알려진 지역은 영문 코드로, 미등록 지역은 기존 이름으로 반환한다.",
                             "type": "string",
                             "nullable": true
                           },
@@ -579,6 +581,7 @@
                       "nullable": true
                     },
                     "region": {
+                      "description": "표시 지역. 알려진 지역은 영문 코드로, 미등록 지역은 기존 이름으로 반환한다.",
                       "type": "string",
                       "nullable": true
                     },
@@ -3013,6 +3016,7 @@
                     "nullable": true
                   },
                   "region": {
+                    "description": "표시 지역. 서울과 SEOUL은 SEOUL로, 경기와 GYEONGGI는 GYEONGGI로 저장한다. 미등록 지역은 자유 입력을 유지하며 전력시장 권역을 변경하지 않는다.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 80
@@ -3334,6 +3338,7 @@
                     "nullable": true
                   },
                   "region": {
+                    "description": "표시 지역. 서울과 SEOUL은 SEOUL로, 경기와 GYEONGGI는 GYEONGGI로 저장한다. 미등록 지역은 자유 입력을 유지하며 전력시장 권역을 변경하지 않는다.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 80
@@ -6977,7 +6982,7 @@
         "operationId": "searchPlantsByText",
         "summary": "AI-03 자연어 검색",
         "security": [],
-        "description": "구조화된 조건으로 검색하고 AI 연결 장애 시 일반 검색을 시도한다.",
+        "description": "인식한 지역은 일반 목록과 같은 기준으로 검색한다. AI 연결 장애 시 일반 검색을 시도한다.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7044,6 +7049,7 @@
                       ],
                       "properties": {
                         "region": {
+                          "description": "검색에서 인식한 표시 지역 코드. 예: SEOUL.",
                           "type": "string",
                           "nullable": true
                         },
@@ -7085,6 +7091,7 @@
                             "type": "string"
                           },
                           "region": {
+                            "description": "표시 지역. 알려진 지역은 영문 코드로, 미등록 지역은 기존 이름으로 반환한다.",
                             "type": "string",
                             "nullable": true
                           },

@@ -58,7 +58,14 @@ export async function search(
 export const regions: Record<string, string> = {
   JEONNAM: "전남",
   JEJU: "제주",
-  MAINLAND: "육지",
+  SEOUL: "서울",
+  BUSAN: "부산",
+  DAEGU: "대구",
+  INCHEON: "인천",
+  GWANGJU: "광주",
+  DAEJEON: "대전",
+  ULSAN: "울산",
+  SEJONG: "세종",
   JEONBUK: "전북",
   GYEONGBUK: "경북",
   GYEONGNAM: "경남",
@@ -67,6 +74,14 @@ export const regions: Record<string, string> = {
   GYEONGGI: "경기",
   GANGWON: "강원",
 };
+const codes = new Map(
+  Object.entries(regions).map(([code, label]) => [label, code]),
+);
+export function regionCode(region: string) {
+  const code = region.toUpperCase();
+  return Object.hasOwn(regions, code) ? code : (codes.get(region) ?? region);
+}
 export function regionLabel(region: string) {
+  if (region === "LAND" || region === "MAINLAND") return "육지";
   return Object.hasOwn(regions, region) ? regions[region] : region;
 }

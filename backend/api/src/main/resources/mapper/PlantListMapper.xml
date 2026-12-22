@@ -28,7 +28,10 @@
     <sql id="filters">
         WHERE p.issued_at &lt;= #{now} AND pp.trading_status IN ('ACTIVE','SUSPENDED','CLOSED')
         <if test="keyword != null">AND LOCATE(LOWER(#{keyword}), LOWER(p.name)) > 0</if>
-        <if test="region != null">AND p.region = #{region}</if>
+        <if test="regions != null">
+            AND p.region IN
+            <foreach collection="regions" item="region" open="(" separator="," close=")">#{region}</foreach>
+        </if>
         <if test="riskLevel != null">AND v.risk_level = #{riskLevel}</if>
         <if test="minimum != null">AND <include refid="annualYield"/> >= #{minimum}</if>
     </sql>

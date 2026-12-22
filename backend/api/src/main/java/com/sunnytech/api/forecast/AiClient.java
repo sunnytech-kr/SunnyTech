@@ -14,8 +14,12 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class AiClient {
+  // Uvicorn does not support the cleartext HTTP/2 upgrade (h2c).
   private final HttpClient http =
-      HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
+      HttpClient.newBuilder()
+          .version(HttpClient.Version.HTTP_1_1)
+          .connectTimeout(Duration.ofSeconds(2))
+          .build();
   private final ObjectMapper mapper;
   private final String base;
   private final String token;

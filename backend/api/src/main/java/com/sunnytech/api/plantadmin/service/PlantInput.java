@@ -3,6 +3,7 @@ package com.sunnytech.api.plantadmin.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sunnytech.api.global.exception.BusinessException;
 import com.sunnytech.api.global.exception.ErrorCode;
+import com.sunnytech.api.plant.service.PlantRegion;
 import com.sunnytech.api.plantadmin.dto.PlantPatch;
 import com.sunnytech.api.plantadmin.dto.PlantRegistration;
 import com.sunnytech.api.plantadmin.repository.PlantAdminMapper.State;
@@ -76,7 +77,7 @@ final class PlantInput {
     return new PlantRegistration(
         text(body.get("name"), 255),
         description(body),
-        text(body.get("region"), 80),
+        PlantRegion.code(text(body.get("region"), 80)),
         capacity,
         source,
         external,
@@ -117,7 +118,7 @@ final class PlantInput {
         body.has("name") ? text(body.get("name"), 255) : null,
         body.has("description"),
         description(body),
-        body.has("region") ? text(body.get("region"), 80) : null,
+        body.has("region") ? PlantRegion.code(text(body.get("region"), 80)) : null,
         capacity,
         body.has("recWeight") ? decimal(body.get("recWeight"), 6) : null,
         body.has("monthlyOperatingCostKrw") ? whole(body.get("monthlyOperatingCostKrw")) : null,
