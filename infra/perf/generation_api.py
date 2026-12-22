@@ -23,7 +23,9 @@ def sql(statement):
     return query(PROJECT, statement)
 
 
-def boot(before=False, refresh=False, initial=False):
+def boot(before=False, refresh=False, initial=False, monitor=False):
+    jar = 'generation-before.jar' if before else 'libs/api.jar'
+    require((HERE / '../../backend/api/build' / jar).is_file(), 'Missing jar: ' + jar)
     config = """
 services:
   mysql:
@@ -31,12 +33,12 @@ services:
       MYSQL_RANDOM_ROOT_PASSWORD: ""
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
   api:
-    ports: ["127.0.0.1::8080"]
+    ports: ["127.0.0.1::8080"%s]
     environment:
       GENERATION_ROLLUP_REFRESH_ENABLED: "%s"
       GENERATION_ROLLUP_DELAY_MS: "500"
       GENERATION_ROLLUP_BATCH_SIZE: "64"
-""" % str(refresh).lower()
+""" % (', "127.0.0.1::9091"' if monitor else '', str(refresh).lower())
     if before:
         config += '    volumes: ["../../backend/api/build/generation-before.jar:/app/api.jar:ro"]\n'
     flags = [] if before or initial else ['--no-deps', '--force-recreate']

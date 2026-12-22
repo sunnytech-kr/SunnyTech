@@ -1,5 +1,7 @@
 # 로컬 API 성능 측정 (#139)
 
+[#144 발전량 사전 집계 부하·복구 시험](generation-operations.md) · [Grafana 발전량 대시보드](http://127.0.0.1:13000/d/sunnytech-generation)
+
 [월 정산 지급 묶음 크기별 성능과 재시작 검증 (#155)](payment.md)
 
 [월 정산 기지급액 누적 관리와 마이그레이션 (#156)](paid-total.md)

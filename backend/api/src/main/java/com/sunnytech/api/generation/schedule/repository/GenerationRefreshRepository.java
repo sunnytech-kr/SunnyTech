@@ -14,6 +14,10 @@ public class GenerationRefreshRepository {
 
   public record Month(long plantId, LocalDate start) {}
 
+  public long pending() {
+    return jdbc.queryForObject("SELECT COUNT(*) FROM generation_dirty", Long.class);
+  }
+
   public Month lockNext() {
     return jdbc.query(
         """

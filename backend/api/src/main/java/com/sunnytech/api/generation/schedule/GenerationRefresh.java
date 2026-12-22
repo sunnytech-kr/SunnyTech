@@ -2,6 +2,8 @@ package com.sunnytech.api.generation.schedule;
 
 import com.sunnytech.api.generation.schedule.repository.GenerationRefreshRepository;
 import com.sunnytech.api.generation.schedule.repository.GenerationRefreshRepository.Month;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,15 +27,20 @@ class GenerationRefresh {
   private final GenerationRefreshRepository repository;
   private final TransactionTemplate transaction;
   private final int batchSize;
+  private final Timer success;
+  private final Timer failureTimer;
 
   GenerationRefresh(
       GenerationRefreshRepository repository,
       PlatformTransactionManager manager,
+      MeterRegistry metrics,
       @Value("${generation.rollup.batch-size:32}") int batchSize) {
     if (batchSize < 1) {
       throw new IllegalArgumentException("generation.rollup.batch-size must be positive");
     }
     this.repository = repository;
+    success = metrics.timer("generation.rollup.refresh", "outcome", "success");
+    failureTimer = metrics.timer("generation.rollup.refresh", "outcome", "failure");
     this.batchSize = batchSize;
     transaction = new TransactionTemplate(manager);
     // Nonlocking INSERT ... SELECT avoids an inversion with writers holding hourly rows.
@@ -45,6 +52,7 @@ class GenerationRefresh {
     int completed = 0;
     for (; completed < batchSize; completed++) {
       var current = new AtomicReference<Month>();
+      var sample = Timer.start();
       try {
         transaction.executeWithoutResult(
             tx -> {
@@ -54,6 +62,7 @@ class GenerationRefresh {
               }
             });
       } catch (RuntimeException failure) {
+        sample.stop(failureTimer);
         LOG.warn(
             "Generation refresh failed for {} ({})",
             current.get(),
@@ -67,6 +76,7 @@ class GenerationRefresh {
       if (current.get() == null) {
         break;
       }
+      sample.stop(success);
     }
     if (completed > 0) {
       LOG.info("Refreshed {} generation months", completed);
