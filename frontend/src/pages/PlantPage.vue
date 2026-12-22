@@ -198,4 +198,19 @@ aside {
   grid-template-columns: 1fr 2fr;
   gap: 8px;
 }
+@media (max-height: 600px) {
+  aside {
+    padding-block: 0 4px;
+  }
+  .state {
+    min-height: 28px;
+  }
+  .actions button {
+    min-height: 44px;
+    padding-block: 8px;
+  }
+  .page :deep(section button) {
+    scroll-margin-bottom: calc(var(--tab-height) + 100px);
+  }
+}
 </style>
