@@ -1,3 +1,4 @@
+import { registerPwa } from "./app/install";
 import { createApp } from "vue";
 import { createPinia } from "pinia";
 import { RouterView } from "vue-router";
@@ -8,3 +9,5 @@ const router = createAppRouter(pinia);
 const app = createApp(RouterView);
 app.use(pinia).use(router);
 app.mount("#app");
+
+if (import.meta.env.PROD) registerPwa();

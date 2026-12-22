@@ -1,0 +1,110 @@
+# Overlay paths resolve relative to infra/local.
+services:
+  api:
+    environment:
+      SUNNYTECH_OBSERVABILITY_FILE: /access/http.json
+    volumes: [access:/access]
+    depends_on:
+      access-init:
+        condition: service_completed_successfully
+  batch:
+    environment:
+      LOGGING_CONFIG: file:/settlement.xml
+    volumes:
+      - settlement-logs:/settlement
+      - ../elk/settlement.xml:/settlement.xml:ro
+    depends_on:
+      access-init:
+        condition: service_completed_successfully
+  access-init:
+    image: busybox:1.37
+    network_mode: none
+    command: ["sh", "-ec", "chown 10001:0 /access /settlement && chmod 750 /access /settlement"]
+    volumes: [access:/access, settlement-logs:/settlement]
+  es:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.26
+    networks: [logs]
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "true"
+      xpack.security.autoconfiguration.enabled: "false"
+      xpack.security.http.ssl.enabled: "true"
+      xpack.security.http.ssl.key: es.key
+      xpack.security.http.ssl.certificate: es.crt
+      xpack.ml.enabled: "false"
+      ELASTIC_PASSWORD: ${ELK_ROOT:?}
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+      - ../elk/.private/es.key:/usr/share/elasticsearch/config/es.key:ro
+      - ../elk/.private/es.crt:/usr/share/elasticsearch/config/es.crt:ro
+      - ../elk/.private/ca.crt:/ca.crt:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          printf 'user = "elastic:%s"\n' "$$ELASTIC_PASSWORD" |
+          curl --config - -fsS --cacert /ca.crt https://es:9200/_cluster/health >/dev/null
+      interval: 5s
+      timeout: 5s
+      retries: 40
+  setup:
+    image: curlimages/curl:8.14.1
+    networks: [logs]
+    depends_on:
+      es: {condition: service_healthy}
+    entrypoint: [sh, /setup.sh]
+    environment:
+      ROOT_PASSWORD: ${ELK_ROOT:?}
+      WRITER: ${ELK_WRITER:?}
+      READER: ${ELK_READER:?}
+      KIBANA: ${ELK_KIBANA:?}
+    volumes:
+      - ../elk/.private/ca.crt:/ca.crt:ro
+      - ../elk/setup.sh:/setup.sh:ro
+  logstash:
+    group_add: ["0"]
+    image: docker.elastic.co/logstash/logstash:8.19.26
+    networks: [logs]
+    depends_on:
+      setup: {condition: service_completed_successfully}
+    environment:
+      LS_JAVA_OPTS: -Xms256m -Xmx256m
+      XPACK_MONITORING_ENABLED: "false"
+      WRITER: ${ELK_WRITER:?}
+    volumes:
+      - access:/access:ro
+      - settlement-logs:/settlement:ro
+      - offsets:/usr/share/logstash/data
+      - ../elk/pipeline:/usr/share/logstash/pipeline:ro
+      - ../elk/filter.rb:/filter.rb:ro
+      - ../elk/.private/ca.crt:/ca.crt:ro
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.19.26
+    ports: ["127.0.0.1:5601:5601"]
+    networks: [logs, ui]
+    depends_on:
+      setup: {condition: service_completed_successfully}
+    environment:
+      SERVER_HOST: 0.0.0.0
+      SERVER_SSL_ENABLED: "true"
+      SERVER_SSL_CERTIFICATE: /ui.crt
+      SERVER_SSL_KEY: /ui.key
+      ELASTICSEARCH_HOSTS: '["https://es:9200"]'
+      ELASTICSEARCH_SSL_CERTIFICATEAUTHORITIES: /ca.crt
+      ELASTICSEARCH_USERNAME: kibana_system
+      ELASTICSEARCH_PASSWORD: ${ELK_KIBANA:?}
+      XPACK_SECURITY_ENCRYPTIONKEY: ${ELK_SESSION:?}
+      TELEMETRY_ENABLED: "false"
+    volumes:
+      - ../elk/.private/ui.key:/ui.key:ro
+      - ../elk/.private/ui.crt:/ui.crt:ro
+      - ../elk/.private/ca.crt:/ca.crt:ro
+networks:
+  logs: {internal: true}
+  ui: {}
+volumes:
+  access:
+  settlement-logs:
+  offsets:
+  esdata:

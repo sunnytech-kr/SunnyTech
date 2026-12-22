@@ -24,6 +24,18 @@ import org.springframework.transaction.PlatformTransactionManager;
 @ConditionalOnProperty(name = "settlement.run.enabled", havingValue = "true")
 class SettlementJobConfiguration {
   private static final Logger LOG = LoggerFactory.getLogger(SettlementJobConfiguration.class);
+  private static final Logger EVENTS = LoggerFactory.getLogger("sunnytech.settlement.events");
+
+  private enum Outcome {
+    COMPLETED,
+    NO_DIVIDEND,
+    WAITING_INPUTS,
+    START_FAILED,
+    RECONCILIATION_FAILED,
+    EXECUTION_FAILED,
+    ERROR
+  }
+
   private static final String NO_DIVIDEND = "NO_DIVIDEND";
 
   @Bean
@@ -105,41 +117,65 @@ class SettlementJobConfiguration {
         if (!worker.claim(run)) {
           continue;
         }
-        JobExecution execution;
+        long start = System.nanoTime();
+        Outcome outcome = Outcome.ERROR;
         try {
-          execution =
-              launcher.run(
-                  monthlySettlementJob,
-                  new JobParametersBuilder()
-                      .addLong("plantId", run.plant())
-                      .addString("settlementMonth", run.month().toString().substring(0, 7))
-                      .addLong("settlementId", run.settlement(), false)
-                      .addLong("runId", run.id(), false)
-                      .toJobParameters());
-        } catch (org.springframework.batch.core.JobExecutionException | RuntimeException failure) {
-          LOG.error(
-              "Settlement launch failed for run {} ({})",
-              run.id(),
-              failure.getClass().getSimpleName());
-          worker.fail(run, "BATCH_START_FAILED");
-          continue;
-        }
-        if (execution.getStatus() == BatchStatus.COMPLETED) {
-          worker.complete(run);
-        } else {
-          var missing =
-              execution.getAllFailureExceptions().stream()
-                  .filter(SettlementInputsMissingException.class::isInstance)
-                  .map(SettlementInputsMissingException.class::cast)
-                  .findFirst();
-          if (missing.isPresent()) {
-            worker.waitForInputs(run, missing.get().sources());
+          JobExecution execution;
+          try {
+            execution =
+                launcher.run(
+                    monthlySettlementJob,
+                    new JobParametersBuilder()
+                        .addLong("plantId", run.plant())
+                        .addString("settlementMonth", run.month().toString().substring(0, 7))
+                        .addLong("settlementId", run.settlement(), false)
+                        .addLong("runId", run.id(), false)
+                        .toJobParameters());
+          } catch (org.springframework.batch.core.JobExecutionException
+              | RuntimeException failure) {
+            LOG.error(
+                "Settlement launch failed for run {} ({})",
+                run.id(),
+                failure.getClass().getSimpleName());
+            worker.fail(run, "BATCH_START_FAILED");
+            outcome = Outcome.START_FAILED;
             continue;
           }
-          boolean reconciliation =
-              execution.getAllFailureExceptions().stream()
-                  .anyMatch(SettlementReconciliationException::matches);
-          worker.fail(run, reconciliation ? "RECONCILIATION_FAILED" : "BATCH_EXECUTION_FAILED");
+          if (execution.getStatus() == BatchStatus.COMPLETED) {
+            worker.complete(run);
+            outcome =
+                execution.getStepExecutions().stream()
+                        .anyMatch(step -> NO_DIVIDEND.equals(step.getExitStatus().getExitCode()))
+                    ? Outcome.NO_DIVIDEND
+                    : Outcome.COMPLETED;
+          } else {
+            var missing =
+                execution.getAllFailureExceptions().stream()
+                    .filter(SettlementInputsMissingException.class::isInstance)
+                    .map(SettlementInputsMissingException.class::cast)
+                    .findFirst();
+            if (missing.isPresent()) {
+              worker.waitForInputs(run, missing.get().sources());
+              outcome = Outcome.WAITING_INPUTS;
+              continue;
+            }
+            boolean reconciliation =
+                execution.getAllFailureExceptions().stream()
+                    .anyMatch(SettlementReconciliationException::matches);
+            worker.fail(run, reconciliation ? "RECONCILIATION_FAILED" : "BATCH_EXECUTION_FAILED");
+            outcome = reconciliation ? Outcome.RECONCILIATION_FAILED : Outcome.EXECUTION_FAILED;
+          }
+        } finally {
+          if (EVENTS.isDebugEnabled()) {
+            String id = java.util.UUID.randomUUID().toString().replace("-", "");
+            EVENTS.debug(
+                """
+{"event_id":"{}","trace_id":"{}","operation":"SETTLEMENT","outcome":"{}","duration_ms":{}}""",
+                id,
+                id,
+                outcome,
+                java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
+          }
         }
       }
     };

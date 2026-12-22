@@ -1,0 +1,12 @@
+# Overlay on infra/production/app.yaml. Only Caddy may reach the API.
+services:
+  api:
+    environment:
+      SUNNYTECH_OBSERVABILITY_FILE: /access/http.json
+      SUNNYTECH_OBSERVABILITY_TRUSTEDGE: "true"
+    volumes:
+      - type: bind
+        source: /var/log/sunnytech/api
+        target: /access
+        bind:
+          create_host_path: false

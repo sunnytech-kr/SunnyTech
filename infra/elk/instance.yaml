@@ -1,0 +1,87 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: SunnyTech ELK host with manual stop and SSM access
+Parameters:
+  Vpc:
+    Type: AWS::EC2::VPC::Id
+  Subnet:
+    Type: AWS::EC2::Subnet::Id
+  AppGroup:
+    Type: AWS::EC2::SecurityGroup::Id
+  Image:
+    Type: AWS::EC2::Image::Id
+Resources:
+  Intake:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Private Beats from SunnyTech app only
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 5044
+          ToPort: 5044
+          SourceSecurityGroupId: !Ref AppGroup
+      Tags:
+        - {Key: Name, Value: sunnytech-elk}
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ec2.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+  Profile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref Role]
+  Host:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: m7i-flex.large
+      ImageId: !Ref Image
+      IamInstanceProfile: !Ref Profile
+      InstanceInitiatedShutdownBehavior: stop
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+      NetworkInterfaces:
+        - DeviceIndex: '0'
+          SubnetId: !Ref Subnet
+          AssociatePublicIpAddress: true
+          GroupSet: [!GetAtt Intake.GroupId]
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            Encrypted: true
+            DeleteOnTermination: true
+            VolumeSize: 30
+            VolumeType: gp3
+      Tags:
+        - {Key: Name, Value: sunnytech-elk}
+      UserData:
+        Fn::Base64: |
+          #!/bin/bash
+          set -euo pipefail
+          echo vm.max_map_count=262144 >/etc/sysctl.d/90-sunnytech.conf
+          sysctl -p /etc/sysctl.d/90-sunnytech.conf
+          dnf install -y docker openssl
+          systemctl enable --now docker
+          work=$(mktemp -d)
+          cd "$work"
+          artifact=docker-compose-linux-x86_64
+          url=https://github.com/docker/compose/releases/download/v2.40.3
+          for file in "$artifact" "$artifact.sha256"; do
+            curl --retry 3 -fsSLO "$url/$file"
+          done
+          sha256sum -c "$artifact.sha256"
+          install -D -m 0755 "$artifact" /usr/local/lib/docker/cli-plugins/docker-compose
+          docker compose version
+          rm -f "$artifact" "$artifact.sha256"
+Outputs:
+  InstanceId:
+    Value: !Ref Host
+  PrivateIp:
+    Value: !GetAtt Host.PrivateIp

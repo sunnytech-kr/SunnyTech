@@ -91,6 +91,72 @@ class ForecastServiceTest {
         .put("estimatedRecPriceKrwPerRec", 62500);
   }
 
+  private void loadTradingDays() {
+    db.update("DELETE FROM rec_daily");
+    for (int day : new int[] {4, 6, 11, 13, 18, 20, 25, 27}) {
+      db.update(
+          "INSERT INTO rec_daily VALUES ('NATIONAL',?,?,?,'COMPLETE','2025-03-01',NULL)",
+          LocalDate.of(2025, 2, day),
+          day == 4 ? 70000 : 60000,
+          day == 4 ? 7 : 1);
+    }
+  }
+
+  @Test
+  void lunarNewYearMayBeAbsentButCannotReplaceARealSession() {
+    loadTradingDays();
+    db.update("UPDATE generation_hourly SET hour_at=DATEADD('YEAR',1,hour_at)");
+    db.update("UPDATE smp_hourly SET hour_at=DATEADD('YEAR',1,hour_at)");
+    db.update("UPDATE rec_daily SET trade_date=DATEADD('DAY',364,trade_date)");
+    db.update("DELETE FROM rec_daily WHERE trade_date='2026-02-17'");
+    var cutoff = CUTOFF.plusMonths(1);
+    assertThat(service.history(1, cutoff)).hasSize(1);
+    db.update(
+        "INSERT INTO rec_daily VALUES"
+            + " ('NATIONAL','2026-02-17',NULL,0,'COMPLETE','2026-03-01',NULL)");
+    assertThat(service.history(1, cutoff)).hasSize(1);
+    db.update("DELETE FROM rec_daily WHERE trade_date='2026-02-19'");
+    assertThat(service.history(1, cutoff)).isEmpty();
+  }
+
+  @Test
+  void forecastsFromAllEightTradingDaysWithVolumeWeightedRec() {
+    loadTradingDays();
+    service.forecast(1, CUTOFF, START, 1);
+    assertThat(request.at("/marketHistory/0/recPriceKrwPerRec").decimalValue())
+        .isEqualByComparingTo("65000");
+    assertThat(request.at("/marketHistory/0/tradeVolume").asLong()).isEqualTo(14);
+  }
+
+  @Test
+  void offScheduleRowCannotReplaceMissingThursday() {
+    loadTradingDays();
+    db.update("UPDATE rec_daily SET trade_date='2025-02-28' WHERE trade_date='2025-02-27'");
+    assertThat(service.history(1, CUTOFF)).isEmpty();
+  }
+
+  @Test
+  void rejectsUnpublishedOrInvalidTradingDay() {
+    loadTradingDays();
+    db.update("UPDATE rec_daily SET published_at='2026-02-03' WHERE trade_date='2025-02-27'");
+    assertThat(service.history(1, CUTOFF)).isEmpty();
+    db.update(
+        "UPDATE rec_daily SET published_at=NULL, average_price_krw=NULL WHERE"
+            + " trade_date='2025-02-27'");
+    assertThat(service.history(1, CUTOFF)).isEmpty();
+  }
+
+  @Test
+  void acceptsExplicitClosureButNeverInfersItFromMissingData() {
+    loadTradingDays();
+    db.update("DELETE FROM rec_daily WHERE trade_date='2025-02-27'");
+    assertThat(service.history(1, CUTOFF)).isEmpty();
+    db.update(
+        "INSERT INTO rec_daily VALUES"
+            + " ('NATIONAL','2025-02-27',NULL,0,'COMPLETE','2025-03-01',NULL)");
+    assertThat(service.history(1, CUTOFF)).hasSize(1);
+  }
+
   @Test
   void rejectsMissingOrUnpublishedRecDaysBeforeCallingAi() {
     db.update("UPDATE rec_daily SET published_at='2026-02-03' WHERE trade_date='2025-02-28'");
