@@ -2,6 +2,8 @@
 
 [월 정산 지급 묶음 크기별 성능과 재시작 검증 (#155)](payment.md)
 
+[월 정산 기지급액 누적 관리와 마이그레이션 (#156)](paid-total.md)
+
 JDK 17과 Docker Compose v2 이상이 필요하다. 저장소 루트에서 PowerShell로 실행한다.
 Docker Desktop은 Linux 컨테이너 모드로 시작한다.
 

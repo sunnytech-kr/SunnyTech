@@ -128,6 +128,7 @@ class SettlementBatchTest {
             Long.class));
     assertEquals(17700L, balance(jdbc, 2));
     assertEquals(5400L, count(jdbc, "SELECT SUM(paid_amount_krw) FROM dividend"));
+    assertEquals(5400L, paidTotal(jdbc));
     assertEquals(10L, count(jdbc, "SELECT COUNT(*) FROM ledger_event WHERE kind='DIVIDEND'"));
     assertEquals(21L, count(jdbc, "SELECT COUNT(*) FROM cash_entry"));
 
@@ -144,6 +145,8 @@ class SettlementBatchTest {
   private static void assertEquivalentPayments(JdbcTemplate single, JdbcTemplate actual, long run) {
     assertEquals("COMPLETED", status(actual, run));
     assertEquals(23000L, count(actual, "SELECT SUM(paid_amount_krw) FROM dividend"));
+    assertEquals(23000L, paidTotal(actual));
+    assertEquals(23000L, paidTotal(single));
     assertEquals(
         21L,
         count(
@@ -203,6 +206,74 @@ class SettlementBatchTest {
     for (long account : List.of(2L, 3L, 4L)) {
       assertEquals(balance(single.jdbc, account), balance(jdbc, account));
     }
+  }
+
+  @Test
+  void zeroGenerationLeavesNoPayoutOrPaidTotal() throws Exception {
+    var fixture = fixture();
+    var jdbc = fixture.jdbc;
+    jdbc.update("UPDATE generation_hourly SET generation_kwh=0");
+    fixture.runner.run(new DefaultApplicationArguments());
+    assertEquals("NO_DIVIDEND", jdbc.queryForObject("SELECT status FROM settlement", String.class));
+    assertEquals(0L, paidTotal(jdbc));
+    assertEquals(0L, count(jdbc, "SELECT COUNT(*) FROM cash_entry"));
+  }
+
+  private static long paidTotal(JdbcTemplate jdbc) {
+    return count(jdbc, "SELECT paid_total_krw FROM settlement WHERE id=1");
+  }
+
+  @Test
+  void duplicatePaymentReconcilesTotalWithoutNewEntries() throws Exception {
+    var fixture = fixture();
+    var jdbc = fixture.jdbc;
+    fixture.runner.run(new DefaultApplicationArguments());
+    fixture.worker.pay(1);
+    assertEquals(200L, paidTotal(jdbc));
+    assertEquals(5L, count(jdbc, "SELECT COUNT(*) FROM cash_entry"));
+    jdbc.update("UPDATE settlement SET paid_total_krw=199");
+    assertThrows(SettlementReconciliationException.class, () -> fixture.worker.pay(1));
+    assertEquals(5L, count(jdbc, "SELECT COUNT(*) FROM cash_entry"));
+  }
+
+  @Test
+  void limitsPayoutToPeriodIncomeEvenWithExtraBusinessCash() throws Exception {
+    var fixture = fixture();
+    var jdbc = fixture.jdbc;
+    jdbc.update("ALTER TABLE cash_entry ADD CONSTRAINT block_second CHECK (account_id<>4)");
+    fixture.runner.run(new DefaultApplicationArguments());
+    jdbc.update("ALTER TABLE cash_entry DROP CONSTRAINT block_second");
+    assertEquals(100L, paidTotal(jdbc));
+    // Keep the plan sum balanced but force the second payment one won above monthly funding.
+    jdbc.update("UPDATE settlement SET platform_amount_krw=-1");
+    jdbc.update("UPDATE dividend SET scheduled_amount_krw=201 WHERE account_id=4");
+    jdbc.update("UPDATE account SET balance_krw=500 WHERE id=2");
+    var failure = assertThrows(IllegalStateException.class, () -> fixture.worker.pay(1));
+    assertEquals("Payment exceeds this month's funds", failure.getMessage());
+    assertEquals(100L, paidTotal(jdbc));
+    assertEquals(500L, balance(jdbc, 2));
+    assertEquals(0L, balance(jdbc, 4));
+    assertEquals(3L, count(jdbc, "SELECT COUNT(*) FROM cash_entry"));
+  }
+
+  @Test
+  void paidTotalWriteFailureRollsBackBothRecipients() throws Exception {
+    var fixture = fixture(SettlementWorker.DEFAULT_BATCH_SIZE, 10);
+    var jdbc = fixture.jdbc;
+    jdbc.update("ALTER TABLE settlement ADD CONSTRAINT block_total CHECK (paid_total_krw=0)");
+    fixture.runner.run(new DefaultApplicationArguments());
+    assertEquals("FAILED", status(jdbc, 1));
+    assertEquals(0L, paidTotal(jdbc));
+    assertEquals(300L, balance(jdbc, 2));
+    assertEquals(0L, balance(jdbc, 3));
+    assertEquals(0L, balance(jdbc, 4));
+    assertEquals(1L, count(jdbc, "SELECT COUNT(*) FROM cash_entry"));
+    assertEquals(0L, count(jdbc, "SELECT COUNT(*) FROM ledger_event WHERE kind='DIVIDEND'"));
+    assertEquals(2L, count(jdbc, "SELECT COUNT(*) FROM dividend WHERE status='PENDING'"));
+    jdbc.update("ALTER TABLE settlement DROP CONSTRAINT block_total");
+    fixture.worker.pay(1);
+    assertEquals(200L, paidTotal(jdbc));
+    assertEquals(5L, count(jdbc, "SELECT COUNT(*) FROM cash_entry"));
   }
 
   @Test

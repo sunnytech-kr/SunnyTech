@@ -356,6 +356,7 @@ erDiagram
         BIGINT total_issued_units
         BIGINT platform_units
         BIGINT distributable_income_krw
+        BIGINT paid_total_krw
         BIGINT platform_amount_krw
         BIGINT rounding_remainder_krw
         VARCHAR status
