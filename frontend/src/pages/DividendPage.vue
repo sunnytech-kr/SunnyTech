@@ -17,9 +17,9 @@ const router = useRouter();
 const detail = route.name === "dividend";
 const id = String(route.params.dividendId);
 const page = computed(() => {
-  const value = Number(route.query.page);
-  return Number.isSafeInteger(value) && value > 0 && value < 2147483647
-    ? value
+  const value = route.query.page;
+  return typeof value === "string" && /^\d+$/.test(value)
+    ? Math.min(Number(value), 2147483647)
     : 0;
 });
 const list = shallowRef<Awaited<ReturnType<typeof dividends>>>();
@@ -40,7 +40,19 @@ async function load() {
       if (!request.signal.aborted) item.value = result;
     } else {
       const result = await dividends(page.value, request.signal);
-      if (!request.signal.aborted) list.value = result;
+      if (request.signal.aborted) return;
+      const last = Math.max(0, result.totalPages - 1);
+      const target = Math.min(page.value, last);
+      if (
+        route.query.page !== undefined &&
+        route.query.page !== String(target)
+      ) {
+        await router.replace({
+          query: { ...route.query, page: target || undefined },
+        });
+        return;
+      }
+      list.value = result;
     }
   } catch (e) {
     if (request.signal.aborted) return;
@@ -50,7 +62,7 @@ async function load() {
         : "배당 정보를 불러오지 못했어요.";
   }
 }
-watch(page, load, { immediate: true });
+watch(() => route.query.page, load, { immediate: true });
 function toList() {
   if (/^\/dividends(\?|$)/.test(window.history.state?.back ?? ""))
     router.back();
@@ -117,7 +129,7 @@ function month(value: string) {
         </div>
         <p v-if="entry.paidAt">{{ kst(entry.paidAt) }} 지급</p>
       </RouterLink>
-      <div v-if="page || list.hasNext" class="line">
+      <div v-if="list.totalPages > 1" class="line">
         <StButton
           variant="secondary"
           :disabled="!page"

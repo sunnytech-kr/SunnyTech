@@ -45,7 +45,12 @@ export async function dividends(page: number, signal: AbortSignal) {
     totalPages: number;
     hasNext: boolean;
   };
-  if (!Array.isArray(result?.items) || !result.items.every(valid))
+  if (
+    !Array.isArray(result?.items) ||
+    !result.items.every(valid) ||
+    !Number.isSafeInteger(result.totalPages) ||
+    result.totalPages < 0
+  )
     throw new ApiError("invalid");
   return result;
 }
