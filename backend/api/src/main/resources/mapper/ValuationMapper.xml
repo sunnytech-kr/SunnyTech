@@ -29,12 +29,13 @@
         WHERE p.id = #{id} AND pp.version = #{version}
     </select>
     <select id="latest" resultType="com.sunnytech.api.valuation.repository.ValuationMapper$Saved">
-        SELECT v.id, v.analysis_status,
+        SELECT v.id, v.analysis_status, p.issued_at IS NOT NULL AS issued,
                (SELECT old.unit_price_krw FROM plant_price old WHERE old.plant_id = v.plant_id
                 AND old.effective_at &lt; pp.effective_at ORDER BY old.effective_at DESC LIMIT 1),
                pp.unit_price_krw, pp.version, v.estimated_plant_value_krw, v.discount_rate_pct,
                v.remaining_years_decimal, f.data_as_of, v.valued_at
-        FROM valuation v JOIN forecast f ON f.id = v.forecast_id AND f.plant_id = v.plant_id
+        FROM valuation v JOIN plant p ON p.id = v.plant_id
+        JOIN forecast f ON f.id = v.forecast_id AND f.plant_id = v.plant_id
         LEFT JOIN plant_price pp ON pp.valuation_id = v.id AND pp.plant_id = v.plant_id
             AND pp.change_reason = 'DCF_REVALUATION'
         WHERE v.plant_id = #{id} AND v.valuation_status = 'SUCCESS'

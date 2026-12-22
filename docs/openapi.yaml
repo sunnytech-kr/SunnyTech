@@ -7852,7 +7852,7 @@
             "sessionCookie": []
           }
         ],
-        "description": "관리자 전용. AI 예측 후 원자적으로 평가와 가격 이력을 저장한다. 미발행 발전소는 가격을 생성하지 않는다.",
+        "description": "관리자 전용. 새 평가는 AI 예측 후 평가와 가격 이력을 원자적으로 저장한다. 미발행 발전소는 가격을 생성하지 않는다. 한국 날짜 기준 당일 성공 평가가 있으면 재사용한다. 최초 발행 전에 평가한 상품을 같은 날 발행한 뒤 다시 조회하면 issued는 true이고 priceChanged는 false이며 previousUnitPriceKrw, newUnitPriceKrw, priceVersion은 null이다.",
         "parameters": [
           {
             "name": "plantId",
@@ -7885,6 +7885,7 @@
                     "plantId",
                     "valuationStatus",
                     "analysisStatus",
+                    "issued",
                     "priceChanged",
                     "previousUnitPriceKrw",
                     "newUnitPriceKrw",
@@ -7910,7 +7911,12 @@
                     "analysisStatus": {
                       "type": "string"
                     },
+                    "issued": {
+                      "type": "boolean",
+                      "description": "응답 시점의 상품 발행 여부. 가격 버전 유무와 독립적이다."
+                    },
                     "priceChanged": {
+                      "description": "해당 평가로 기준가격 이력이 갱신되었는지 나타낸다.",
                       "type": "boolean"
                     },
                     "previousUnitPriceKrw": {
@@ -7951,6 +7957,7 @@
                   "plantId": 1,
                   "valuationStatus": "SUCCESS",
                   "analysisStatus": "COMPLETED",
+                  "issued": true,
                   "priceChanged": true,
                   "previousUnitPriceKrw": 10000,
                   "newUnitPriceKrw": 10500,
