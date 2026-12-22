@@ -9,7 +9,7 @@ import {
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useSessionStore } from "@/features/auth/session";
-import logo from "@/shared/assets/sunnytech-horizontal.png";
+import logo from "@/shared/assets/sunnytech-horizontal.webp";
 const route = useRoute();
 const router = useRouter();
 const session = useSessionStore();

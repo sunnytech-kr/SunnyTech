@@ -54,6 +54,7 @@ async function snapshot(page, readyMs, since = 0) {
         )
         .map((e) => ({
           path: new URL(e.name).pathname,
+          startMs: e.startTime - from,
           durationMs: e.duration,
           status: e.responseStatus,
         })),

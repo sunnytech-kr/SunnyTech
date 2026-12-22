@@ -84,7 +84,10 @@ for (const width of [360, 390]) {
     await page.goto(path);
     await expect(page.locator("h1")).toHaveText(plant.name);
     const photo = page.locator(".intro .plant-photo img");
+    await expect(photo).toHaveAttribute("loading", "lazy");
+    await expect(photo).toHaveAttribute("fetchpriority", "auto");
     if (jeju) {
+      await expect(photo).toHaveAttribute("src", /plant-placeholder.*\.webp/);
       await expect(page.getByText("예시 이미지")).toBeVisible();
     } else {
       await expect(photo).toHaveAttribute("src", "/api/v1" + path + "/photo");

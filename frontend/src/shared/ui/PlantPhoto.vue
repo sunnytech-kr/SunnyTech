@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { apiBase } from "@/shared/api/client";
-import placeholder from "@/shared/assets/plant-placeholder.jpg";
+import placeholder from "@/shared/assets/plant-placeholder.webp";
 const props = defineProps<{
+  priority?: boolean;
   thumbnail?: boolean;
   src?: string;
   plantId?: number;
@@ -24,7 +25,8 @@ const photo = computed(() => (failed.value ? "" : source.value));
       :key="source"
       :src="photo || placeholder"
       alt=""
-      loading="lazy"
+      :loading="priority ? 'eager' : 'lazy'"
+      :fetchpriority="priority ? 'high' : 'auto'"
       @error="failed = true"
     />
     <span v-if="!photo && !thumbnail">예시 이미지</span>

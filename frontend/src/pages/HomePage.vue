@@ -206,9 +206,10 @@ watch(
         description="다른 이름이나 조건으로 검색해 주세요."
       />
       <PlantCard
-        v-for="item in result.items"
+        v-for="(item, index) in result.items"
         :key="item.plantId"
         :item="item"
+        :priority="index === 0"
       />
       <div v-if="result.totalPages > 1" class="pages">
         <button
