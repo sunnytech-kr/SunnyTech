@@ -70,11 +70,12 @@ export async function operate(
     case "value": {
       if (
         result.valuationStatus !== "SUCCESS" ||
+        typeof result.issued !== "boolean" ||
         typeof result.discountRatePct !== "number"
       )
         invalid();
       const valuation = integer(result.estimatedPlantValueKrw);
-      const issued = result.priceVersion != null;
+      const issued = result.issued;
       return {
         id,
         summary: "DCF 평가 완료",
@@ -83,7 +84,11 @@ export async function operate(
         facts: [
           "평가액 " + won(valuation),
           "할인율 " + percent(result.discountRatePct),
-          issued ? "기준가 " + won(integer(result.newUnitPriceKrw)) : "미발행",
+          !issued
+            ? "미발행"
+            : result.newUnitPriceKrw === null
+              ? "발행 완료 · 기준가 변경 없음"
+              : "기준가 " + won(integer(result.newUnitPriceKrw)),
           timestamp(result.valuedAt),
         ],
       };

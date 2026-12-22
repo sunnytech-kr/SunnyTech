@@ -28,6 +28,7 @@ public interface ValuationMapper {
   record Saved(
       long id,
       String analysisStatus,
+      boolean issued,
       Long previous,
       Long price,
       String version,
