@@ -2,6 +2,34 @@ import { api, ApiError } from "@/shared/api/client";
 import { defineStore } from "pinia";
 import { ref } from "vue";
 
+// Only a change signal crosses tabs. Never store member or session data.
+const channel =
+  typeof window !== "undefined" && "BroadcastChannel" in window
+    ? new BroadcastChannel("sunnytech-session")
+    : null;
+
+function notifyTabs() {
+  if (channel) channel.postMessage("changed");
+  else if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem("sunnytech-session", String(Date.now()));
+    } catch {
+      // Storage may be unavailable in private browsing.
+    }
+  }
+}
+
+export function onSessionChange(sync: () => void) {
+  if (channel) channel.addEventListener("message", sync);
+  else
+    window.addEventListener("storage", (event) => {
+      if (event.key === "sunnytech-session") sync();
+    });
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) sync();
+  });
+}
+
 interface Member {
   memberId: number;
   email: string;
@@ -64,6 +92,7 @@ export const useSessionStore = defineStore("session", () => {
     if (!isMember(data)) throw new ApiError("invalid");
     clear();
     member.value = data;
+    notifyTabs();
     return data;
   }
 
@@ -76,6 +105,7 @@ export const useSessionStore = defineStore("session", () => {
         throw error;
     }
     clear();
+    notifyTabs();
   }
 
   return { member, refresh, clear, login, logout };

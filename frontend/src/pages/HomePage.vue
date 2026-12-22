@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, watch, computed } from "vue";
+import { ref, watch, computed, onMounted } from "vue";
+import { useSessionStore } from "@/features/auth/session";
 import { useRoute, useRouter } from "vue-router";
 import { Search, Sparkles } from "@lucide/vue";
 import { ApiError } from "@/shared/api/client";
@@ -17,6 +18,11 @@ import {
 
 const route = useRoute(),
   router = useRouter();
+const session = useSessionStore();
+onMounted(() => {
+  // The unfiltered home already restores the session in HomeBalance.
+  if (route.fullPath !== "/") void session.refresh().catch(() => undefined);
+});
 const keyword = ref(""),
   ai = ref(false),
   retry = ref(0);
