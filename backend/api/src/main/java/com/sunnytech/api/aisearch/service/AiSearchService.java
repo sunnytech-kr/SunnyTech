@@ -7,31 +7,13 @@ import com.sunnytech.api.forecast.AiClient;
 import com.sunnytech.api.global.exception.BusinessException;
 import com.sunnytech.api.global.exception.ErrorCode;
 import com.sunnytech.api.plant.service.PlantListService;
+import com.sunnytech.api.plant.service.PlantRegion;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 
 @Service
 public class AiSearchService {
-  private static final Set<String> REGIONS =
-      Set.of(
-          "SEOUL",
-          "BUSAN",
-          "DAEGU",
-          "INCHEON",
-          "GWANGJU",
-          "DAEJEON",
-          "ULSAN",
-          "SEJONG",
-          "GYEONGGI",
-          "GANGWON",
-          "CHUNGBUK",
-          "CHUNGNAM",
-          "JEONBUK",
-          "JEONNAM",
-          "GYEONGBUK",
-          "GYEONGNAM",
-          "JEJU");
   private final AiClient ai;
   private final PlantListService plants;
 
@@ -66,7 +48,7 @@ public class AiSearchService {
     JsonNode filters = result.get("conditions");
     if (result.size() != 3 || filters.size() != 3)
       throw new BusinessException(ErrorCode.UNSUPPORTED_SEARCH_CONDITION);
-    String region = allowed(filters.path("region"), REGIONS, true);
+    String region = allowed(filters.path("region"), PlantRegion.codes(), true);
     String risk = allowed(filters.path("riskLevel"), Set.of("LOW", "MEDIUM", "HIGH"), true);
     String sort = allowed(result.path("sortBy"), Set.of("PRICE", "NAME", "DIVIDEND_YIELD"), false);
     String direction = allowed(result.path("sortDirection"), Set.of("ASC", "DESC"), false);

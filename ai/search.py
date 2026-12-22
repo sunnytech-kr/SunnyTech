@@ -35,6 +35,7 @@ REGIONS = {
     "경상북도": "GYEONGBUK",
     "경상남도": "GYEONGNAM",
 }
+REGIONS.update({code: code for code in set(REGIONS.values())})
 REGION = "|".join(sorted(REGIONS, key=len, reverse=True))
 RISK = {
     "저": "LOW",
@@ -70,7 +71,7 @@ def unsupported():
 
 def search(req: Query):
     # Only recognized phrases are consumed. Never silently drop an unsupported restriction.
-    remaining = re.sub(r"\s+", "", req.query)
+    remaining = re.sub(r"\s+", "", req.query.upper())
     if not remaining:
         unsupported()
 

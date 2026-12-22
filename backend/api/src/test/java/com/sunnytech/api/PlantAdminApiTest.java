@@ -80,6 +80,23 @@ class PlantAdminApiTest {
   }
 
   @Test
+  void displayRegionDoesNotChangeMarket() throws Exception {
+    var response =
+        mvc.perform(admin(post(URL), input().put("region", "서울")))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse();
+    long id = json.readTree(response.getContentAsString()).get("plantId").longValue();
+    String query = "SELECT region FROM plant WHERE id=?";
+    assertThat(db.queryForObject(query, String.class, id)).isEqualTo("SEOUL");
+    mvc.perform(admin(patch(ITEM, id), json.createObjectNode().put("region", "경기")))
+        .andExpect(status().isOk());
+    assertThat(db.queryForObject(query, String.class, id)).isEqualTo("GYEONGGI");
+    assertThat(db.queryForObject("SELECT market_region FROM plant WHERE id=?", String.class, id))
+        .isEqualTo("MAINLAND");
+  }
+
+  @Test
   void photoValidation() throws Exception {
     long id = register();
     String upload = ITEM + "/photo";

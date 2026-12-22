@@ -9,7 +9,7 @@ import org.apache.ibatis.annotations.Mapper;
 public interface PlantListMapper {
   record Filter(
       String keyword,
-      String region,
+      List<String> regions,
       BigDecimal minimum,
       String riskLevel,
       String sortBy,

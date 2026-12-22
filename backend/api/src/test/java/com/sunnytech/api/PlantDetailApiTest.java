@@ -114,7 +114,7 @@ class PlantDetailApiTest {
     db.update("UPDATE plant SET region='제주', market_region='JEJU' WHERE id=1");
     mvc.perform(get("/api/v1/plants/1"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.region").value("제주"))
+        .andExpect(jsonPath("$.region").value("JEJU"))
         .andExpect(jsonPath("$.marketRegion").value("JEJU"));
 
     admin.update(1, JsonNodeFactory.instance.objectNode().put("region", "서귀포시"));

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { regionLabel } from "@/features/plants/catalog";
 import PlantPhoto from "@/shared/ui/PlantPhoto.vue";
 import { computed, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -33,12 +34,6 @@ function refresh() {
   analysis.retry();
   prices.retry();
 }
-const regions: Record<string, string> = {
-  MAINLAND: "육지",
-  JEJU: "제주",
-  LAND: "육지",
-  JEONNAM: "전남",
-};
 const expired = ref(false);
 let timer: ReturnType<typeof setTimeout>;
 function updateExpiry() {
@@ -86,11 +81,7 @@ function trade(side: "BUY" | "REDEEM") {
         <PlantPhoto v-if="route.name === 'plant'" :plant-id="plant.plantId" />
         <h1>{{ plant.name }}</h1>
         <p>
-          {{
-            plant.region
-              ? (regions[plant.region] ?? plant.region)
-              : "지역 미등록"
-          }}
+          {{ plant.region ? regionLabel(plant.region) : "지역 미등록" }}
           · {{ plant.capacityKw }} kW · 기준가
           {{ won(plant.unitPriceKrw) }}
         </p>

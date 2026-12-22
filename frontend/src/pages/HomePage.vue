@@ -8,6 +8,7 @@ import PlantPhoto from "@/shared/ui/PlantPhoto.vue";
 import HomeBalance from "@/features/portfolio/HomeBalance.vue";
 import PlantCard from "@/features/plants/PlantCard.vue";
 import {
+  regionCode,
   regionLabel,
   regions,
   search,
@@ -24,7 +25,9 @@ const result = ref<Catalog>(),
   error = ref("");
 const sort = computed(() => String(route.query.sort ?? "NAME_ASC"));
 const region = computed(() =>
-  typeof route.query.region === "string" ? route.query.region.trim() : "",
+  typeof route.query.region === "string"
+    ? regionCode(route.query.region.trim())
+    : "",
 );
 // The API accepts exact regional codes and free-form locations saved by admins.
 const seenRegions = ref(new Set(Object.keys(regions)));
@@ -99,7 +102,7 @@ watch(
           return;
         }
         for (const item of data.items) {
-          if (item.region) seenRegions.value.add(item.region);
+          if (item.region) seenRegions.value.add(regionCode(item.region));
         }
         result.value = data;
       })

@@ -1,6 +1,7 @@
 package com.sunnytech.api;
 
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -52,6 +53,32 @@ class AiSearchApiTest {
             + " (1,1,null,980,'LOW'),(2,2,null,800,'LOW'),(3,3,null,799,'LOW'),(4,4,null,1300,'LOW'),(5,5,null,1100,'HIGH')");
     db.update("INSERT INTO account VALUES (1,1,'TRADING')");
     db.update("INSERT INTO holding VALUES (1,1,50)");
+  }
+
+  @Test
+  void mixedRegionNamesMatchAcrossSearches() throws Exception {
+    db.update("UPDATE plant SET region='서울' WHERE id=1");
+    db.update("UPDATE plant SET region='SEOUL' WHERE id=2");
+    db.update("UPDATE plant SET region='경기도' WHERE id=3");
+    db.update("UPDATE plant SET region='자유지역' WHERE id=4");
+    when(ai.post(PATH, Map.of("query", "서울")))
+        .thenReturn(mapper.readTree(RESPONSE.replace("JEONNAM", "SEOUL")));
+    for (var result :
+        java.util.List.of(
+            search("{\"query\":\"서울\"}"),
+            mvc.perform(get("/api/v1/plants").param("region", "서울")),
+            mvc.perform(get("/api/v1/plants").param("region", "SEOUL")))) {
+      result
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.totalElements").value(2))
+          .andExpect(jsonPath("$.items[*].plantId", org.hamcrest.Matchers.containsInAnyOrder(1, 2)))
+          .andExpect(jsonPath("$.items[0].region").value("SEOUL"));
+    }
+    for (String region : java.util.List.of("GYEONGGI", "자유지역")) {
+      mvc.perform(get("/api/v1/plants").param("region", region))
+          .andExpect(jsonPath("$.totalElements").value(1))
+          .andExpect(jsonPath("$.items[0].region").value(region));
+    }
   }
 
   private ResultActions search(String body) throws Exception {
