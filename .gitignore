@@ -12,3 +12,4 @@ frontend/playwright-report/
 /infra/local/.env*
 
 .vercel/
+/infra/perf/__pycache__/
