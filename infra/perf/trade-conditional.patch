@@ -1,0 +1,80 @@
+--- a/backend/api/src/main/java/com/sunnytech/api/trade/repository/TradeMapper.java
++++ b/backend/api/src/main/java/com/sunnytech/api/trade/repository/TradeMapper.java
+@@ -25,0 +26,9 @@
++  int adjustInventory(
++      @Param("plantId") long plantId,
++      @Param("accountId") long accountId,
++      @Param("delta") long delta,
++      @Param("minimum") long minimum,
++      @Param("maximum") long maximum);
++
++  Long inventory(@Param("plantId") long plantId, @Param("accountId") long accountId);
++
+--- a/backend/api/src/main/java/com/sunnytech/api/trade/service/TradeService.java
++++ b/backend/api/src/main/java/com/sunnytech/api/trade/service/TradeService.java
+@@ -142,2 +141,0 @@
+-    Holding firstHolding = timing.lockQuery(() -> mapper.lockHolding(plantId, first.id()));
+-    Holding secondHolding = timing.lockQuery(() -> mapper.lockHolding(plantId, second.id()));
+@@ -147,3 +145,21 @@
+-    Holding userHolding = userFirst ? firstHolding : secondHolding;
+-    Holding platformHolding = userFirst ? secondHolding : firstHolding;
+-    if (platformHolding == null) {
++    // Preserve PK lock order. All subsequent validation failures roll the update back.
++    Holding userHolding = null;
++    if (userFirst) {
++      userHolding = timing.lockQuery(() -> mapper.lockHolding(plantId, user.id()));
++    }
++    boolean buy = request.side() == Side.BUY;
++    long quantity = request.quantity();
++    int changed =
++        timing.lockQuery(
++            () ->
++                mapper.adjustInventory(
++                    plantId,
++                    platform.id(),
++                    buy ? -quantity : quantity,
++                    buy ? quantity : 0,
++                    buy ? Long.MAX_VALUE : Long.MAX_VALUE - quantity));
++    if (!userFirst) {
++      userHolding = timing.lockQuery(() -> mapper.lockHolding(plantId, user.id()));
++    }
++    Long inventory = mapper.inventory(plantId, platform.id());
++    if (inventory == null) {
+@@ -151,0 +168,3 @@
++    if (changed != 1 && (!buy || changed != 0 || inventory >= quantity)) {
++      throw processingFailed("invalid_platform_holding");
++    }
+@@ -153 +172 @@
+-        memberId, key, request, hash, plant, user, platform, userHolding, platformHolding);
++        memberId, key, request, hash, plant, user, platform, userHolding, inventory, changed == 1);
+@@ -165 +184,2 @@
+-      Holding platformHolding) {
++      long platformUnitsAfter,
++      boolean inventoryUpdated) {
+@@ -199 +219 @@
+-    validateFundsAndUnits(buy, quantity, amount, user, platform, userHolding, platformHolding);
++    validateFundsAndUnits(buy, quantity, amount, user, platform, userHolding, inventoryUpdated);
+@@ -210 +229,0 @@
+-    long platformUnitsAfter = Math.subtractExact(platformHolding.quantity(), userUnitDelta);
+@@ -244,2 +262,0 @@
+-    mapper.setHolding(
+-        plantId, platform.id(), platformUnitsAfter, platformHolding.acquisitionCostKrw(), now);
+@@ -303 +320 @@
+-      Holding platformHolding) {
++      boolean inventoryUpdated) {
+@@ -307 +324 @@
+-    if (buy && platformHolding.quantity() < quantity) {
++    if (buy && !inventoryUpdated) {
+--- a/backend/api/src/main/resources/mapper/TradeMapper.xml
++++ b/backend/api/src/main/resources/mapper/TradeMapper.xml
+@@ -44,0 +45,10 @@
++  <update id="adjustInventory">
++    UPDATE holding SET quantity = quantity + #{delta}, updated_at = UTC_TIMESTAMP(6)
++    WHERE account_id = #{accountId} AND plant_id = #{plantId}
++      AND quantity BETWEEN #{minimum} AND #{maximum}
++  </update>
++
++  <select id="inventory" resultType="long" useCache="false" flushCache="true">
++    SELECT quantity FROM holding WHERE account_id = #{accountId} AND plant_id = #{plantId}
++  </select>
++

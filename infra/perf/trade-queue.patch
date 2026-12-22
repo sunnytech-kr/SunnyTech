@@ -1,0 +1,39 @@
+--- a/backend/api/src/main/java/com/sunnytech/api/trade/service/TradeService.java
++++ b/backend/api/src/main/java/com/sunnytech/api/trade/service/TradeService.java
+@@ -26,0 +27,2 @@
++import java.util.concurrent.ConcurrentHashMap;
++import java.util.concurrent.locks.ReentrantLock;
+@@ -47,0 +50,6 @@
++  private static final class PlantQueue {
++    final ReentrantLock gate = new ReentrantLock(true);
++    int references; // Only accessed under queues.compute, includes waiting callers.
++  }
++
++  private final ConcurrentHashMap<Long, PlantQueue> queues = new ConcurrentHashMap<>();
+@@ -62 +70 @@
+-      Result trade = executeTimed(memberId, key, request, timing);
++      Result trade = executeQueued(memberId, key, request, timing);
+@@ -73,0 +82,23 @@
++  private Result executeQueued(long memberId, String key, TradeRequest request, Timing timing) {
++    long plantId = request.plantId();
++    long queuedAt = System.nanoTime();
++    PlantQueue queue =
++        queues.compute(
++            plantId,
++            (id, existing) -> {
++              PlantQueue current = existing == null ? new PlantQueue() : existing;
++              current.references++;
++              return current;
++            });
++    // Queue before opening a transaction. The database still guards cross-JVM concurrency.
++    queue.gate.lock();
++    long waitedNanos = System.nanoTime() - queuedAt;
++    try {
++      return executeTimed(memberId, key, request, timing);
++    } finally {
++      queue.gate.unlock();
++      queues.compute(plantId, (id, current) -> --current.references == 0 ? null : current);
++      LOGGER.info("PERF_QUEUE_NS={}", waitedNanos);
++    }
++  }
++
