@@ -6,7 +6,7 @@
         FROM plant p JOIN plant_price pp ON pp.plant_id = p.id AND pp.version = p.current_version
         WHERE p.issued_at &lt;= #{now} AND pp.effective_at &lt;= #{now}
           AND p.operation_status NOT IN ('ENDED', 'CLOSED')
-          AND p.operation_end_date > #{today}
+          AND p.operation_end_date >= #{today}
           AND pp.trading_status IN ('ACTIVE', 'SUSPENDED')
           AND COALESCE(p.admin_trading_status, pp.trading_status) = 'ACTIVE'
           AND pp.valid_until_at &lt;= #{deadline}

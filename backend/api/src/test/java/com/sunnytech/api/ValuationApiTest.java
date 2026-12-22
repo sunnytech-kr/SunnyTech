@@ -128,6 +128,24 @@ class ValuationApiTest {
   }
 
   @Test
+  void refreshIncludesFinalKoreanDayUntilMidnight() {
+    issued();
+    db.update(
+        "UPDATE plant SET operation_status='ACTIVE',admin_trading_status='ACTIVE',"
+            + " operation_end_date='2026-03-01'");
+    db.update("UPDATE plant_price SET valid_until_at='2026-03-01 14:00:00'");
+    var service = mock(ValuationService.class);
+    var job = new PriceRefresh(mapper, service, clock);
+    when(clock.instant()).thenReturn(Instant.parse("2026-03-01T14:59:59Z"));
+    job.refresh();
+    verify(service).value(1L);
+
+    when(clock.instant()).thenReturn(Instant.parse("2026-03-01T15:00:00Z"));
+    job.refresh();
+    verifyNoMoreInteractions(service);
+  }
+
+  @Test
   void oneFailedPlantDoesNotBlockTheNext() {
     var candidates = mock(ValuationMapper.class);
     var service = mock(ValuationService.class);
