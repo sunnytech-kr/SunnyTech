@@ -31,6 +31,8 @@ public class SettlementWorker {
   private final JdbcTemplate jdbc;
   private final DividendWriter dividends;
   static final int DEFAULT_BATCH_SIZE = 500;
+  static final int DEFAULT_PAYMENT_CHUNK_SIZE = 1;
+  private final int paymentChunkSize;
   private final TransactionTemplate transaction;
   private final ObjectMapper json = new ObjectMapper();
   private final SettlementCalculation calculation = new SettlementCalculation();
@@ -39,11 +41,22 @@ public class SettlementWorker {
     this(jdbc, manager, DEFAULT_BATCH_SIZE);
   }
 
+  SettlementWorker(JdbcTemplate jdbc, PlatformTransactionManager manager, int batchSize) {
+    this(jdbc, manager, batchSize, DEFAULT_PAYMENT_CHUNK_SIZE);
+  }
+
   @Autowired
   SettlementWorker(
       JdbcTemplate jdbc,
       PlatformTransactionManager manager,
-      @Value("${settlement.dividend.batch-size:" + DEFAULT_BATCH_SIZE + "}") int batchSize) {
+      @Value("${settlement.dividend.batch-size:" + DEFAULT_BATCH_SIZE + "}") int batchSize,
+      @Value("${settlement.payment.chunk-size:" + DEFAULT_PAYMENT_CHUNK_SIZE + "}")
+          int paymentChunkSize) {
+    if (!Set.of(1, 10, 50, 100, 500).contains(paymentChunkSize)) {
+      throw new IllegalArgumentException(
+          "settlement.payment.chunk-size must be 1, 10, 50, 100 or 500");
+    }
+    this.paymentChunkSize = paymentChunkSize;
     this.jdbc = jdbc;
     this.dividends = new DividendWriter(jdbc, batchSize);
     transaction = new TransactionTemplate(manager);
@@ -66,6 +79,7 @@ public class SettlementWorker {
       long cutoff,
       boolean fixed,
       long income,
+      long paidTotal,
       long platformAmount,
       long remainder,
       String status) {}
@@ -532,6 +546,7 @@ public class SettlementWorker {
         period.cutoff,
         period.fixed,
         period.income,
+        period.paidTotal,
         period.platformAmount,
         period.remainder,
         period.status);
@@ -598,43 +613,90 @@ public class SettlementWorker {
         .anyMatch(hour -> hour.equals(hour.truncatedTo(ChronoUnit.HOURS)));
   }
 
+  private record PaymentTarget(long id, long account) {}
+
   void pay(long settlementId) {
     transaction.executeWithoutResult(tx -> fund(lockPeriod(settlementId)));
     while (true) {
-      List<Long> batch =
+      List<PaymentTarget> batch =
           transaction.execute(
               tx ->
-                  jdbc.queryForList(
+                  jdbc.query(
                       """
-          SELECT id FROM dividend
+          SELECT id,account_id FROM dividend
           WHERE settlement_id=? AND scheduled_amount_krw>0 AND status<>'PAID'
-          ORDER BY account_id LIMIT 100
+          ORDER BY account_id LIMIT ?
           """,
-                      Long.class,
-                      settlementId));
+                      (rs, row) -> new PaymentTarget(rs.getLong(1), rs.getLong(2)),
+                      settlementId,
+                      Math.max(100, paymentChunkSize)));
       if (batch.isEmpty()) {
         break;
       }
-      for (long id : batch) {
-        try {
-          transaction.executeWithoutResult(tx -> payOne(lockPeriod(settlementId), id));
-        } catch (RuntimeException failure) {
-          transaction.executeWithoutResult(
-              tx -> {
-                lockPeriod(settlementId);
-                jdbc.update(
-                    """
-                UPDATE dividend SET status='FAILED',failure_code='DIVIDEND_PAYMENT_FAILED'
-                WHERE id=? AND settlement_id=? AND status<>'PAID'
-                """,
-                    id,
-                    settlementId);
-              });
-          throw failure;
-        }
+      for (int start = 0; start < batch.size(); start += paymentChunkSize) {
+        payChunk(
+            settlementId, batch.subList(start, Math.min(start + paymentChunkSize, batch.size())));
       }
     }
     transaction.executeWithoutResult(tx -> finish(lockPeriod(settlementId)));
+  }
+
+  private void payChunk(long settlementId, List<PaymentTarget> chunk) {
+    // Only a payOne failure identifies a recipient. A commit failure affects the entire chunk.
+    class PaymentFailure extends RuntimeException {
+      final long id;
+
+      PaymentFailure(long id, RuntimeException cause) {
+        super(cause);
+        this.id = id;
+      }
+    }
+    try {
+      transaction.executeWithoutResult(
+          tx -> {
+            Period period = lockPeriod(settlementId);
+            if (chunk.size() > 1) {
+              // Acquire lower IDs before payOne takes the shared business account lock.
+              long business = accountFor(period.plant, "BUSINESS");
+              for (PaymentTarget target : chunk) {
+                if (target.account >= business) {
+                  break;
+                }
+                lockAccount(target.account);
+              }
+            }
+            long paid = period.paidTotal;
+            for (PaymentTarget target : chunk) {
+              try {
+                paid = payOne(period, target.id, paid);
+              } catch (RuntimeException failure) {
+                throw new PaymentFailure(target.id, failure);
+              }
+            }
+            if (paid != period.paidTotal
+                && jdbc.update(
+                        "UPDATE settlement SET paid_total_krw=? WHERE id=? AND paid_total_krw=?",
+                        paid,
+                        settlementId,
+                        period.paidTotal)
+                    != 1) {
+              throw new SettlementReconciliationException("Settlement paid total update failed");
+            }
+          });
+    } catch (PaymentFailure failure) {
+      transaction.executeWithoutResult(
+          tx -> {
+            lockPeriod(settlementId);
+            jdbc.update(
+                """
+                UPDATE dividend SET status='FAILED',failure_code='DIVIDEND_PAYMENT_FAILED'
+                WHERE id=? AND settlement_id=? AND status<>'PAID'
+                """,
+                failure.id,
+                settlementId);
+          });
+      throw (RuntimeException) failure.getCause();
+    }
   }
 
   void complete(Run run) {
@@ -735,7 +797,7 @@ public class SettlementWorker {
         period.id);
   }
 
-  private void payOne(Period period, long dividendId) {
+  private long payOne(Period period, long dividendId, long paid) {
     Dividend item =
         jdbc.queryForObject(
             """
@@ -745,7 +807,7 @@ public class SettlementWorker {
             dividendId,
             period.id);
     if (item == null || item.status.equals("PAID")) {
-      return;
+      return paid;
     }
     long businessId = accountFor(period.plant, "BUSINESS");
     Account first = lockAccount(Math.min(item.account, businessId));
@@ -758,11 +820,8 @@ public class SettlementWorker {
         || business.balance < item.scheduled) {
       throw new IllegalStateException("Invalid dividend payment");
     }
-    long paid =
-        scalar(
-            "SELECT COALESCE(SUM(paid_amount_krw),0) FROM dividend WHERE settlement_id=? AND status='PAID'",
-            period.id);
-    if (Math.addExact(paid, item.scheduled) > period.income) {
+    long nextPaid = Math.addExact(paid, item.scheduled);
+    if (nextPaid > period.income) {
       throw new IllegalStateException("Payment exceeds this month's funds");
     }
     long event =
@@ -780,6 +839,7 @@ public class SettlementWorker {
         """,
         item.scheduled,
         item.id);
+    return nextPaid;
   }
 
   private void finish(Period period) {
@@ -821,6 +881,14 @@ public class SettlementWorker {
         scalar(
             "SELECT COALESCE(SUM(scheduled_amount_krw),0) FROM dividend WHERE settlement_id=?",
             period.id);
+    // Reconcile only at payment start (including restarts) and before completion.
+    long actualPaid =
+        scalar(
+            "SELECT COALESCE(SUM(paid_amount_krw),0) FROM dividend WHERE settlement_id=? AND status='PAID'",
+            period.id);
+    if (period.paidTotal != actualPaid || actualPaid > scheduled) {
+      throw new SettlementReconciliationException("Settlement paid total reconciliation failed");
+    }
     if (Math.addExact(scheduled, Math.addExact(period.platformAmount, period.remainder))
         != period.income) {
       throw new SettlementReconciliationException("Dividend plan reconciliation failed");
@@ -873,7 +941,8 @@ public class SettlementWorker {
     return jdbc.queryForObject(
         """
         SELECT id,plant_id,settlement_month,period_start_at,period_end_at,cutoff_trade_seq,
-          snapshot_fixed_at,distributable_income_krw,platform_amount_krw,rounding_remainder_krw,status
+          snapshot_fixed_at,distributable_income_krw,paid_total_krw,platform_amount_krw,
+          rounding_remainder_krw,status
         FROM settlement WHERE id=? FOR UPDATE
         """,
         (rs, row) ->
@@ -888,7 +957,8 @@ public class SettlementWorker {
                 rs.getLong(8),
                 rs.getLong(9),
                 rs.getLong(10),
-                rs.getString(11)),
+                rs.getLong(11),
+                rs.getString(12)),
         id);
   }
 

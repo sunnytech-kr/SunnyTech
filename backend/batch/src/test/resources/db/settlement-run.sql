@@ -13,6 +13,7 @@ CREATE TABLE settlement (
   weighted_smp_price DECIMAL(24,9), smp_revenue_krw BIGINT, rec_quantity DECIMAL(24,9),
   rec_price_krw DECIMAL(24,9), rec_revenue_krw BIGINT, total_revenue_krw BIGINT,
   operating_cost_krw BIGINT, operating_pnl_krw BIGINT, distributable_income_krw BIGINT,
+  paid_total_krw BIGINT NOT NULL DEFAULT 0,
   total_issued_units BIGINT, platform_unit_seconds BIGINT, platform_allocated_pnl_krw DECIMAL(38,12),
   allocation_factor DECIMAL(38,24), platform_amount_krw BIGINT, rounding_remainder_krw BIGINT,
   cutoff_trade_seq BIGINT, data_as_of DATETIME(6), inputs_json JSON, snapshot_fixed_at DATETIME(6),
