@@ -55,7 +55,7 @@ public class PlantDetailService {
     boolean ended =
         "ENDED".equals(plant.operationStatus())
             || "CLOSED".equals(plant.operationStatus())
-            || (plant.operationEndDate() != null && !today.isBefore(plant.operationEndDate()));
+            || (plant.operationEndDate() != null && today.isAfter(plant.operationEndDate()));
     BigDecimal yield =
         plant.annualDividendPerUnitKrw() != null
                 && plant.unitPriceKrw() != null

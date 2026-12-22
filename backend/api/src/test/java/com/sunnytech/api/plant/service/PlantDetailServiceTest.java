@@ -49,7 +49,12 @@ class PlantDetailServiceTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"2026-11-30T14:59:59Z,true", "2026-11-30T15:00:00Z,false"})
+  @CsvSource({
+    "2026-11-30T14:59:59Z,true",
+    "2026-11-30T15:00:00Z,true",
+    "2026-12-01T14:59:59Z,true",
+    "2026-12-01T15:00:00Z,false"
+  })
   void operationEndUsesKoreanDate(String now, boolean buyable) {
     var repository = mock(PlantDetailRepository.class);
     when(repository.find(1))

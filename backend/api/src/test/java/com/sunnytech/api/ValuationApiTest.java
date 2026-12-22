@@ -7,6 +7,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.sunnytech.api.analysis.service.RiskService;
 import com.sunnytech.api.forecast.service.ForecastService;
+import com.sunnytech.api.valuation.repository.ValuationMapper;
+import com.sunnytech.api.valuation.schedule.PriceRefresh;
+import com.sunnytech.api.valuation.service.ValuationService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -97,6 +100,73 @@ class ValuationApiTest {
     db.update(
         "UPDATE plant SET"
             + " issued_at='2025-01-01',total_issued_units=100,current_version='v1',admin_trading_status='SUSPENDED'");
+  }
+
+  @Autowired ValuationMapper mapper;
+  @Autowired ValuationService valuations;
+
+  @Test
+  void refreshOnlyWhenActiveAndDueAndShareResultWithAdmin() throws Exception {
+    var job = new PriceRefresh(mapper, valuations, clock);
+    job.refresh();
+    issued();
+    db.update("UPDATE plant SET operation_status='ACTIVE'");
+    db.update("UPDATE plant_price SET valid_until_at='2026-02-28 14:00:00'");
+    job.refresh();
+    db.update("UPDATE plant SET admin_trading_status='ACTIVE'");
+    db.update("UPDATE plant_price SET valid_until_at='2026-02-28 16:00:01'");
+    job.refresh();
+    verifyNoInteractions(forecasts);
+    db.update("UPDATE plant_price SET valid_until_at='2026-02-28 16:00:00'");
+    job.refresh();
+    assertThat(db.queryForObject("SELECT current_version FROM plant", String.class))
+        .isEqualTo("v2");
+    job.refresh();
+    mvc.perform(request()).andExpect(status().isOk());
+    verify(forecasts).forecast(eq(1L), any(), any(), eq(12));
+    assertThat(db.queryForObject("SELECT COUNT(*) FROM plant_price", Integer.class)).isEqualTo(2);
+  }
+
+  @Test
+  void refreshIncludesFinalKoreanDayUntilMidnight() {
+    issued();
+    db.update(
+        "UPDATE plant SET operation_status='ACTIVE',admin_trading_status='ACTIVE',"
+            + " operation_end_date='2026-03-01'");
+    db.update("UPDATE plant_price SET valid_until_at='2026-03-01 14:00:00'");
+    var service = mock(ValuationService.class);
+    var job = new PriceRefresh(mapper, service, clock);
+    when(clock.instant()).thenReturn(Instant.parse("2026-03-01T14:59:59Z"));
+    job.refresh();
+    verify(service).value(1L);
+
+    when(clock.instant()).thenReturn(Instant.parse("2026-03-01T15:00:00Z"));
+    job.refresh();
+    verifyNoMoreInteractions(service);
+  }
+
+  @Test
+  void oneFailedPlantDoesNotBlockTheNext() {
+    var candidates = mock(ValuationMapper.class);
+    var service = mock(ValuationService.class);
+    when(candidates.duePlantIds(any(), any(), any(), any(), any())).thenReturn(List.of(1L, 2L));
+    when(service.value(1L)).thenThrow(new IllegalStateException());
+    new PriceRefresh(candidates, service, clock).refresh();
+    verify(service).value(2L);
+  }
+
+  @Test
+  void expiredPriceRetriesAfterForecastFailure() {
+    issued();
+    db.update("UPDATE plant SET operation_status='ACTIVE',admin_trading_status='ACTIVE'");
+    db.update("UPDATE plant_price SET valid_until_at='2026-02-28 14:00:00'");
+    var job = new PriceRefresh(mapper, valuations, clock);
+    doThrow(new IllegalStateException()).when(forecasts).forecast(eq(1L), any(), any(), eq(12));
+    job.refresh();
+    assertThat(db.queryForObject("SELECT current_version FROM plant", String.class))
+        .isEqualTo("v1");
+    job.refresh();
+    verify(forecasts, times(2)).forecast(eq(1L), any(), any(), eq(12));
   }
 
   private void changeCapacity() throws Exception {
