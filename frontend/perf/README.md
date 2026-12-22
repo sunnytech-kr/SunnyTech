@@ -8,4 +8,4 @@ frontend에서 Node 24, npm ci, npx playwright install chromium, npm run build �
 
 상세 페이지만 Lighthouse로 비교할 때는 `npm run perf -- selected --detail-only`를 쓴다. Playwright는 같은 흐름을 전체 실행한다.
 
-[기준선](baseline.md) · [이미지 최적화](images.md)
+[기준선](baseline.md) · [이미지 최적화](images.md) · [요청 최적화 및 최종 결과](requests.md)

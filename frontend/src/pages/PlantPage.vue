@@ -9,7 +9,13 @@ import StState from "@/shared/ui/StState.vue";
 import AnalysisPanel from "@/features/detail/AnalysisPanel.vue";
 import GenerationPanel from "@/features/detail/GenerationPanel.vue";
 import HistoryPanel from "@/features/detail/HistoryPanel.vue";
-import { type Plant, tradingLabel, useDetail } from "@/features/detail/data";
+import {
+  type Plant,
+  tradingLabel,
+  useDetail,
+  useForecast,
+  usePriceHistory,
+} from "@/features/detail/data";
 
 const route = useRoute();
 const router = useRouter();
@@ -19,6 +25,14 @@ const detail = useDetail<Plant>(
   (p) => String(p.plantId) === id && typeof p.name === "string",
 );
 const plant = computed(() => detail.value);
+const panelId = route.name === "generation" ? null : id;
+const analysis = useForecast(panelId);
+const prices = usePriceHistory(panelId);
+function refresh() {
+  detail.retry();
+  analysis.retry();
+  prices.retry();
+}
 const regions: Record<string, string> = {
   MAINLAND: "육지",
   JEJU: "제주",
@@ -64,7 +78,7 @@ function trade(side: "BUY" | "REDEEM") {
           ? '발전소를 찾을 수 없어요'
           : '발전소를 불러오지 못했어요'
       "
-      @retry="detail.retry"
+      @retry="refresh"
     />
     <StState v-else-if="!plant" status="loading" />
     <template v-else>
@@ -90,13 +104,17 @@ function trade(side: "BUY" | "REDEEM") {
         >
       </template>
       <template v-else>
-        <AnalysisPanel :plant="plant" :expanded="route.name === 'analysis'" />
+        <AnalysisPanel
+          :analysis="analysis"
+          :plant="plant"
+          :expanded="route.name === 'analysis'"
+        />
         <RouterLink
           class="link"
           :to="{ name: 'simulation', params: { plantId: id } }"
           >투자 수익 시뮬레이션 →</RouterLink
         >
-        <HistoryPanel :plant="plant" />
+        <HistoryPanel :prices="prices" :plant="plant" />
         <aside>
           <div class="state">
             <StBadge :tone="allowed('BUY') ? 'positive' : 'warning'">{{
@@ -110,7 +128,7 @@ function trade(side: "BUY" | "REDEEM") {
             }}</StBadge>
             <button
               v-if="!allowed('BUY') || !allowed('REDEEM')"
-              @click="detail.retry"
+              @click="refresh"
             >
               가격 새로고침
             </button>

@@ -5,25 +5,23 @@ import OutputChart from "./OutputChart.vue";
 import {
   type Plant,
   type Generation,
-  type Price,
+  type usePriceHistory,
   shift,
   todayKst,
   tradingLabel,
-  useSeries,
   useDetail,
 } from "./data";
-const { plant } = defineProps<{ plant: Plant }>();
+const { plant } = defineProps<{
+  plant: Plant;
+  prices: ReturnType<typeof usePriceHistory>;
+}>();
 const last = plant.dataAsOf ?? todayKst();
 const first = shift(last.slice(0, 7) + "-01", 0, -5);
-const today = todayKst();
+
 const past = useDetail<Generation>(
   () =>
     `/plants/${plant.plantId}/generation?from=${first}&to=${shift(last, 1)}&granularity=MONTHLY`,
   (v) => Array.isArray(v.items),
-);
-const prices = useSeries<Price>(
-  () =>
-    `/plants/${plant.plantId}/prices?from=${shift(today.slice(0, 7) + "-01", 0, -11)}&to=${shift(today, 1)}`,
 );
 </script>
 <template>
