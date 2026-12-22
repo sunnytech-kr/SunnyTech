@@ -175,6 +175,7 @@ class ReconciliationIntegrationTest {
     readAudit()
         .andExpect(jsonPath("$.checks.allocatedPnlMismatchCount").value(1))
         .andExpect(jsonPath("$.checks.dividendAmountMismatchCount").value(1));
+    db.update("UPDATE settlement SET paid_total_krw=3");
     db.update(
         "UPDATE dividend SET allocated_operating_cost_krw=1,status='PAID',paid_amount_krw=3,paid_at=NULL");
     readAudit()

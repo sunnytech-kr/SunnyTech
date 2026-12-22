@@ -1985,6 +1985,7 @@
                           "minimum": 0
                         },
                         "dividendAmountMismatchCount": {
+                          "description": "정산 기록의 누적 지급액과 PAID 배당 합계가 다른 경우도 포함한다. PAID 내역이 없으면 합계는 0원이다.",
                           "type": "integer",
                           "format": "int64",
                           "minimum": 0
@@ -5391,6 +5392,7 @@
                       "nullable": true
                     },
                     "reconciliationResult": {
+                      "description": "정산 기록의 누적 지급액과 PAID 배당 합계가 다르면 FAIL이다.",
                       "type": "string",
                       "nullable": true,
                       "enum": [

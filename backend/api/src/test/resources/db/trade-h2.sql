@@ -161,6 +161,7 @@ CREATE TABLE trade (
 );
 
 CREATE TABLE settlement (
+    paid_total_krw BIGINT NOT NULL DEFAULT 0 CHECK (paid_total_krw >= 0),
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     plant_id BIGINT NOT NULL,
     settlement_month DATE NOT NULL,
