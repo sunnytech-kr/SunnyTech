@@ -9,6 +9,11 @@ services:
       - "${AI_PRIVATE_IP:?required}:8000:8000"
     environment:
       AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?required}
+      GMS_KEY: ${GMS_KEY:-}
+      GMS_MODEL: ${GMS_MODEL:-gpt-4.1}
+      AI_CHAT_COMPLETIONS_URL: ${AI_CHAT_COMPLETIONS_URL:-}
+      AI_CHAT_MODEL: ${AI_CHAT_MODEL:-}
+      AI_CHAT_API_KEY: ${AI_CHAT_API_KEY:-}
     volumes:
       - type: bind
         source: /etc/sunnytech/ai-tls

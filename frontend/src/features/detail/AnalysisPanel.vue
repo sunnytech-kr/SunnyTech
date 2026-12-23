@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import {
   energy,
   kst,
@@ -11,11 +12,26 @@ import StState from "@/shared/ui/StState.vue";
 import StBadge from "@/shared/ui/StBadge.vue";
 import StRow from "@/shared/ui/StRow.vue";
 import type { Plant, useForecast } from "./data";
-defineProps<{
+const props = defineProps<{
   plant: Plant;
   expanded: boolean;
   analysis: ReturnType<typeof useForecast>;
 }>();
+const explanation = computed(() => {
+  const value = props.analysis.value;
+  if (
+    !value ||
+    !["COMPLETED", "FALLBACK"].includes(value.analysisStatus) ||
+    typeof value.explanation !== "string" ||
+    !value.explanation.trim() ||
+    value.explanation.length > 500
+  )
+    return null;
+  return formatReturnExplanation(
+    value.explanation,
+    value.expectedAnnualDividendYieldPct,
+  );
+});
 const risk = { LOW: "낮음", MEDIUM: "보통", HIGH: "높음" };
 </script>
 <template>
@@ -37,7 +53,7 @@ const risk = { LOW: "낮음", MEDIUM: "보통", HIGH: "높음" };
     />
     <template v-else>
       <div class="top">
-        <h2>AI 분석</h2>
+        <h2>모의 배당 분석</h2>
         <StBadge
           :tone="analysis.value.riskLevel === 'LOW' ? 'positive' : 'neutral'"
           >{{
@@ -56,20 +72,20 @@ const risk = { LOW: "낮음", MEDIUM: "보통", HIGH: "높음" };
         조각당 예상 배당 {{ won(analysis.value.estimatedDividendKrw) }} · 기준가
         {{ won(plant.unitPriceKrw) }}
       </p>
-      <div class="note">
-        <b v-if="analysis.value.analysisStatus === 'FALLBACK'"
-          >기본 설명 · AI 설명을 대신해 제공해요</b
-        >
-        <p>
+      <div v-if="explanation" class="note">
+        <h3>
           {{
-            formatReturnExplanation(
-              analysis.value.explanation,
-              analysis.value.expectedAnnualDividendYieldPct,
-            )
+            analysis.value.analysisStatus === "COMPLETED"
+              ? "AI 발전소 분석 리포트"
+              : "기본 설명"
           }}
-        </p>
-        <p>기준가 변동에 따른 매매 손익은 별도예요.</p>
+        </h3>
+        <p>{{ explanation }}</p>
       </div>
+      <p v-else>분석 설명을 불러오지 못했어요.</p>
+      <p>
+        모의 배당은 예상치이며 기준가 변동에 따른 매매 손익은 포함하지 않아요.
+      </p>
       <template v-if="expanded">
         <h3>배당과 기준가 산출 근거</h3>
         <p>실적 기준일 {{ analysis.value.dataAsOf }}</p>
@@ -108,7 +124,7 @@ const risk = { LOW: "낮음", MEDIUM: "보통", HIGH: "높음" };
       <RouterLink
         v-else
         :to="{ name: 'analysis', params: { plantId: plant.plantId } }"
-        >AI 분석 근거 보기 →</RouterLink
+        >배당 산출 근거 보기 →</RouterLink
       >
     </template>
   </section>
@@ -141,7 +157,14 @@ p {
   font-size: 13px;
   color: var(--brand);
 }
+.note h3 {
+  margin: 0;
+}
 .note p {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.65;
   color: var(--deep);
 }
 a {

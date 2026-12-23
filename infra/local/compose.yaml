@@ -26,6 +26,11 @@ services:
       target: ai
     environment:
       AI_SERVICE_TOKEN: ${LOCAL_AI_TOKEN:?Run scripts/local-release.sh first}
+      GMS_KEY: ${GMS_KEY:-}
+      GMS_MODEL: ${GMS_MODEL:-gpt-4.1}
+      AI_CHAT_COMPLETIONS_URL: ${AI_CHAT_COMPLETIONS_URL:-}
+      AI_CHAT_MODEL: ${AI_CHAT_MODEL:-}
+      AI_CHAT_API_KEY: ${AI_CHAT_API_KEY:-}
     healthcheck:
       test:
         - CMD
