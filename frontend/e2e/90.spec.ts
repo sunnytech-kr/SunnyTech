@@ -36,6 +36,13 @@ for (const width of [360, 390]) {
           json: {
             ...list,
             page: 1,
+            monthlyTotals: empty
+              ? []
+              : [
+                  { month: "2026-04", paidAmountKrw: 1200, count: 1 },
+                  { month: "2025-09", paidAmountKrw: 3000, count: 2 },
+                  { month: "2025-02", paidAmountKrw: 4100, count: 3 },
+                ],
             items: empty ? [] : items,
             totalPages: 2,
             totalElements: 12,
@@ -64,6 +71,16 @@ for (const width of [360, 390]) {
         page,
         "test-results/screens/dividends-" + width + ".png",
       );
+      const year = page.getByLabel("지급 연도");
+      await year.selectOption("2025");
+      await expect(page.locator(".paid strong")).toHaveText("7,100원");
+      await page.getByRole("button", { name: "이전", exact: true }).click();
+      await expect(page).toHaveURL(/page=0/);
+      await expect(year).toHaveValue("2025");
+      await expect(page.locator(".paid")).toContainText("지급 완료 5건");
+      await page.goBack();
+      await expect(page).toHaveURL(/page=1/);
+      await expect(year).toHaveValue("2025");
       await paidCard.click();
       await expect(page.getByRole("alert")).toContainText("접근할 수 없는");
       await page.getByRole("button", { name: "다시 시도" }).click();

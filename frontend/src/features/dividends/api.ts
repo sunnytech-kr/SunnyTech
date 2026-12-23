@@ -44,6 +44,7 @@ function valid(item: Dividend) {
 export async function dividends(page: number, signal: AbortSignal) {
   const result = (await api(`/dividends?page=${page}&size=10`, { signal })) as {
     items: (Dividend & { plantName: string })[];
+    monthlyTotals?: { month: string; paidAmountKrw: number; count: number }[];
     totalPages: number;
     hasNext: boolean;
   };
@@ -52,6 +53,18 @@ export async function dividends(page: number, signal: AbortSignal) {
     !result.items.every(valid) ||
     !Number.isSafeInteger(result.totalPages) ||
     result.totalPages < 0
+  )
+    throw new ApiError("invalid");
+  if (
+    result.monthlyTotals !== undefined &&
+    (!Array.isArray(result.monthlyTotals) ||
+      !result.monthlyTotals.every(
+        (row) =>
+          /^\d{4}-(0[1-9]|1[0-2])$/.test(row?.month) &&
+          Number.isSafeInteger(row.paidAmountKrw) &&
+          Number.isSafeInteger(row.count) &&
+          row.count > 0,
+      ))
   )
     throw new ApiError("invalid");
   return result;
