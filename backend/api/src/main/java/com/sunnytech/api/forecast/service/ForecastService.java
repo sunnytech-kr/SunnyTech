@@ -154,6 +154,14 @@ public class ForecastService {
     return new History(generation, market);
   }
 
+  public static String generationModel(String version) {
+    return switch (version) {
+      case "seasonal-mean-v1" -> "HISTORICAL_SAME_MONTH_MEAN";
+      case "seasonal-baseline-v1" -> "PREVIOUS_YEAR_SAME_MONTH";
+      default -> throw new IllegalStateException("Unknown forecast model");
+    };
+  }
+
   static Result validate(
       JsonNode response,
       long plantId,
@@ -170,7 +178,8 @@ public class ForecastService {
       throw new IllegalStateException("Invalid forecast time", ex);
     }
     String model = response.path("modelVersion").asText();
-    require("seasonal-baseline-v1".equals(model));
+    String generation = generationModel(model);
+    require(generation.equals(response.path("assumptions").path("generationModel").asText()));
     JsonNode rows = response.path("forecastMonths");
     require(rows.isArray() && rows.size() == horizon);
     var months = new ArrayList<Month>();

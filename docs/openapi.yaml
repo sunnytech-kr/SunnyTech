@@ -8913,13 +8913,13 @@
                   "estimatedUnitValueKrw": 10000,
                   "expectedAnnualDividendYieldPct": 9.8,
                   "riskLevel": null,
-                  "modelVersion": "seasonal-baseline-v1",
+                  "modelVersion": "seasonal-mean-v1",
                   "dataType": "FORECAST",
                   "analysisStatus": "COMPLETED",
                   "assumptions": {
                     "discountRatePct": 8,
                     "recWeight": 1,
-                    "generationModel": "PREVIOUS_YEAR_SAME_MONTH",
+                    "generationModel": "HISTORICAL_SAME_MONTH_MEAN",
                     "marketPriceModel": "RECENT_COMPLETED_MONTHS"
                   },
                   "explanation": "과거 동월 발전실적과 시장가격 기반 추정",

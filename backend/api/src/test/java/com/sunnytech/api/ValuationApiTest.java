@@ -82,7 +82,7 @@ class ValuationApiTest {
     when(forecasts.forecast(eq(1L), any(), eq(start), eq(12)))
         .thenReturn(
             new ForecastService.Result(
-                start.minusMonths(1).atEndOfMonth(), "baseline", months, List.of()));
+                start.minusMonths(1).atEndOfMonth(), "seasonal-mean-v1", months, List.of()));
   }
 
   private MockHttpServletRequestBuilder request() {
