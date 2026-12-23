@@ -12,7 +12,7 @@ export interface Product {
 export interface Catalog {
   items: Product[];
   page: number;
-  totalElements: number;
+  totalElements: number | null;
   totalPages: number;
   hasNext: boolean;
 }
@@ -53,7 +53,15 @@ export async function search(
     !Array.isArray(data.items)
   )
     throw new Error("상품 정보를 확인할 수 없어요.");
-  return data as Catalog;
+  const catalog = data as Catalog;
+  const items = catalog.items.filter((item) => item.status !== "CLOSED");
+  if (items.length === catalog.items.length) return catalog;
+  // 구버전 API의 다른 페이지에 포함된 거래 종료 상품 수는 알 수 없다.
+  return {
+    ...catalog,
+    items,
+    totalElements: catalog.totalPages > 1 ? null : items.length,
+  };
 }
 export const regions: Record<string, string> = {
   JEONNAM: "전남",

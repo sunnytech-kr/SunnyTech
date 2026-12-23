@@ -26,7 +26,7 @@
         LEFT JOIN valuation v ON v.plant_id = p.id AND v.id = pp.valuation_id
     </sql>
     <sql id="filters">
-        WHERE p.issued_at &lt;= #{now} AND pp.trading_status IN ('ACTIVE','SUSPENDED','CLOSED')
+        WHERE p.issued_at &lt;= #{now} AND <include refid="effectiveStatus"/> IN ('ACTIVE','SUSPENDED')
         <if test="keyword != null">AND LOCATE(LOWER(#{keyword}), LOWER(p.name)) > 0</if>
         <if test="regions != null">
             AND p.region IN

@@ -4,7 +4,7 @@ import { ChevronRight } from "@lucide/vue";
 import StBadge from "@/shared/ui/StBadge.vue";
 import { computed } from "vue";
 import { type Product, regionLabel } from "./catalog";
-import { percent, won, shares } from "@/shared/format";
+import { returnRate, won, shares } from "@/shared/format";
 const props = defineProps<{ item: Product; priority?: boolean }>();
 const risk = computed(() => {
   const labels: Record<string, string> = {
@@ -39,7 +39,7 @@ const risk = computed(() => {
       <div class="rate">
         <small>예상 연 배당수익률</small>
         <strong v-if="item.expectedAnnualDividendYieldPct != null">{{
-          percent(item.expectedAnnualDividendYieldPct)
+          returnRate(item.expectedAnnualDividendYieldPct)
         }}</strong>
         <b v-else>미산출</b>
       </div>

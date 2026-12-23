@@ -13,6 +13,15 @@
     <if test="filter.toMonth != null">AND s.settlement_month &lt; #{filter.toMonth}</if>
     <if test="filter.status != null">AND d.status=#{filter.status}</if>
   </sql>
+  <select id="monthlyTotals" resultType="com.sunnytech.api.dividend.repository.DividendListMapper$MonthlyTotal">
+    SELECT YEAR(TIMESTAMPADD(HOUR, 9, d.paid_at)) AS paidYear,
+           MONTH(TIMESTAMPADD(HOUR, 9, d.paid_at)) AS paidMonth,
+           SUM(d.paid_amount_krw) AS paidAmountKrw, COUNT(*) AS paymentCount
+    <include refid="ownedDividends"/>
+      AND d.status='PAID' AND d.paid_at IS NOT NULL
+    GROUP BY paidYear, paidMonth
+    ORDER BY paidYear DESC, paidMonth DESC
+  </select>
   <select id="count" resultType="long">SELECT COUNT(*) <include refid="ownedDividends"/></select>
   <select id="findPage" resultType="com.sunnytech.api.dividend.repository.DividendListMapper$Row">
     SELECT d.id AS dividendId, p.id AS plantId, p.name AS plantName, s.settlement_month AS settlementMonth,

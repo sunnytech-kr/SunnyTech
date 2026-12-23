@@ -13,6 +13,29 @@ export const shares = (value: Value) => unit(value, "조각");
 export const energy = (value: Value) => unit(value, " kWh");
 export const percent = (value: Value) => unit(value, "%");
 
+const rateNumber = new Intl.NumberFormat("ko-KR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+export function returnRate(value: Value) {
+  if (value == null || !Number.isFinite(value)) return "미산출";
+  const formatted = rateNumber.format(value);
+  return (formatted === "-0.00" ? "0.00" : formatted) + "%";
+}
+
+// AnalysisService가 검증한 연간 배당수익률과 일치하는 숫자만 표시 형식을 맞춘다.
+export function formatReturnExplanation(text: string, expectedRate: Value) {
+  return text.replace(
+    /([+-]?\d+(?:\.\d+)?)%/g,
+    (match: string, raw: string) => {
+      const value = Number(raw);
+      if (!Number.isFinite(value) || value !== expectedRate) return match;
+      const rate = returnRate(value);
+      return (raw.startsWith("+") && rate !== "0.00%" ? "+" : "") + rate;
+    },
+  );
+}
+
 const korea = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Asia/Seoul",
   year: "numeric",

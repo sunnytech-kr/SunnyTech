@@ -63,6 +63,8 @@ class DividendListIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(header().string("Cache-Control", "no-store"))
         .andExpect(jsonPath("$.totalElements").value(4))
+        .andExpect(jsonPath("$.monthlyTotals.length()").value(1))
+        .andExpect(jsonPath("$.monthlyTotals[0].paidAmountKrw").value(100))
         .andExpect(jsonPath("$.totalPages").value(2))
         .andExpect(jsonPath("$.hasNext").value(true))
         .andExpect(jsonPath("$.items.length()").value(2))
@@ -118,6 +120,38 @@ class DividendListIntegrationTest {
       mvc.perform(get(PATH).session(user).param(pair[0], pair[1]))
           .andExpect(status().isBadRequest());
     }
+  }
+
+  @Test
+  void totalsUseKstPaymentMonthAcrossAllPagesWithListFilters() throws Exception {
+    db.update("INSERT INTO member(id,email,role,status) VALUES(1,'a@demo.test','USER','ACTIVE')");
+    db.update(
+        "INSERT INTO account(id,member_id,kind,initial_cash_krw,balance_krw) VALUES(1,1,'USER',0,0)");
+    db.update("INSERT INTO plant(id,source_code,external_id,name) VALUES(1,'TEST','1','A')");
+    var user = session(1, "USER");
+    seed(1, 1, 1, "2026-01-01", "PAID", false);
+    mvc.perform(get(PATH).session(user)).andExpect(jsonPath("$.monthlyTotals").isEmpty());
+    seed(2, 1, 1, "2025-10-01", "PAID", true);
+    seed(3, 1, 1, "2025-11-01", "PAID", true);
+    seed(4, 1, 1, "2025-12-01", "PAID", true);
+    db.update("UPDATE dividend SET paid_at='2025-12-31 14:59:59' WHERE id=2");
+    db.update("UPDATE dividend SET paid_at='2025-12-31 15:00:00' WHERE id IN (3,4)");
+    mvc.perform(get(PATH + "?status=PENDING").session(user))
+        .andExpect(jsonPath("$.monthlyTotals").isEmpty());
+    mvc.perform(get(PATH + "?plantId=2").session(user))
+        .andExpect(jsonPath("$.monthlyTotals").isEmpty());
+    mvc.perform(get(PATH + "?fromMonth=2025-11&toMonth=2025-12").session(user))
+        .andExpect(jsonPath("$.monthlyTotals.length()").value(1))
+        .andExpect(jsonPath("$.monthlyTotals[0].paidAmountKrw").value(100));
+    mvc.perform(get(PATH + "?status=PAID&page=3&size=1").session(user))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items").isEmpty())
+        .andExpect(jsonPath("$.monthlyTotals.length()").value(2))
+        .andExpect(jsonPath("$.monthlyTotals[0].month").value("2026-01"))
+        .andExpect(jsonPath("$.monthlyTotals[0].paidAmountKrw").value(200))
+        .andExpect(jsonPath("$.monthlyTotals[0].count").value(2))
+        .andExpect(jsonPath("$.monthlyTotals[1].month").value("2025-12"))
+        .andExpect(jsonPath("$.monthlyTotals[1].paidAmountKrw").value(100));
   }
 
   @ParameterizedTest

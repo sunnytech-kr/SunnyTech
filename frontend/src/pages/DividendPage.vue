@@ -23,6 +23,7 @@ const page = computed(() => {
     ? Math.min(Number(value), 2147483647)
     : 0;
 });
+const year = ref("");
 const list = shallowRef<Awaited<ReturnType<typeof dividends>>>();
 const item = shallowRef<Awaited<ReturnType<typeof statement>>>();
 const error = ref("");
@@ -83,7 +84,7 @@ function month(value: string) {
     <StState v-if="error" status="error" :title="error" @retry="load" />
     <template v-else-if="list">
       <p>정산이 확정된 모의 배당만 표시해요.</p>
-      <DividendChart :list="list" />
+      <DividendChart v-if="list.items.length" v-model="year" :list="list" />
       <h2 v-if="list.items.length">상품별 배당 정보</h2>
       <StState
         v-if="!list.items.length"

@@ -1,18 +1,40 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import { Sun } from "@lucide/vue";
 import { kst, won } from "@/shared/format";
 import type { dividends } from "./api";
 const props = defineProps<{ list: Awaited<ReturnType<typeof dividends>> }>();
+const selected = defineModel<string>({ required: true });
 const years = computed(() => {
   const byYear = new Map<
     string,
     { months: (number | null)[]; count: number; total: number }
   >();
-  for (const entry of props.list.items) {
-    if (entry.status !== "PAID" || entry.paidAmountKrw == null) continue;
-    const date = kst(entry.paidAt);
-    if (date === "미산출") continue;
+  // 구버전 응답은 목록 전체가 한 페이지에 있을 때만 합산한다.
+  const rows =
+    props.list.monthlyTotals ??
+    (props.list.totalPages <= 1
+      ? props.list.items.flatMap((entry) => {
+          if (
+            entry.status !== "PAID" ||
+            entry.paidAmountKrw == null ||
+            !entry.paidAt
+          )
+            return [];
+          const date = kst(entry.paidAt);
+          return date === "미산출"
+            ? []
+            : [
+                {
+                  month: date.slice(0, 7),
+                  paidAmountKrw: entry.paidAmountKrw,
+                  count: 1,
+                },
+              ];
+        })
+      : []);
+  for (const entry of rows) {
+    const date = entry.month;
     const year = date.slice(0, 4),
       index = Number(date.slice(5, 7)) - 1;
     const data = byYear.get(year) ?? {
@@ -21,13 +43,13 @@ const years = computed(() => {
       total: 0,
     };
     data.months[index] = (data.months[index] ?? 0) + entry.paidAmountKrw;
-    data.count++;
+    data.count += entry.count;
     data.total += entry.paidAmountKrw;
     byYear.set(year, data);
   }
   return [...byYear.entries()].sort(([a], [b]) => b.localeCompare(a));
 });
-const selected = ref("");
+
 const current = computed(
   () => years.value.find(([y]) => y === selected.value) ?? years.value[0],
 );
@@ -41,8 +63,7 @@ const max = computed(() =>
       <Sun :size="34" aria-hidden="true" />
       {{ current[0] }}년 확인된 모의 배당
       <strong>{{ won(current[1].total) }}</strong>
-      지급 완료 {{ current[1].count }}건 ·
-      {{ list.totalPages > 1 ? "현재 페이지 기준" : "가상 계좌 기준" }}
+      지급 완료 {{ current[1].count }}건 · 가상 계좌 기준
     </div>
     <section aria-label="월별 지급 내역">
       <header>
@@ -83,11 +104,11 @@ const max = computed(() =>
         </li>
       </ol>
       <p>— 는 지급 자료가 없는 달이에요.</p>
-      <p v-if="list.totalPages > 1">
-        다른 페이지의 지급액은 합계와 그래프에서 제외했어요.
-      </p>
     </section>
   </template>
+  <p v-else-if="!list.monthlyTotals && list.totalPages > 1">
+    전체 지급 내역의 연도별 합계를 불러올 수 없어요.
+  </p>
 </template>
 <style scoped>
 .paid,

@@ -54,7 +54,17 @@ public class DividendListService {
                 .map(DividendListService::toItem)
                 .toList();
     long totalPages = count == 0 ? 0 : 1 + (count - 1) / size;
-    return new DividendListResponse(items, page, size, count, totalPages, page + 1L < totalPages);
+    var monthlyTotals =
+        mapper.monthlyTotals(filter).stream()
+            .map(
+                row ->
+                    new DividendListResponse.MonthlyTotal(
+                        YearMonth.of(row.paidYear(), row.paidMonth()),
+                        DividendResponseInteger.value(row.paidAmountKrw()),
+                        DividendResponseInteger.value(row.paymentCount())))
+            .toList();
+    return new DividendListResponse(
+        items, page, size, count, totalPages, page + 1L < totalPages, monthlyTotals);
   }
 
   private static LocalDate parseMonth(String value) {
