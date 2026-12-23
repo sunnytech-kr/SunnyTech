@@ -1,6 +1,7 @@
 import { api, ApiError } from "@/shared/api/client";
 import { defineStore } from "pinia";
 import { ref } from "vue";
+import { verifyPasskey } from "./passkeys";
 
 // Only a change signal crosses tabs. Never store member or session data.
 const channel =
@@ -88,6 +89,14 @@ export const useSessionStore = defineStore("session", () => {
       body: { email, password },
       signal,
     });
+    return completeLogin(data, signal);
+  }
+
+  async function loginWithPasskey(signal: AbortSignal) {
+    return completeLogin(await verifyPasskey(signal), signal);
+  }
+
+  function completeLogin(data: unknown, signal: AbortSignal) {
     signal.throwIfAborted();
     if (!isMember(data)) throw new ApiError("invalid");
     clear();
@@ -108,5 +117,5 @@ export const useSessionStore = defineStore("session", () => {
     notifyTabs();
   }
 
-  return { member, refresh, clear, login, logout };
+  return { member, refresh, clear, login, loginWithPasskey, logout };
 });

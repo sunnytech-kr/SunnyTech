@@ -25,6 +25,12 @@ def valid_route(route)
     /api/v1/market/smp
     /api/v1/members
     /api/v1/members/me
+    /api/v1/passkeys
+    /api/v1/passkeys/login/options
+    /api/v1/passkeys/login/verify
+    /api/v1/passkeys/registration/options
+    /api/v1/passkeys/registration/verify
+    /api/v1/passkeys/{id}
     /api/v1/plants
     /api/v1/plants/{plantId}
     /api/v1/plants/{plantId}/analysis

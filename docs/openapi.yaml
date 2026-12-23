@@ -6788,6 +6788,1143 @@
         }
       }
     },
+    "/api/v1/passkeys": {
+      "get": {
+        "operationId": "listPasskeys",
+        "summary": "본인의 등록된 패스키 조회",
+        "description": "WebAuthn 바이너리 값은 base64url로 전달한다. 인증 요청은 같은 세션과 용도에 한해 120초 이내에 한 번만 검증한다.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 50
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "lastUsedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "createdAt",
+                          "lastUsedAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": 1,
+                      "name": "내 기기",
+                      "createdAt": "2026-12-01T12:00:00Z",
+                      "lastUsedAt": null
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PASSKEY_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "example": {
+                  "code": "PASSKEY_UNAVAILABLE"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "로그인 필요"
+          }
+        }
+      }
+    },
+    "/api/v1/passkeys/{id}": {
+      "delete": {
+        "operationId": "revokePasskey",
+        "summary": "현재 비밀번호 확인 후 본인 패스키 폐기",
+        "description": "WebAuthn 바이너리 값은 base64url로 전달한다. 인증 요청은 같은 세션과 용도에 한해 120초 이내에 한 번만 검증한다.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "완료"
+          },
+          "400": {
+            "description": "PASSKEY_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "example": {
+                  "code": "PASSKEY_INVALID"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "example": {
+                  "code": "INVALID_CREDENTIALS"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "LOGIN_RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "example": {
+                  "code": "LOGIN_RATE_LIMITED"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PASSKEY_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "example": {
+                  "code": "PASSKEY_UNAVAILABLE"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF 검증 실패 또는 접근 불가"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "header"
+          },
+          {
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "writeOnly": true
+                  }
+                },
+                "required": [
+                  "password"
+                ]
+              },
+              "example": {
+                "password": "Example-Only-123!"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/passkeys/registration/options": {
+      "post": {
+        "operationId": "startPasskeyRegistration",
+        "summary": "패스키 등록 요청 및 현재 비밀번호 확인",
+        "description": "WebAuthn 바이너리 값은 base64url로 전달한다. 인증 요청은 같은 세션과 용도에 한해 120초 이내에 한 번만 검증한다.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "challenge": {
+                      "type": "string"
+                    },
+                    "timeout": {
+                      "type": "integer"
+                    },
+                    "extensions": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "rp": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ]
+                    },
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "displayName": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "displayName"
+                      ]
+                    },
+                    "pubKeyCredParams": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "public-key"
+                            ]
+                          },
+                          "alg": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "alg"
+                        ]
+                      }
+                    },
+                    "authenticatorSelection": {
+                      "type": "object",
+                      "properties": {
+                        "residentKey": {
+                          "type": "string"
+                        },
+                        "userVerification": {
+                          "type": "string"
+                        },
+                        "requireResidentKey": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "userVerification"
+                      ]
+                    },
+                    "attestation": {
+                      "type": "string"
+                    },
+                    "excludeCredentials": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "public-key"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "transports": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "id"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "challenge",
+                    "rp",
+                    "user",
+                    "pubKeyCredParams",
+                    "authenticatorSelection"
+                  ]
+                },
+                "example": {
+                  "challenge": "kfnjUo1Zj_BZQyrYjduVj8a5N2t34EoGdIidSeqWJdI",
+                  "timeout": 120000,
+                  "rp": {
+                    "id": "localhost",
+                    "name": "SunnyTech"
+                  },
+                  "user": {
+                    "id": "kfnjUo1Zj_BZQyrYjduVj8a5N2t34EoGdIidSeqWJdI",
+                    "name": "demo@example.com",
+                    "displayName": "demo@example.com"
+                  },
+                  "pubKeyCredParams": [
+                    {
+                      "type": "public-key",
+                      "alg": -7
+                    }
+                  ],
+                  "authenticatorSelection": {
+                    "residentKey": "required",
+                    "userVerification": "required"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PASSKEY_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "example": {
+                  "code": "PASSKEY_INVALID"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "example": {
+                  "code": "INVALID_CREDENTIALS"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "LOGIN_RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "example": {
+                  "code": "LOGIN_RATE_LIMITED"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PASSKEY_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "example": {
+                  "code": "PASSKEY_UNAVAILABLE"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF 검증 실패 또는 접근 불가"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "writeOnly": true
+                  }
+                },
+                "required": [
+                  "password"
+                ]
+              },
+              "example": {
+                "password": "Example-Only-123!"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/passkeys/registration/verify": {
+      "post": {
+        "operationId": "finishPasskeyRegistration",
+        "summary": "패스키 등록 완료",
+        "description": "WebAuthn 바이너리 값은 base64url로 전달한다. 인증 요청은 같은 세션과 용도에 한해 120초 이내에 한 번만 검증한다.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "완료"
+          },
+          "400": {
+            "description": "PASSKEY_INVALID 또는 PASSKEY_EXPIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "example": {
+                  "code": "PASSKEY_INVALID"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "LOGIN_RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "example": {
+                  "code": "LOGIN_RATE_LIMITED"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PASSKEY_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "example": {
+                  "code": "PASSKEY_UNAVAILABLE"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PASSKEY_EXISTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "example": {
+                  "code": "PASSKEY_EXISTS"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF 검증 실패 또는 접근 불가"
+          },
+          "401": {
+            "description": "로그인 필요"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "challenge": {
+                    "type": "string"
+                  },
+                  "credential": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "public-key"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "rawId": {
+                        "type": "string"
+                      },
+                      "response": {
+                        "type": "object",
+                        "properties": {
+                          "clientDataJSON": {
+                            "type": "string"
+                          },
+                          "attestationObject": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "clientDataJSON",
+                          "attestationObject"
+                        ]
+                      },
+                      "clientExtensionResults": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": true
+                      },
+                      "authenticatorAttachment": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "id",
+                      "rawId",
+                      "response",
+                      "clientExtensionResults"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50
+                  }
+                },
+                "required": [
+                  "challenge",
+                  "credential",
+                  "name"
+                ]
+              },
+              "example": {
+                "challenge": "kfnjUo1Zj_BZQyrYjduVj8a5N2t34EoGdIidSeqWJdI",
+                "credential": {
+                  "type": "public-key",
+                  "id": "YWJj",
+                  "rawId": "YWJj",
+                  "response": {
+                    "clientDataJSON": "YWJj",
+                    "attestationObject": "YWJj"
+                  },
+                  "clientExtensionResults": {}
+                },
+                "name": "내 기기"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/passkeys/login/options": {
+      "post": {
+        "operationId": "startPasskeyLogin",
+        "summary": "패스키 로그인 요청",
+        "description": "WebAuthn 바이너리 값은 base64url로 전달한다. 인증 요청은 같은 세션과 용도에 한해 120초 이내에 한 번만 검증한다.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "challenge": {
+                      "type": "string"
+                    },
+                    "timeout": {
+                      "type": "integer"
+                    },
+                    "extensions": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "rpId": {
+                      "type": "string"
+                    },
+                    "userVerification": {
+                      "type": "string"
+                    },
+                    "allowCredentials": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "public-key"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "transports": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "id"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "challenge",
+                    "rpId",
+                    "userVerification"
+                  ]
+                },
+                "example": {
+                  "challenge": "kfnjUo1Zj_BZQyrYjduVj8a5N2t34EoGdIidSeqWJdI",
+                  "timeout": 120000,
+                  "rpId": "localhost",
+                  "userVerification": "required"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ALREADY_AUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "example": {
+                  "code": "ALREADY_AUTHENTICATED"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "LOGIN_RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "example": {
+                  "code": "LOGIN_RATE_LIMITED"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PASSKEY_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "example": {
+                  "code": "PASSKEY_UNAVAILABLE"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF 검증 실패 또는 접근 불가"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              },
+              "example": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/passkeys/login/verify": {
+      "post": {
+        "operationId": "finishPasskeyLogin",
+        "summary": "패스키 검증 후 세션 발급",
+        "description": "WebAuthn 바이너리 값은 base64url로 전달한다. 인증 요청은 같은 세션과 용도에 한해 120초 이내에 한 번만 검증한다.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "로그인 성공",
+            "headers": {
+              "Set-Cookie": {
+                "description": "JSESSIONID. HttpOnly, SameSite=Lax, HTTPS 환경에서 Secure 적용.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "memberId",
+                    "email",
+                    "role"
+                  ],
+                  "properties": {
+                    "memberId": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 1
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "USER",
+                        "ADMIN"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "memberId": 1,
+                  "email": "demo@example.com",
+                  "role": "USER"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PASSKEY_INVALID 또는 PASSKEY_EXPIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "example": {
+                  "code": "PASSKEY_INVALID"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "LOGIN_RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "example": {
+                  "code": "LOGIN_RATE_LIMITED"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PASSKEY_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "example": {
+                  "code": "PASSKEY_UNAVAILABLE"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ALREADY_AUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "example": {
+                  "code": "ALREADY_AUTHENTICATED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF 검증 실패 또는 접근 불가"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "challenge": {
+                    "type": "string"
+                  },
+                  "credential": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "public-key"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "rawId": {
+                        "type": "string"
+                      },
+                      "response": {
+                        "type": "object",
+                        "properties": {
+                          "clientDataJSON": {
+                            "type": "string"
+                          },
+                          "authenticatorData": {
+                            "type": "string"
+                          },
+                          "signature": {
+                            "type": "string"
+                          },
+                          "userHandle": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "clientDataJSON",
+                          "authenticatorData",
+                          "signature",
+                          "userHandle"
+                        ]
+                      },
+                      "clientExtensionResults": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": true
+                      },
+                      "authenticatorAttachment": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "id",
+                      "rawId",
+                      "response",
+                      "clientExtensionResults"
+                    ]
+                  }
+                },
+                "required": [
+                  "challenge",
+                  "credential"
+                ]
+              },
+              "example": {
+                "challenge": "kfnjUo1Zj_BZQyrYjduVj8a5N2t34EoGdIidSeqWJdI",
+                "credential": {
+                  "type": "public-key",
+                  "id": "YWJj",
+                  "rawId": "YWJj",
+                  "response": {
+                    "clientDataJSON": "YWJj",
+                    "authenticatorData": "YWJj",
+                    "signature": "YWJj",
+                    "userHandle": "YWJj"
+                  },
+                  "clientExtensionResults": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sessions": {
       "post": {
         "operationId": "createSession",

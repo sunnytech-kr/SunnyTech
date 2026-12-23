@@ -6,19 +6,28 @@ import java.util.Map;
 import org.springframework.stereotype.Component;
 
 @Component
-class LoginAttemptLimiter {
+public class LoginAttemptLimiter {
   private static final int MAX_KEYS = 4096;
-  private static final int MAX_ATTEMPTS = 5;
+  private final int maxAttempts;
+
+  public LoginAttemptLimiter() {
+    this(5);
+  }
+
+  public LoginAttemptLimiter(int maxAttempts) {
+    this.maxAttempts = maxAttempts;
+  }
+
   private static final long WINDOW_SECONDS = 300;
 
   private final Clock clock = Clock.systemUTC();
   private final Map<Key, Window> attempts = new LinkedHashMap<>();
 
-  synchronized long reserve(Key key) {
+  public synchronized long reserve(Key key) {
     long now = clock.instant().getEpochSecond();
     Window window = attempts.get(key);
     if (window != null && window.expiresAt > now) {
-      if (window.attempts >= MAX_ATTEMPTS) {
+      if (window.attempts >= maxAttempts) {
         return window.expiresAt - now;
       }
       window.attempts++;
@@ -43,11 +52,11 @@ class LoginAttemptLimiter {
     return 0;
   }
 
-  synchronized void clear(Key key) {
+  public synchronized void clear(Key key) {
     attempts.remove(key);
   }
 
-  record Key(String address, String email) {}
+  public record Key(String address, String email) {}
 
   private static final class Window {
     private final long expiresAt;

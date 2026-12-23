@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { CircleCheck } from "@lucide/vue";
+import {
+  passkeysEnabled,
+  supportsPasskeys,
+  passkeyError,
+} from "@/features/auth/passkeys";
+import { CircleCheck, FingerprintPattern } from "@lucide/vue";
 import { api, ApiError } from "@/shared/api/client";
 import { useSessionStore } from "@/features/auth/session";
 import { describeError } from "@/features/auth/errors";
@@ -17,6 +22,21 @@ const email = ref("");
 const password = ref("");
 const confirmation = ref("");
 const pending = ref(false);
+const passkeyPending = ref(false);
+const passkeySupported = passkeysEnabled && supportsPasskeys();
+async function loginWithPasskey() {
+  if (pending.value || passkeyPending.value) return;
+  errors.value = {};
+  passkeyPending.value = true;
+  try {
+    await session.loginWithPasskey(controller.signal);
+    await router.replace(destination());
+  } catch (error) {
+    if (!controller.signal.aborted) errors.value.form = passkeyError(error);
+  } finally {
+    passkeyPending.value = false;
+  }
+}
 const credit = ref<number>();
 const errors = ref<{
   email?: string;
@@ -50,7 +70,7 @@ function switchForm() {
   });
 }
 async function submit() {
-  if (pending.value) return;
+  if (pending.value || passkeyPending.value) return;
   errors.value = {};
   const address = email.value.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) || address.length > 255)
@@ -145,7 +165,7 @@ async function submit() {
         autocomplete="username"
         placeholder="sunny@example.com"
         required
-        :disabled="pending"
+        :disabled="pending || passkeyPending"
         :error="errors.email"
         @input="errors.email = undefined"
       />
@@ -157,7 +177,7 @@ async function submit() {
         :autocomplete="signup ? 'new-password' : 'current-password'"
         required
         :hint="signup ? passwordHint : undefined"
-        :disabled="pending"
+        :disabled="pending || passkeyPending"
         :error="errors.password"
         @input="errors.password = undefined"
       />
@@ -168,22 +188,44 @@ async function submit() {
         type="password"
         autocomplete="new-password"
         required
-        :disabled="pending"
+        :disabled="pending || passkeyPending"
         :error="errors.confirmation"
         @input="errors.confirmation = undefined"
       />
       <p v-if="errors.form" role="alert">{{ errors.form }}</p>
       <div class="actions">
-        <StButton type="submit" :loading="pending">{{
+        <StButton type="submit" :loading="pending" :disabled="passkeyPending">{{
           signup ? "모의투자 계정 만들기" : "로그인"
         }}</StButton>
-        <StButton variant="secondary" :disabled="pending" @click="switchForm">{{
-          signup ? "로그인으로 돌아가기" : "이메일로 회원가입"
-        }}</StButton>
+        <template v-if="!signup && passkeysEnabled">
+          <StButton
+            v-if="passkeySupported"
+            variant="secondary"
+            :disabled="pending"
+            :loading="passkeyPending"
+            @click="loginWithPasskey"
+          >
+            <FingerprintPattern
+              v-if="!passkeyPending"
+              :size="20"
+              aria-hidden="true"
+            />패스키로 로그인
+          </StButton>
+          <p v-else>
+            이 브라우저에서는 패스키를 사용할 수 없어요. 비밀번호로 로그인해
+            주세요.
+          </p>
+        </template>
+        <StButton
+          variant="secondary"
+          :disabled="pending || passkeyPending"
+          @click="switchForm"
+          >{{ signup ? "로그인으로 돌아가기" : "이메일로 회원가입" }}</StButton
+        >
         <StButton
           v-if="!signup"
           variant="secondary"
-          :disabled="pending"
+          :disabled="pending || passkeyPending"
           @click="router.push('/')"
           >상품 먼저 둘러보기</StButton
         >

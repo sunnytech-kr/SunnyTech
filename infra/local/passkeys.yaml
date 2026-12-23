@@ -1,0 +1,28 @@
+# Opt-in overlay for localhost only. Use a separate Compose project for an isolated database.
+services:
+  challenges:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "32mb", "--maxmemory-policy", "noeviction"]
+    networks: [auth]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+  api:
+    networks: [default, auth]
+    depends_on:
+      challenges:
+        condition: service_healthy
+    environment:
+      SUNNYTECH_SECURITY_ALLOWED_ORIGINS: http://localhost:${LOCAL_WEB_PORT:-18080}
+      SUNNYTECH_PASSKEYS_RP_ID: localhost
+      SUNNYTECH_PASSKEYS_ORIGIN: http://localhost:${LOCAL_WEB_PORT:-18080}
+      SUNNYTECH_PASSKEYS_REDIS_URL: redis://challenges:6379/0
+  web:
+    build:
+      args:
+        VITE_PASSKEYS_ENABLED: "true"
+networks:
+  auth:
+    internal: true
