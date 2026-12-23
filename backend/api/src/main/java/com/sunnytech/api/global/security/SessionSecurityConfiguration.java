@@ -28,7 +28,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @Configuration(proxyBeanMethods = false)
 public class SessionSecurityConfiguration {
   @Bean
-  @Profile("perf")
+  @Profile({"perf", "monitoring"})
   @Order(1)
   SecurityFilterChain prometheusSecurity(HttpSecurity http) throws Exception {
     return http.securityMatcher(

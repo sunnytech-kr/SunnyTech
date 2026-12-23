@@ -5,6 +5,7 @@ import { computed, ref, shallowRef, onUnmounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ChevronRight } from "@lucide/vue";
 import { labels, dividends, statement } from "@/features/dividends/api";
+import { pnlWon, rawWon } from "@/features/dividends/amount";
 import { ApiError } from "@/shared/api/client";
 import { won, shares, kst, energy } from "@/shared/format";
 import StState from "@/shared/ui/StState.vue";
@@ -17,9 +18,9 @@ const router = useRouter();
 const detail = route.name === "dividend";
 const id = String(route.params.dividendId);
 const page = computed(() => {
-  const value = Number(route.query.page);
-  return Number.isSafeInteger(value) && value > 0 && value < 2147483647
-    ? value
+  const value = route.query.page;
+  return typeof value === "string" && /^\d+$/.test(value)
+    ? Math.min(Number(value), 2147483647)
     : 0;
 });
 const list = shallowRef<Awaited<ReturnType<typeof dividends>>>();
@@ -40,7 +41,19 @@ async function load() {
       if (!request.signal.aborted) item.value = result;
     } else {
       const result = await dividends(page.value, request.signal);
-      if (!request.signal.aborted) list.value = result;
+      if (request.signal.aborted) return;
+      const last = Math.max(0, result.totalPages - 1);
+      const target = Math.min(page.value, last);
+      if (
+        route.query.page !== undefined &&
+        route.query.page !== String(target)
+      ) {
+        await router.replace({
+          query: { ...route.query, page: target || undefined },
+        });
+        return;
+      }
+      list.value = result;
     }
   } catch (e) {
     if (request.signal.aborted) return;
@@ -50,7 +63,7 @@ async function load() {
         : "배당 정보를 불러오지 못했어요.";
   }
 }
-watch(page, load, { immediate: true });
+watch(() => route.query.page, load, { immediate: true });
 function toList() {
   if (/^\/dividends(\?|$)/.test(window.history.state?.back ?? ""))
     router.back();
@@ -117,7 +130,7 @@ function month(value: string) {
         </div>
         <p v-if="entry.paidAt">{{ kst(entry.paidAt) }} 지급</p>
       </RouterLink>
-      <div v-if="page || list.hasNext" class="line">
+      <div v-if="list.totalPages > 1" class="line">
         <StButton
           variant="secondary"
           :disabled="!page"
@@ -142,12 +155,15 @@ function month(value: string) {
             labels[item.status]
           }}</StBadge>
         </div>
-        <StRow label="지급 예정액" :value="won(item.scheduledAmountKrw)" />
         <StRow
-          label="실지급액"
+          label="실지급액 (계좌 입금)"
           :value="item.paidAmountKrw === null ? '—' : won(item.paidAmountKrw)"
         />
         <p v-if="item.paidAt">{{ kst(item.paidAt) }} 지급</p>
+        <p v-if="item.status === 'SKIPPED'">
+          지급 대상이 아니어서 계좌에 입금되거나 차감된 금액이 없어요.
+        </p>
+        <StRow label="지급 예정액" :value="won(item.scheduledAmountKrw)" />
       </div>
       <div class="card">
         <h2>발전소 월 정산</h2>
@@ -176,12 +192,37 @@ function month(value: string) {
           label="내 보유량 × 시간"
           :value="item.holdingUnitSeconds.toLocaleString('ko-KR') + ' 조각·초'"
         />
-        <StRow label="배분 손익" :value="won(item.allocatedPnlKrw)" />
-        <StRow
-          v-if="item.accountingAdjustmentKrw !== null"
-          label="회계 조정액"
-          :value="won(item.accountingAdjustmentKrw)"
-        />
+        <template
+          v-if="
+            item.accountingAdjustmentKrw != null &&
+            item.rawPnlNumerator &&
+            item.rawPnlDenominator
+          "
+        >
+          <StRow
+            label="조정 전 손익"
+            :value="rawWon(item.rawPnlNumerator, item.rawPnlDenominator)"
+          />
+          <StRow
+            label="회계 조정액"
+            :value="pnlWon(item.accountingAdjustmentKrw)"
+          />
+          <StRow
+            label="조정 후 배분 손익"
+            :value="pnlWon(item.allocatedPnlKrw)"
+          />
+          <p v-if="pnlWon(item.accountingAdjustmentKrw) !== '0원'">
+            월 매출을 원 단위로 반올림하면서 생긴 차이를 반영해요.
+            <template v-if="item.accountingAdjustmentKrw < 0"
+              >음수 조정액은 배분 손익만 줄이고 계좌에서 차감하지
+              않아요.</template
+            >
+          </p>
+        </template>
+        <template v-else>
+          <StRow label="배분 손익" :value="pnlWon(item.allocatedPnlKrw)" />
+          <p>이 명세에는 조정 전 손익과 회계 조정액에 대한 기록이 부족해요.</p>
+        </template>
         <p class="note">
           매시간 보유한 조각 수와 보유 시간에 따라 손익을 배분해요. 월 배당 재원
           한도를 적용한 뒤 개인별 원 미만 금액은 버려요.
@@ -200,6 +241,7 @@ function month(value: string) {
   gap: 16px;
 }
 .card {
+  overflow-wrap: anywhere;
   background: white;
   box-shadow: var(--shadow);
   padding: 18px;

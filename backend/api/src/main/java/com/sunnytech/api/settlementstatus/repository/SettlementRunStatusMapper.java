@@ -29,6 +29,7 @@ public interface SettlementRunStatusMapper {
       Long platformAmountKrw,
       Long roundingRemainderKrw,
       Long distributableIncomeKrw,
+      BigDecimal recordedPaidTotalKrw,
       long totalRecipients,
       long paidRecipients,
       long failedRecipients,

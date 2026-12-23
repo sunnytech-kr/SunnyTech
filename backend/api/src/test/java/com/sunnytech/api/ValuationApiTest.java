@@ -212,6 +212,7 @@ class ValuationApiTest {
     // Monthly net is 174500 KRW for 13 full months plus half of April.
     mvc.perform(request())
         .andExpect(status().isOk())
+        .andExpect(jsonPath("$.issued").value(false))
         .andExpect(jsonPath("$.estimatedPlantValueKrw").value(2355750))
         .andExpect(jsonPath("$.priceChanged").value(false))
         .andExpect(jsonPath("$.priceVersion").doesNotExist());
@@ -227,11 +228,35 @@ class ValuationApiTest {
   }
 
   @Test
+  void sameDayReplayReflectsIssuanceWithoutClaimingRevaluation() throws Exception {
+    mvc.perform(request()).andExpect(status().isOk()).andExpect(jsonPath("$.issued").value(false));
+    db.update(
+        """
+        INSERT INTO plant_price(plant_id,version,valuation_id,unit_price_krw,trading_status,change_reason,effective_at)
+        SELECT plant_id,'v1',id,100,'ACTIVE','INITIAL_ISSUANCE',valued_at FROM valuation
+        """);
+    db.update(
+        "UPDATE plant SET current_version='v1',issued_at='2026-02-28 15:00:00',total_issued_units=23557 WHERE id=1");
+
+    mvc.perform(request())
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.issued").value(true))
+        .andExpect(jsonPath("$.priceChanged").value(false))
+        .andExpect(jsonPath("$.previousUnitPriceKrw").doesNotExist())
+        .andExpect(jsonPath("$.newUnitPriceKrw").doesNotExist())
+        .andExpect(jsonPath("$.priceVersion").doesNotExist());
+    verify(forecasts).forecast(eq(1L), any(), any(), eq(12));
+    assertThat(db.queryForObject("SELECT COUNT(*) FROM plant_price", Integer.class)).isOne();
+  }
+
+  @Test
   void issuedKeepsAdminSuspensionAndRefreshesExpiry() throws Exception {
     issued();
     for (int i = 0; i < 2; i++)
       mvc.perform(request())
           .andExpect(status().isOk())
+          .andExpect(jsonPath("$.issued").value(true))
+          .andExpect(jsonPath("$.priceChanged").value(true))
           .andExpect(jsonPath("$.previousUnitPriceKrw").value(100))
           .andExpect(jsonPath("$.newUnitPriceKrw").value(23557))
           .andExpect(jsonPath("$.priceVersion").value("v2"));

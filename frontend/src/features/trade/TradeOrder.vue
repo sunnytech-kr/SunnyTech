@@ -274,7 +274,7 @@ async function submit() {
           }}
           · 최대 {{ shares(maximum) }}
         </p>
-        <div class="stepper">
+        <div class="stepper" :class="{ long: input.length > 9 }">
           <button
             aria-label="한 조각 빼기"
             :disabled="quantity <= 1"
@@ -333,9 +333,7 @@ async function submit() {
         v-model="open"
         :title="quote.plant.name + ' · ' + label + ' 확인'"
         :confirm-label="
-          pending
-            ? '같은 주문 재전송'
-            : shares(quantity) + ' 모의 ' + label + ' 확정'
+          pending ? '같은 주문 재전송' : '모의 ' + label + ' 확정'
         "
         :loading="sending"
         :disabled="!!unavailable"
@@ -407,7 +405,7 @@ p {
 }
 .stepper {
   display: grid;
-  grid-template-columns: 48px 1fr 48px;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
   align-items: center;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -432,12 +430,26 @@ label {
   gap: 4px;
   font-weight: 700;
   font-size: 20px;
+  white-space: nowrap;
 }
 input {
   border: 0;
   min-width: 0;
-  width: 5ch;
+  width: 100%;
+  max-width: 9.5ch;
+  height: 48px;
   text-align: right;
-  font-size: 23px;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.long label {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+.long input {
+  max-width: 17ch;
+}
+.long button:last-child {
+  grid-column: 3;
 }
 </style>

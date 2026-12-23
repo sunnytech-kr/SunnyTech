@@ -96,3 +96,39 @@ for (const width of [360, 390]) {
     await fullScreen(page, "test-results/screens/catalog-ai-" + width + ".png");
   });
 }
+
+test("only the first catalog photo has high priority after a 204", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/plants?*", (route) =>
+    route.fulfill({
+      json: {
+        page: 0,
+        size: 20,
+        totalPages: 1,
+        totalElements: 2,
+        hasNext: false,
+        items: [1, 2].map((plantId) => ({
+          plantId,
+          name: "솔라 " + plantId,
+          region: "JEONNAM",
+          status: "ACTIVE",
+          unitPriceKrw: 10000,
+          availableUnits: 15000,
+          expectedAnnualDividendYieldPct: 0,
+        })),
+      },
+    }),
+  );
+  await page.goto("/");
+  const photos = page.locator(".plant .plant-photo img");
+  await expect(photos).toHaveCount(2);
+  await expect(photos.first()).toHaveAttribute(
+    "src",
+    /plant-placeholder.*\.webp/,
+  );
+  await expect(photos.first()).toHaveAttribute("loading", "eager");
+  await expect(photos.first()).toHaveAttribute("fetchpriority", "high");
+  await expect(photos.last()).toHaveAttribute("loading", "lazy");
+  await expect(photos.last()).toHaveAttribute("fetchpriority", "auto");
+});

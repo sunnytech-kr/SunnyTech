@@ -21,6 +21,7 @@
             <arg column="platform_amount_krw" javaType="long"/>
             <arg column="rounding_remainder_krw" javaType="long"/>
             <arg column="distributable_income_krw" javaType="long"/>
+            <arg column="paid_total_krw" javaType="java.math.BigDecimal"/>
             <arg column="total_recipients" javaType="_long"/>
             <arg column="paid_recipients" javaType="_long"/>
             <arg column="failed_recipients" javaType="_long"/>
@@ -39,7 +40,7 @@
                o.started_at, o.completed_at, o.failure_code, o.status AS run_status,
                s.status AS settlement_status, s.snapshot_fixed_at, s.settlement_duration_seconds,
                s.total_issued_units, s.platform_unit_seconds, s.platform_allocated_pnl_krw,
-               s.allocation_factor, s.platform_amount_krw, s.rounding_remainder_krw, s.distributable_income_krw,
+               s.allocation_factor, s.platform_amount_krw, s.rounding_remainder_krw, s.distributable_income_krw, s.paid_total_krw,
                COUNT(CASE WHEN d.scheduled_amount_krw > 0 THEN 1 END) AS total_recipients,
                COUNT(CASE WHEN d.scheduled_amount_krw > 0 AND d.status = 'PAID' THEN 1 END) AS paid_recipients,
                COUNT(CASE WHEN d.scheduled_amount_krw > 0 AND d.status = 'FAILED' THEN 1 END) AS failed_recipients,
@@ -76,6 +77,6 @@
         GROUP BY s.id, o.id, s.plant_id, s.settlement_month, o.started_at, o.completed_at,
                  o.failure_code, o.status, s.status, s.snapshot_fixed_at, s.settlement_duration_seconds,
                  s.total_issued_units, s.platform_unit_seconds, s.platform_allocated_pnl_krw,
-                 s.allocation_factor, s.platform_amount_krw, s.rounding_remainder_krw, s.distributable_income_krw
+                 s.allocation_factor, s.platform_amount_krw, s.rounding_remainder_krw, s.distributable_income_krw, s.paid_total_krw
     </select>
 </mapper>

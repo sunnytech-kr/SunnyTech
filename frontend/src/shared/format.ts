@@ -5,7 +5,10 @@ function unit(value: Value, suffix: string) {
     ? "미산출"
     : number.format(value) + suffix;
 }
-export const won = (value: Value) => unit(value, "원");
+export function won(value: Value) {
+  const formatted = unit(value, "원");
+  return formatted === "-0원" ? "0원" : formatted;
+}
 export const shares = (value: Value) => unit(value, "조각");
 export const energy = (value: Value) => unit(value, " kWh");
 export const percent = (value: Value) => unit(value, "%");

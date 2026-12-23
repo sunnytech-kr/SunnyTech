@@ -9,10 +9,16 @@ import {
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useSessionStore } from "@/features/auth/session";
-import logo from "@/shared/assets/sunnytech-horizontal.png";
+import logo from "@/shared/assets/sunnytech-horizontal.webp";
 const route = useRoute();
 const router = useRouter();
 const session = useSessionStore();
+// Only the summary and expanded analysis share a page lifetime.
+const pageKey = computed(() =>
+  route.name === "plant" || route.name === "analysis"
+    ? `plant:${route.params.plantId}`
+    : route.path,
+);
 const tabs = [
   { key: "products", text: "상품", to: "/", icon: LayoutGrid },
   { key: "portfolio", text: "내 조각", to: "/portfolio", icon: Layers },
@@ -31,7 +37,10 @@ function back() {
 }
 </script>
 <template>
-  <div class="mobile">
+  <div
+    class="mobile"
+    :class="{ wide: route.name === 'home' || route.name === 'portfolio' }"
+  >
     <header class="bar" :class="{ detail: !branded }">
       <RouterLink v-if="branded" to="/" aria-label="SunnyTech 상품 홈"
         ><img :src="logo" alt="SunnyTech" width="165" height="34"
@@ -55,7 +64,7 @@ function back() {
         >{{ session.member ? "마이" : "로그인" }}</RouterLink
       ><span v-else-if="branded">모의투자</span>
     </header>
-    <main><RouterView :key="route.path" /></main>
+    <main><RouterView :key="pageKey" /></main>
     <nav v-if="route.name !== 'trade'" aria-label="주요 메뉴">
       <RouterLink
         v-for="tab in tabs"
@@ -185,5 +194,41 @@ nav [aria-current]::before {
 nav a:active {
   background: var(--tint);
   border-radius: var(--radius-md);
+}
+@media (min-width: 768px) {
+  .mobile.wide {
+    max-width: 960px;
+  }
+}
+@media (min-width: 1024px) {
+  .mobile.wide {
+    max-width: 1200px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .wide .bar,
+  .wide nav {
+    grid-area: 1 / 1;
+  }
+  .wide nav {
+    position: static;
+    justify-self: center;
+    width: 50%;
+    background: transparent;
+    border: none;
+    padding: env(safe-area-inset-top, 0px) 0 0;
+  }
+  .wide nav a {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    font-size: 16px;
+  }
+  .wide nav [aria-current]::before {
+    top: auto;
+    bottom: 0;
+  }
 }
 </style>

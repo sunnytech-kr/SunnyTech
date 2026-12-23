@@ -277,7 +277,7 @@
       "get": {
         "operationId": "listPlants",
         "summary": "PLT-01 발전소 목록 및 검색",
-        "description": "발행된 공개 상품의 현재 버전만 조회. 검색어는 이름 부분 일치, 지역은 정확히 일치. 예상 연 배당률은 소수 8자리 반올림. 미산출 값은 정렬 시 마지막. 위험도는 저장값 사용.",
+        "description": "발행된 공개 상품의 현재 버전만 조회. 검색어는 이름 부분 일치, 지역은 알려진 한글명과 영문 코드를 같은 값으로 비교하고 그 외에는 전체 값으로 비교. 예상 연 배당률은 소수 8자리 반올림. 미산출 값은 정렬 시 마지막. 위험도는 저장값 사용.",
         "security": [],
         "parameters": [
           {
@@ -291,6 +291,7 @@
           },
           {
             "name": "region",
+            "description": "표시 지역 필터. 서울과 SEOUL은 같은 지역이며 기존 한글·영문 데이터 모두에 일치한다.",
             "in": "query",
             "required": false,
             "schema": {
@@ -406,6 +407,7 @@
                             "type": "string"
                           },
                           "region": {
+                            "description": "표시 지역. 알려진 지역은 영문 코드로, 미등록 지역은 기존 이름으로 반환한다.",
                             "type": "string",
                             "nullable": true
                           },
@@ -428,7 +430,8 @@
                           },
                           "expectedAnnualDividendYieldPct": {
                             "type": "number",
-                            "nullable": true
+                            "nullable": true,
+                            "description": "최신 성공 평가의 조각당 예상 연간 배당금 ÷ 현재 조각 기준가 × 100. 소수점 이하 8자리로 HALF_UP 반올림하며 산출할 수 없으면 null이다."
                           },
                           "riskLevel": {
                             "type": "string",
@@ -579,6 +582,7 @@
                       "nullable": true
                     },
                     "region": {
+                      "description": "표시 지역. 알려진 지역은 영문 코드로, 미등록 지역은 기존 이름으로 반환한다.",
                       "type": "string",
                       "nullable": true
                     },
@@ -641,7 +645,7 @@
                     "expectedAnnualDividendYieldPct": {
                       "type": "number",
                       "nullable": true,
-                      "description": "현재 가격에 연결된 가치평가의 조각당 연 배당금 / 조각 가격 × 100. 소수 8자리 HALF_UP. 자료가 없으면 null."
+                      "description": "최신 성공 평가의 조각당 예상 연간 배당금 ÷ 현재 조각 기준가 × 100. 소수점 이하 8자리로 HALF_UP 반올림하며 산출할 수 없으면 null이다. 기준가가 1,000원으로 유지돼도 새 성공 평가에서 예상 연간 배당금이 50원에서 60원으로 바뀌면 수익률은 5%에서 6%로 바뀐다."
                     },
                     "status": {
                       "type": "string",
@@ -1985,6 +1989,7 @@
                           "minimum": 0
                         },
                         "dividendAmountMismatchCount": {
+                          "description": "정산 기록의 누적 지급액과 PAID 배당 합계가 다른 경우도 포함한다. PAID 내역이 없으면 합계는 0원이다.",
                           "type": "integer",
                           "format": "int64",
                           "minimum": 0
@@ -3012,6 +3017,7 @@
                     "nullable": true
                   },
                   "region": {
+                    "description": "표시 지역. 서울과 SEOUL은 SEOUL로, 경기와 GYEONGGI는 GYEONGGI로 저장한다. 미등록 지역은 자유 입력을 유지하며 전력시장 권역을 변경하지 않는다.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 80
@@ -3333,6 +3339,7 @@
                     "nullable": true
                   },
                   "region": {
+                    "description": "표시 지역. 서울과 SEOUL은 SEOUL로, 경기와 GYEONGGI는 GYEONGGI로 저장한다. 미등록 지역은 자유 입력을 유지하며 전력시장 권역을 변경하지 않는다.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 80
@@ -5391,6 +5398,7 @@
                       "nullable": true
                     },
                     "reconciliationResult": {
+                      "description": "정산 기록의 누적 지급액과 PAID 배당 합계가 다르면 FAIL이다.",
                       "type": "string",
                       "nullable": true,
                       "enum": [
@@ -6975,7 +6983,7 @@
         "operationId": "searchPlantsByText",
         "summary": "AI-03 자연어 검색",
         "security": [],
-        "description": "구조화된 조건으로 검색하고 AI 연결 장애 시 일반 검색을 시도한다.",
+        "description": "인식한 지역은 일반 목록과 같은 기준으로 검색한다. AI 연결 장애 시 일반 검색을 시도한다.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7042,6 +7050,7 @@
                       ],
                       "properties": {
                         "region": {
+                          "description": "검색에서 인식한 표시 지역 코드. 예: SEOUL.",
                           "type": "string",
                           "nullable": true
                         },
@@ -7083,6 +7092,7 @@
                             "type": "string"
                           },
                           "region": {
+                            "description": "표시 지역. 알려진 지역은 영문 코드로, 미등록 지역은 기존 이름으로 반환한다.",
                             "type": "string",
                             "nullable": true
                           },
@@ -7097,7 +7107,8 @@
                           },
                           "expectedAnnualDividendYieldPct": {
                             "type": "number",
-                            "nullable": true
+                            "nullable": true,
+                            "description": "최신 성공 평가의 조각당 예상 연간 배당금 ÷ 현재 조각 기준가 × 100. 소수점 이하 8자리로 HALF_UP 반올림하며 산출할 수 없으면 null이다."
                           },
                           "status": {
                             "type": "string"
@@ -7850,7 +7861,7 @@
             "sessionCookie": []
           }
         ],
-        "description": "관리자 전용. AI 예측 후 원자적으로 평가와 가격 이력을 저장한다. 미발행 발전소는 가격을 생성하지 않는다.",
+        "description": "관리자 전용. 새 평가는 AI 예측 후 평가와 가격 이력을 원자적으로 저장한다. 미발행 발전소는 가격을 생성하지 않는다. 한국 날짜 기준 당일 성공 평가가 있으면 재사용한다. 최초 발행 전에 평가한 상품을 같은 날 발행한 뒤 다시 조회하면 issued는 true이고 priceChanged는 false이며 previousUnitPriceKrw, newUnitPriceKrw, priceVersion은 null이다.",
         "parameters": [
           {
             "name": "plantId",
@@ -7883,6 +7894,7 @@
                     "plantId",
                     "valuationStatus",
                     "analysisStatus",
+                    "issued",
                     "priceChanged",
                     "previousUnitPriceKrw",
                     "newUnitPriceKrw",
@@ -7908,7 +7920,12 @@
                     "analysisStatus": {
                       "type": "string"
                     },
+                    "issued": {
+                      "type": "boolean",
+                      "description": "응답 시점의 상품 발행 여부. 가격 버전 유무와 독립적이다."
+                    },
                     "priceChanged": {
+                      "description": "해당 평가로 기준가격 이력이 갱신되었는지 나타낸다.",
                       "type": "boolean"
                     },
                     "previousUnitPriceKrw": {
@@ -7949,6 +7966,7 @@
                   "plantId": 1,
                   "valuationStatus": "SUCCESS",
                   "analysisStatus": "COMPLETED",
+                  "issued": true,
                   "priceChanged": true,
                   "previousUnitPriceKrw": 10000,
                   "newUnitPriceKrw": 10500,

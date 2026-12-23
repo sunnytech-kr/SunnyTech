@@ -132,6 +132,12 @@ class InternalTests(unittest.TestCase):
             {"mae": 3.5, "rmse": 12.5**0.5},
         )
 
+    def test_region_codes(self):
+        for query, code in (("서울", "SEOUL"), ("seoul", "SEOUL"), ("경기도", "GYEONGGI"), ("GYEONGGI", "GYEONGGI")):
+            result = self.post("search-conditions", {"query": query})
+            self.assertEqual(result["conditions"]["region"], code)
+        self.post("search-conditions", {"query": "자유지역"}, 422)
+
     def test_search(self):
         response = self.post(
             "search-conditions", {"query": "전남 지역에서 예상 배당률 8% 이상인 발전소"}

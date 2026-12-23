@@ -1,0 +1,122 @@
+{
+  "before": {
+    "DAILY": [
+      {
+        "requests": 2768,
+        "rps": 276.3251293518511,
+        "p95_ms": 33.59057095000001,
+        "p99_ms": 35.94842776,
+        "errors": 0,
+        "bucket_selects": 2768,
+        "generation_rows_per_request": 8760.0
+      },
+      {
+        "requests": 2752,
+        "rps": 274.81435974192595,
+        "p95_ms": 33.5262077,
+        "p99_ms": 35.31845581999999,
+        "errors": 0,
+        "bucket_selects": 2752,
+        "generation_rows_per_request": 8760.0
+      },
+      {
+        "requests": 2890,
+        "rps": 288.5539396426436,
+        "p95_ms": 31.626490499999996,
+        "p99_ms": 34.072532670000015,
+        "errors": 0,
+        "bucket_selects": 2889,
+        "generation_rows_per_request": 8760.0
+      }
+    ],
+    "MONTHLY": [
+      {
+        "requests": 2943,
+        "rps": 293.8919020868217,
+        "p95_ms": 31.232081700000002,
+        "p99_ms": 33.88049252,
+        "errors": 0,
+        "bucket_selects": 2943,
+        "generation_rows_per_request": 8760.0
+      },
+      {
+        "requests": 3092,
+        "rps": 308.5367851237813,
+        "p95_ms": 28.934127149999995,
+        "p99_ms": 31.57420039000001,
+        "errors": 0,
+        "bucket_selects": 3092,
+        "generation_rows_per_request": 8760.0
+      },
+      {
+        "requests": 3049,
+        "rps": 304.32071972790425,
+        "p95_ms": 29.57481,
+        "p99_ms": 31.80346368,
+        "errors": 0,
+        "bucket_selects": 3049,
+        "generation_rows_per_request": 8760.0
+      }
+    ]
+  },
+  "after": {
+    "DAILY": [
+      {
+        "requests": 30927,
+        "rps": 3091.8870266457425,
+        "p95_ms": 3.0856279999999994,
+        "p99_ms": 4.424434939999995,
+        "errors": 0,
+        "bucket_selects": 30923,
+        "generation_rows_per_request": 365.9763636951531
+      },
+      {
+        "requests": 30977,
+        "rps": 3097.669876089756,
+        "p95_ms": 3.0843278,
+        "p99_ms": 4.368397239999999,
+        "errors": 0,
+        "bucket_selects": 30973,
+        "generation_rows_per_request": 365.9880879362107
+      },
+      {
+        "requests": 30961,
+        "rps": 3095.392423317336,
+        "p95_ms": 3.077557,
+        "p99_ms": 4.387901400000004,
+        "errors": 0,
+        "bucket_selects": 30959,
+        "generation_rows_per_request": 365.9527470042957
+      }
+    ],
+    "MONTHLY": [
+      {
+        "requests": 43772,
+        "rps": 4377.507816719155,
+        "p95_ms": 2.10939965,
+        "p99_ms": 2.511231710000001,
+        "errors": 0,
+        "bucket_selects": 43763,
+        "generation_rows_per_request": 12.999657315178654
+      },
+      {
+        "requests": 43750,
+        "rps": 4374.26465855303,
+        "p95_ms": 2.1151666999999996,
+        "p99_ms": 2.5147709000000003,
+        "errors": 0,
+        "bucket_selects": 43746,
+        "generation_rows_per_request": 12.998445714285713
+      },
+      {
+        "requests": 43690,
+        "rps": 4368.406073694424,
+        "p95_ms": 2.12035685,
+        "p99_ms": 2.5381546300000006,
+        "errors": 0,
+        "bucket_selects": 43686,
+        "generation_rows_per_request": 12.998741130693523
+      }
+    ]
+  }
+}

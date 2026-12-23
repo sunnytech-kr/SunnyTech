@@ -8,6 +8,14 @@ import StState from "@/shared/ui/StState.vue";
 import StRow from "@/shared/ui/StRow.vue";
 import StButton from "@/shared/ui/StButton.vue";
 
+const wideScreen = window.matchMedia("(min-width: 768px)");
+const expanded = ref(wideScreen.matches);
+function syncSummary() {
+  expanded.value = wideScreen.matches;
+}
+wideScreen.addEventListener("change", syncSummary);
+onUnmounted(() => wideScreen.removeEventListener("change", syncSummary));
+
 const controller = new AbortController();
 onUnmounted(() => controller.abort());
 const account = shallowRef<Awaited<ReturnType<typeof portfolio>>>();
@@ -73,7 +81,7 @@ loadHistory();
           )
         }}</strong>
         <p>{{ kst(account.summary.valuedAt) }} 기준</p>
-        <details>
+        <details :open="expanded">
           <summary>내 포트폴리오</summary>
           <StRow
             label="총 평가 자산"
@@ -106,121 +114,127 @@ loadHistory();
           />
         </details>
       </div>
-      <h2>
-        보유 상품 <span>{{ account.holdings.length }}</span>
-      </h2>
-      <div v-if="!account.holdings.length" class="panel empty">
-        <Sun :size="36" aria-hidden="true" />
-        <h3>아직 보유한 조각이 없어요</h3>
-        <p>상품에서 발전소별 예상 수익을 살펴보세요.</p>
-        <RouterLink class="action" to="/">투자상품 둘러보기</RouterLink>
-      </div>
-      <article v-for="item in account.holdings" :key="item.plantId">
-        <div class="panel">
-          <RouterLink
-            class="title"
-            :to="{ name: 'plant', params: { plantId: item.plantId } }"
-          >
-            <span class="plant-label"
-              ><PlantPhoto thumbnail :plant-id="item.plantId" />
-              <h3>{{ item.plantName }}</h3></span
+      <div class="positions">
+        <h2>
+          보유 상품 <span>{{ account.holdings.length }}</span>
+        </h2>
+        <div v-if="!account.holdings.length" class="panel empty">
+          <Sun :size="36" aria-hidden="true" />
+          <h3>아직 보유한 조각이 없어요</h3>
+          <p>상품에서 발전소별 예상 수익을 살펴보세요.</p>
+          <RouterLink class="action" to="/">투자상품 둘러보기</RouterLink>
+        </div>
+        <article v-for="item in account.holdings" :key="item.plantId">
+          <div class="panel">
+            <RouterLink
+              class="title"
+              :to="{ name: 'plant', params: { plantId: item.plantId } }"
             >
-            <ChevronRight :size="20" aria-hidden="true" />
-          </RouterLink>
-          <p>
-            {{ shares(item.quantity) }} · 조각당
-            {{ won(item.currentUnitPriceKrw) }}
-          </p>
-          <StRow label="모의 평가액" :value="won(item.marketValueKrw)" />
-          <StRow
-            label="평가 손익"
-            :value="
-              won(item.unrealizedPnlKrw) + ' (' + percent(item.returnPct) + ')'
-            "
-          />
-          <p
-            v-if="
-              item.priceExpired ||
-              !item.priceVersion ||
-              item.currentUnitPriceKrw === null
-            "
-            class="warning"
-          >
-            {{
-              item.priceExpired
-                ? "기준가가 만료됐어요."
-                : "기준가를 확인할 수 없어요."
-            }}
-            거래 가능 여부는 상세에서 확인하세요.
-          </p>
-        </div>
-        <div
-          v-if="
-            !item.priceExpired &&
-            item.priceVersion &&
-            item.currentUnitPriceKrw !== null
-          "
-          class="buttons"
-        >
-          <RouterLink
-            v-for="side in ['BUY', 'REDEEM']"
-            :key="side"
-            class="action"
-            :to="{
-              name: 'trade',
-              params: { plantId: item.plantId },
-              query: { side },
-            }"
-            >{{ side === "BUY" ? "매수하기" : "매도하기" }}</RouterLink
-          >
-        </div>
-      </article>
-      <h2>거래 내역</h2>
-      <div class="panel">
-        <StState v-if="historyFailed" status="error" @retry="loadHistory()" />
-        <StState v-else-if="!history" status="loading" />
-        <template v-else>
-          <p v-if="!history.items.length">체결된 거래가 없어요.</p>
-          <div
-            v-for="trade in history.items"
-            :key="trade.tradeId"
-            class="trade"
-          >
-            <b>{{ trade.plantName }}</b>
-            <p>{{ kst(trade.executedAt) }}</p>
+              <span class="plant-label"
+                ><PlantPhoto thumbnail :plant-id="item.plantId" />
+                <h3>{{ item.plantName }}</h3></span
+              >
+              <ChevronRight :size="20" aria-hidden="true" />
+            </RouterLink>
+            <p>
+              {{ shares(item.quantity) }} · 조각당
+              {{ won(item.currentUnitPriceKrw) }}
+            </p>
+            <StRow label="모의 평가액" :value="won(item.marketValueKrw)" />
             <StRow
-              :label="
-                (trade.side === 'BUY' ? '매수' : '환매') +
-                ' · ' +
-                shares(trade.quantity)
+              label="평가 손익"
+              :value="
+                won(item.unrealizedPnlKrw) +
+                ' (' +
+                percent(item.returnPct) +
+                ')'
               "
-              :value="won(trade.amountKrw)"
             />
-            <StRow
-              v-if="trade.side === 'REDEEM'"
-              label="실현 손익"
-              :value="won(trade.realizedPnlKrw)"
-            />
-          </div>
-          <div v-if="page || history.hasNext" class="buttons">
-            <StButton
-              variant="secondary"
-              :disabled="!page"
-              @click="loadHistory(page - 1)"
-              >이전</StButton
+            <p
+              v-if="
+                item.priceExpired ||
+                !item.priceVersion ||
+                item.currentUnitPriceKrw === null
+              "
+              class="warning"
             >
-            <StButton
-              variant="secondary"
-              :disabled="!history.hasNext"
-              @click="loadHistory(page + 1)"
-              >다음</StButton
+              {{
+                item.priceExpired
+                  ? "기준가가 만료됐어요."
+                  : "기준가를 확인할 수 없어요."
+              }}
+              거래 가능 여부는 상세에서 확인하세요.
+            </p>
+          </div>
+          <div
+            v-if="
+              !item.priceExpired &&
+              item.priceVersion &&
+              item.currentUnitPriceKrw !== null
+            "
+            class="buttons"
+          >
+            <RouterLink
+              v-for="side in ['BUY', 'REDEEM']"
+              :key="side"
+              class="action"
+              :to="{
+                name: 'trade',
+                params: { plantId: item.plantId },
+                query: { side },
+              }"
+              >{{ side === "BUY" ? "매수하기" : "매도하기" }}</RouterLink
             >
           </div>
-        </template>
+        </article>
+        <h2>거래 내역</h2>
+        <div class="panel">
+          <StState v-if="historyFailed" status="error" @retry="loadHistory()" />
+          <StState v-else-if="!history" status="loading" />
+          <template v-else>
+            <p v-if="!history.items.length">체결된 거래가 없어요.</p>
+            <div
+              v-for="trade in history.items"
+              :key="trade.tradeId"
+              class="trade"
+            >
+              <b>{{ trade.plantName }}</b>
+              <p>{{ kst(trade.executedAt) }}</p>
+              <StRow
+                :label="
+                  (trade.side === 'BUY' ? '매수' : '환매') +
+                  ' · ' +
+                  shares(trade.quantity)
+                "
+                :value="won(trade.amountKrw)"
+              />
+              <StRow
+                v-if="trade.side === 'REDEEM'"
+                label="실현 손익"
+                :value="won(trade.realizedPnlKrw)"
+              />
+            </div>
+            <div v-if="page || history.hasNext" class="buttons">
+              <StButton
+                variant="secondary"
+                :disabled="!page"
+                @click="loadHistory(page - 1)"
+                >이전</StButton
+              >
+              <StButton
+                variant="secondary"
+                :disabled="!history.hasNext"
+                @click="loadHistory(page + 1)"
+                >다음</StButton
+              >
+            </div>
+          </template>
+        </div>
+        <p>
+          모의 기준가로 평가한 금액으로, 실제 보유 자산이나 거래 내역이
+          아닙니다.
+        </p>
       </div>
-      <p>
-        모의 기준가로 평가한 금액으로, 실제 보유 자산이나 거래 내역이 아닙니다.
-      </p>
     </template>
   </section>
 </template>
@@ -334,5 +348,23 @@ details,
 .empty svg {
   color: var(--sun);
   margin: auto;
+}
+.positions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+@media (min-width: 768px) {
+  .portfolio {
+    grid-template-columns: minmax(300px, 35%) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+  .portfolio > :first-child {
+    grid-column: 1 / -1;
+  }
+  .positions h2:first-child {
+    margin-top: 0;
+  }
 }
 </style>

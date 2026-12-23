@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -25,7 +26,8 @@ public class GenerationService {
     this.repository = repository;
   }
 
-  @Transactional(readOnly = true)
+  // Dirty markers and buckets must be read from the same committed snapshot.
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public GenerationResponse read(
       long plantId, LocalDate from, LocalDate to, GenerationGranularity granularity) {
     if (plantId <= 0) throw new BusinessException(ErrorCode.INVALID_PERIOD);

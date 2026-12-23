@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, watch, computed } from "vue";
+import { ref, watch, computed, onMounted } from "vue";
+import { useSessionStore } from "@/features/auth/session";
 import { useRoute, useRouter } from "vue-router";
 import { Search, Sparkles } from "@lucide/vue";
 import { ApiError } from "@/shared/api/client";
@@ -7,26 +8,70 @@ import StState from "@/shared/ui/StState.vue";
 import PlantPhoto from "@/shared/ui/PlantPhoto.vue";
 import HomeBalance from "@/features/portfolio/HomeBalance.vue";
 import PlantCard from "@/features/plants/PlantCard.vue";
-import { search, sorts, type Catalog } from "@/features/plants/catalog";
+import {
+  regionCode,
+  regionLabel,
+  regions,
+  search,
+  sorts,
+  type Catalog,
+} from "@/features/plants/catalog";
 
 const route = useRoute(),
   router = useRouter();
+const session = useSessionStore();
+onMounted(() => {
+  // The unfiltered home already restores the session in HomeBalance.
+  if (route.fullPath !== "/") void session.refresh().catch(() => undefined);
+});
 const keyword = ref(""),
   ai = ref(false),
   retry = ref(0);
 const result = ref<Catalog>(),
   error = ref("");
 const sort = computed(() => String(route.query.sort ?? "NAME_ASC"));
-function submit() {
+const region = computed(() =>
+  typeof route.query.region === "string"
+    ? regionCode(route.query.region.trim())
+    : "",
+);
+// The API accepts exact regional codes and free-form locations saved by admins.
+const seenRegions = ref(new Set(Object.keys(regions)));
+const regionOptions = computed(() => {
+  const options = new Set(seenRegions.value);
+  if (region.value) options.add(region.value);
+  return [...options];
+});
+const loading = computed(() => !result.value && !error.value);
+const sameSearch = computed(
+  () =>
+    keyword.value.trim() === (route.query.keyword ?? "") &&
+    ai.value === (route.query.ai === "1"),
+);
+function submit(selectedRegion = region.value) {
   const q = keyword.value.trim();
   if (ai.value && !q) return;
+  if (sameSearch.value && selectedRegion === region.value) {
+    if (loading.value) return;
+    if (!Number(route.query.page)) {
+      retry.value++;
+      return;
+    }
+  }
   router.push({
     path: "/",
     query: {
       keyword: q || undefined,
       ai: ai.value ? "1" : undefined,
+      region: ai.value ? undefined : selectedRegion || undefined,
       sort: ai.value ? undefined : route.query.sort,
     },
+  });
+}
+function correctPage(page: number) {
+  router.replace({
+    path: "/",
+    query: { ...route.query, page: page ? String(page) : undefined },
   });
 }
 function update(changes: { page?: string; sort?: string }) {
@@ -40,18 +85,32 @@ watch(
     cleanup(() => controller.abort());
     keyword.value = String(route.query.keyword ?? "").slice(0, 255);
     ai.value = route.query.ai === "1" && !!keyword.value.trim();
-    const page = Number(route.query.page);
+    const page = Number(route.query.page ?? 0);
+    if (!Number.isInteger(page) || page < 0 || page > 2_147_483_647) {
+      correctPage(0);
+      return;
+    }
     error.value = "";
     result.value = undefined;
     search(
       keyword.value,
       ai.value,
       sort.value,
-      Number.isSafeInteger(page) && page >= 0 ? page : 0,
+      page,
       controller.signal,
+      region.value,
     )
       .then((data) => {
-        if (!controller.signal.aborted) result.value = data;
+        if (controller.signal.aborted) return;
+        const lastPage = Math.max(0, data.totalPages - 1);
+        if (page > lastPage) {
+          correctPage(lastPage);
+          return;
+        }
+        for (const item of data.items) {
+          if (item.region) seenRegions.value.add(regionCode(item.region));
+        }
+        result.value = data;
       })
       .catch((e) => {
         if (controller.signal.aborted) return;
@@ -69,36 +128,49 @@ watch(
 <template>
   <section class="intro">
     <HomeBalance v-if="route.fullPath === '/'" />
-    <h1>태양광에 투자하기</h1>
-    <form role="search" @submit.prevent="submit">
-      <div class="mode">
-        <button type="button" :aria-pressed="!ai" @click="ai = false">
-          이름 검색
-        </button>
-        <button type="button" :aria-pressed="ai" @click="ai = true">
-          <Sparkles :size="15" />AI 검색
-        </button>
-      </div>
-      <div class="field">
-        <input
-          v-model="keyword"
-          aria-label="상품 검색"
-          type="search"
-          maxlength="255"
-          :required="ai"
-          :placeholder="
-            ai ? '전남에서 배당률 8% 이상' : '발전소 이름을 입력하세요'
-          "
-        />
-        <button
-          type="submit"
-          aria-label="검색하기"
-          :disabled="ai && !keyword.trim()"
-        >
-          <Search :size="20" />
-        </button>
-      </div>
-    </form>
+    <div class="search-panel">
+      <h1>태양광에 투자하기</h1>
+      <form role="search" @submit.prevent="submit()">
+        <div class="mode">
+          <button type="button" :aria-pressed="!ai" @click="ai = false">
+            이름 검색
+          </button>
+          <button type="button" :aria-pressed="ai" @click="ai = true">
+            <Sparkles :size="15" />AI 검색
+          </button>
+          <select
+            v-if="!ai"
+            aria-label="지역"
+            :value="region"
+            @change="submit(($event.target as HTMLSelectElement).value)"
+          >
+            <option value="">전체 지역</option>
+            <option v-for="value in regionOptions" :key="value" :value="value">
+              {{ regionLabel(value) }}
+            </option>
+          </select>
+        </div>
+        <div class="field">
+          <input
+            v-model="keyword"
+            aria-label="상품 검색"
+            type="search"
+            maxlength="255"
+            :required="ai"
+            :placeholder="
+              ai ? '전남에서 배당률 8% 이상' : '발전소 이름을 입력하세요'
+            "
+          />
+          <button
+            type="submit"
+            aria-label="검색하기"
+            :disabled="(ai && !keyword.trim()) || (loading && sameSearch)"
+          >
+            <Search :size="20" />
+          </button>
+        </div>
+      </form>
+    </div>
   </section>
   <section class="products" aria-label="투자상품 목록">
     <div class="heading">
@@ -144,12 +216,15 @@ watch(
         title="검색 결과가 없어요"
         description="다른 이름이나 조건으로 검색해 주세요."
       />
-      <PlantCard
-        v-for="item in result.items"
-        :key="item.plantId"
-        :item="item"
-      />
-      <div v-if="result.totalPages > 1 || result.page > 0" class="pages">
+      <div v-else class="cards">
+        <PlantCard
+          v-for="(item, index) in result.items"
+          :key="item.plantId"
+          :item="item"
+          :priority="index === 0"
+        />
+      </div>
+      <div v-if="result.totalPages > 1" class="pages">
         <button
           :disabled="!result.page"
           @click="update({ page: String(result.page - 1) })"
@@ -192,6 +267,11 @@ button,
   align-items: center;
   gap: 6px;
 }
+.mode select {
+  margin-left: auto;
+  max-width: 36%;
+  text-overflow: ellipsis;
+}
 .mode button {
   font-weight: 700;
   color: var(--muted);
@@ -206,9 +286,11 @@ button,
   min-height: 56px;
   background: var(--canvas);
   border-radius: var(--radius-sm);
-  padding-left: 12px;
+  gap: 0;
 }
 input {
+  align-self: stretch;
+  padding-left: 12px;
   width: 100%;
   min-width: 0;
   border: none;
@@ -262,5 +344,36 @@ p {
   font-size: 13px;
   line-height: 1.55;
   padding: 6px 8px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+@media (min-width: 768px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .intro:has(.balance) {
+    display: grid;
+    grid-template-columns: minmax(300px, 35%) minmax(0, 1fr);
+    align-items: center;
+    gap: 24px;
+  }
+  .intro .balance {
+    margin-bottom: 0;
+  }
+}
+@media (min-width: 1024px) {
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .intro {
+    padding-block: 32px;
+  }
+  .heading h2 {
+    font-size: 20px;
+  }
 }
 </style>

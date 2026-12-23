@@ -41,7 +41,7 @@ public class PlantListService {
     var filter =
         new PlantListMapper.Filter(
             clean(keyword, 255),
-            clean(region, 80),
+            PlantRegion.matches(clean(region, 80)),
             minimum,
             clean(riskLevel, 32),
             sortBy,
@@ -57,7 +57,7 @@ public class PlantListService {
                     new PlantListResponse.Item(
                         r.plantId(),
                         r.name(),
-                        r.region(),
+                        PlantRegion.code(r.region()),
                         r.capacityKw(),
                         r.unitPriceKrw(),
                         r.totalUnits(),

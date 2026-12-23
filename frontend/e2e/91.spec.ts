@@ -174,6 +174,7 @@ test("registration result leads to valuation, confirmed issue and trading status
         return route.fulfill({
           json: {
             plantId: 17,
+            issued: false,
             valuationStatus: "SUCCESS",
             analysisStatus: "NOT_REQUESTED",
             valuationId: 1,
@@ -409,4 +410,46 @@ test("draft conditions are prefilled and changes require a new valuation", async
   await expect(form.getByLabel("월 운영비")).toHaveCount(0);
   await expect(form.getByLabel("설비 용량")).toHaveCount(0);
   await expect(form.getByLabel("발전소명")).toBeEnabled();
+});
+
+test("issued plant stays issued on same-day valuation reuse and later price refresh", async ({
+  page,
+}) => {
+  let refresh = false;
+  await page.route("**/api/v1/admin/plants/41/valuations", (route) =>
+    route.fulfill({
+      json: {
+        plantId: 41,
+        issued: true,
+        valuationStatus: "SUCCESS",
+        estimatedPlantValueKrw: refresh ? 110000000 : 100000000,
+        discountRatePct: 8,
+        valuedAt: refresh ? "2026-12-03T10:00:00+09:00" : time,
+        priceChanged: refresh,
+        priceVersion: refresh ? "v2" : null,
+        newUnitPriceKrw: refresh ? 11000 : null,
+        previousUnitPriceKrw: refresh ? 10000 : null,
+      },
+    }),
+  );
+  await page.getByRole("button", { name: "해남 햇살발전소 관리" }).click();
+  const form = page.getByRole("form", { name: "발전소 작업" });
+  const tabs = page.locator(".tabs");
+  for (const update of [false, true]) {
+    refresh = update;
+    await tabs.getByText("DCF 평가").click();
+    await form.getByRole("button", { name: "DCF 평가" }).click();
+    await expect(page.locator(".result")).toContainText(
+      update ? "기준가 11,000원" : "발행 완료 · 기준가 변경 없음",
+    );
+    await expect(form.getByRole("button", { name: "발행 검토" })).toHaveCount(
+      0,
+    );
+    if (!update) await capture(page, "valuation-reused");
+    await tabs.getByText("정보 수정").click();
+    await expect(form.getByLabel("발전소명")).toBeVisible();
+    await expect(
+      form.locator('input[type="number"], input[type="date"]'),
+    ).toHaveCount(0);
+  }
 });

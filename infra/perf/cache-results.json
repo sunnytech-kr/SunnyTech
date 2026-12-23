@@ -1,0 +1,60 @@
+{
+  "plant": {
+    "direct": {
+      "p95_ms": 0.9965,
+      "sources": {
+        "db": 200
+      },
+      "hit_pct": 0.0,
+      "db_selects": 200
+    },
+    "cached": {
+      "p95_ms": 0.6724,
+      "sources": {
+        "miss": 1,
+        "hit": 199
+      },
+      "hit_pct": 99.5,
+      "db_selects": 1
+    },
+    "burst": {
+      "hit": 15,
+      "miss": 1
+    },
+    "invalidated": true,
+    "outage_and_recovery": true
+  },
+  "generation": {
+    "direct": {
+      "p95_ms": 7.6017,
+      "sources": {
+        "db": 200
+      },
+      "hit_pct": 0.0,
+      "db_selects": 200
+    },
+    "cached": {
+      "p95_ms": 0.733,
+      "sources": {
+        "miss": 1,
+        "hit": 199
+      },
+      "hit_pct": 99.5,
+      "db_selects": 1
+    },
+    "burst": {
+      "hit": 15,
+      "miss": 1
+    },
+    "invalidated": true,
+    "outage_and_recovery": true
+  },
+  "ledger_mismatches": [
+    [
+      0
+    ],
+    [
+      0
+    ]
+  ]
+}

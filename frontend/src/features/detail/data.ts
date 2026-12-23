@@ -101,6 +101,22 @@ export function useDetail<T extends object>(
   return reactive({ value, error, retry: () => revision.value++ });
 }
 
+export function useForecast(id: string | null) {
+  return useDetail<Forecast>(
+    () => (id ? `/plants/${id}/analysis?horizonMonths=12&units=1` : null),
+    (v) => typeof v.analysisStatus === "string",
+  );
+}
+
+export function usePriceHistory(id: string | null) {
+  return useSeries<Price>(() => {
+    if (!id) return null;
+    const today = todayKst();
+    const from = shift(today.slice(0, 7) + "-01", 0, -11);
+    return `/plants/${id}/prices?from=${from}&to=${shift(today, 1)}`;
+  });
+}
+
 export function useSeries<T>(url: () => `/${string}` | null) {
   return useDetail<{ items: T[] }>(url, (data) => Array.isArray(data.items));
 }

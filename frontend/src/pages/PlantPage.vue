@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { regionLabel } from "@/features/plants/catalog";
 import PlantPhoto from "@/shared/ui/PlantPhoto.vue";
 import { computed, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -9,7 +10,13 @@ import StState from "@/shared/ui/StState.vue";
 import AnalysisPanel from "@/features/detail/AnalysisPanel.vue";
 import GenerationPanel from "@/features/detail/GenerationPanel.vue";
 import HistoryPanel from "@/features/detail/HistoryPanel.vue";
-import { type Plant, tradingLabel, useDetail } from "@/features/detail/data";
+import {
+  type Plant,
+  tradingLabel,
+  useDetail,
+  useForecast,
+  usePriceHistory,
+} from "@/features/detail/data";
 
 const route = useRoute();
 const router = useRouter();
@@ -19,12 +26,14 @@ const detail = useDetail<Plant>(
   (p) => String(p.plantId) === id && typeof p.name === "string",
 );
 const plant = computed(() => detail.value);
-const regions: Record<string, string> = {
-  MAINLAND: "육지",
-  JEJU: "제주",
-  LAND: "육지",
-  JEONNAM: "전남",
-};
+const panelId = route.name === "generation" ? null : id;
+const analysis = useForecast(panelId);
+const prices = usePriceHistory(panelId);
+function refresh() {
+  detail.retry();
+  analysis.retry();
+  prices.retry();
+}
 const expired = ref(false);
 let timer: ReturnType<typeof setTimeout>;
 function updateExpiry() {
@@ -64,7 +73,7 @@ function trade(side: "BUY" | "REDEEM") {
           ? '발전소를 찾을 수 없어요'
           : '발전소를 불러오지 못했어요'
       "
-      @retry="detail.retry"
+      @retry="refresh"
     />
     <StState v-else-if="!plant" status="loading" />
     <template v-else>
@@ -72,11 +81,7 @@ function trade(side: "BUY" | "REDEEM") {
         <PlantPhoto v-if="route.name === 'plant'" :plant-id="plant.plantId" />
         <h1>{{ plant.name }}</h1>
         <p>
-          {{
-            plant.region
-              ? (regions[plant.region] ?? plant.region)
-              : "지역 미등록"
-          }}
+          {{ plant.region ? regionLabel(plant.region) : "지역 미등록" }}
           · {{ plant.capacityKw }} kW · 기준가
           {{ won(plant.unitPriceKrw) }}
         </p>
@@ -90,13 +95,17 @@ function trade(side: "BUY" | "REDEEM") {
         >
       </template>
       <template v-else>
-        <AnalysisPanel :plant="plant" :expanded="route.name === 'analysis'" />
+        <AnalysisPanel
+          :analysis="analysis"
+          :plant="plant"
+          :expanded="route.name === 'analysis'"
+        />
         <RouterLink
           class="link"
           :to="{ name: 'simulation', params: { plantId: id } }"
           >투자 수익 시뮬레이션 →</RouterLink
         >
-        <HistoryPanel :plant="plant" />
+        <HistoryPanel :prices="prices" :plant="plant" />
         <aside>
           <div class="state">
             <StBadge :tone="allowed('BUY') ? 'positive' : 'warning'">{{
@@ -110,7 +119,7 @@ function trade(side: "BUY" | "REDEEM") {
             }}</StBadge>
             <button
               v-if="!allowed('BUY') || !allowed('REDEEM')"
-              @click="detail.retry"
+              @click="refresh"
             >
               가격 새로고침
             </button>
@@ -188,5 +197,20 @@ aside {
   display: grid;
   grid-template-columns: 1fr 2fr;
   gap: 8px;
+}
+@media (max-height: 600px) {
+  aside {
+    padding-block: 0 4px;
+  }
+  .state {
+    min-height: 28px;
+  }
+  .actions button {
+    min-height: 44px;
+    padding-block: 8px;
+  }
+  .page :deep(section button) {
+    scroll-margin-bottom: calc(var(--tab-height) + 100px);
+  }
 }
 </style>

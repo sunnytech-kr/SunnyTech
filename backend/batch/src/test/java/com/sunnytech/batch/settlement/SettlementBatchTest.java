@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mybatis.spring.SqlSessionFactoryBean;
 import org.springframework.batch.core.launch.support.TaskExecutorJobLauncher;
 import org.springframework.batch.core.repository.support.JobRepositoryFactoryBean;
@@ -27,6 +29,8 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
 class SettlementBatchTest {
+  private int parallelism = 1;
+
   private record Fixture(JdbcTemplate jdbc, SettlementWorker worker, ApplicationRunner runner) {}
 
   private Fixture fixture() throws Exception {
@@ -38,6 +42,10 @@ class SettlementBatchTest {
   }
 
   private Fixture fixture(int batchSize, int chunkSize) throws Exception {
+    return fixture(batchSize, chunkSize, "single");
+  }
+
+  private Fixture fixture(int batchSize, int chunkSize, String mode) throws Exception {
     var db =
         new DriverManagerDataSource(
             "jdbc:h2:mem:" + UUID.randomUUID() + ";MODE=MySQL;DB_CLOSE_DELAY=-1", "sa", "");
@@ -57,11 +65,73 @@ class SettlementBatchTest {
     var launcher = new TaskExecutorJobLauncher();
     launcher.setJobRepository(jobs);
     launcher.afterPropertiesSet();
-    var worker = new SettlementWorker(jdbc, manager, batchSize, chunkSize);
+    var worker = new SettlementWorker(jdbc, manager, batchSize, chunkSize, mode);
     var configuration = new SettlementJobConfiguration();
     var job = configuration.monthlySettlementJob(jobs, manager, worker);
-    var runner = configuration.settlementQueueRunner(launcher, job, worker);
+    var runner = configuration.settlementQueueRunner(launcher, job, worker, db, parallelism, false);
     return new Fixture(jdbc, worker, runner);
+  }
+
+  @Test
+  void parallelDispatchOverlapsPlantsButPreservesQueueOrderWithinPlant() {
+    var first = new SettlementWorker.Run(1, 1, 10, java.time.LocalDate.of(2026, 10, 1));
+    var second = new SettlementWorker.Run(2, 2, 10, java.time.LocalDate.of(2026, 11, 1));
+    var other = new SettlementWorker.Run(3, 3, 20, java.time.LocalDate.of(2026, 10, 1));
+    var ready = new java.util.concurrent.CountDownLatch(2);
+    var events = new java.util.concurrent.CopyOnWriteArrayList<Long>();
+    SettlementJobConfiguration.dispatch(
+        List.of(first, second, other),
+        2,
+        run -> {
+          if (run != second) {
+            ready.countDown();
+            try {
+              assertTrue(ready.await(5, java.util.concurrent.TimeUnit.SECONDS));
+            } catch (InterruptedException exception) {
+              Thread.currentThread().interrupt();
+              throw new AssertionError(exception);
+            }
+          }
+          events.add(run.id());
+        });
+    assertEquals(3, events.size());
+    assertTrue(events.indexOf(1L) < events.indexOf(2L));
+  }
+
+  @Test
+  void parallelFailurePreservesOtherPlantAndSharedRecipientOnRetry() throws Exception {
+    parallelism = 2;
+    var fixture = fixture(100, 1);
+    var jdbc = fixture.jdbc;
+    jdbc.update(
+        "INSERT INTO plant SELECT 2, market_region,rec_weight,monthly_cost_krw,3,issued_at FROM plant WHERE id=1");
+    jdbc.update(
+        "INSERT INTO settlement(id,plant_id,settlement_month,period_start_at,period_end_at,cutoff_trade_seq,status) SELECT 2,2,settlement_month,period_start_at,period_end_at,1,status FROM settlement WHERE id=1");
+    jdbc.update(
+        "INSERT INTO operation_log(id,settlement_id,operation_type,status,active_range_key) VALUES(2,2,'SETTLEMENT_RUN','QUEUED','SETTLEMENT:2')");
+    jdbc.update(
+        "INSERT INTO account(id,plant_id,kind,balance_krw) VALUES (5,2,'TRADING',0),(6,2,'BUSINESS',0)");
+    jdbc.update("INSERT INTO trade VALUES(3,2,1,'2026-11-30 14:00:00',3,'BUY',1)");
+    jdbc.update(
+        "INSERT INTO ledger_event(id,kind,issued_plant_id,trade_id) VALUES(13,'ISSUE',2,NULL),(14,'BUY',NULL,3)");
+    jdbc.update("INSERT INTO unit_entry VALUES(6,13,2,5,3),(7,14,2,5,-1),(8,14,2,3,1)");
+    jdbc.update(
+        "INSERT INTO generation_hourly SELECT 2,hour_at,generation_kwh,import_log_id,data_status FROM generation_hourly WHERE plant_id=1");
+    jdbc.update("ALTER TABLE cash_entry ADD CONSTRAINT block_second CHECK(account_id<>4)");
+    var args = new DefaultApplicationArguments();
+    fixture.runner.run(args);
+    assertEquals("PARTIAL_FAILED", status(jdbc, 1));
+    assertEquals("COMPLETED", status(jdbc, 2));
+    assertEquals(200L, balance(jdbc, 3));
+    jdbc.update("ALTER TABLE cash_entry DROP CONSTRAINT block_second");
+    jdbc.update(
+        "INSERT INTO operation_log(id,settlement_id,operation_type,status,active_range_key) VALUES(3,1,'SETTLEMENT_RUN','QUEUED','SETTLEMENT:1')");
+    fixture.runner.run(args);
+    assertEquals("COMPLETED", status(jdbc, 3));
+    assertEquals(200L, balance(jdbc, 3));
+    assertEquals(100L, balance(jdbc, 4));
+    assertEquals(3L, count(jdbc, "SELECT COUNT(*) FROM ledger_event WHERE kind='DIVIDEND'"));
+    assertEquals(300L, count(jdbc, "SELECT SUM(paid_total_krw) FROM settlement"));
   }
 
   @Test
@@ -70,8 +140,8 @@ class SettlementBatchTest {
     assertThrows(IllegalArgumentException.class, () -> fixture(1, 11));
   }
 
-  private Fixture twentyOneRecipients(int chunkSize) throws Exception {
-    var fixture = fixture(SettlementWorker.DEFAULT_BATCH_SIZE, chunkSize);
+  private Fixture twentyOneRecipients(int chunkSize, String mode) throws Exception {
+    var fixture = fixture(SettlementWorker.DEFAULT_BATCH_SIZE, chunkSize, mode);
     var jdbc = fixture.jdbc;
     // Two existing one-unit buyers, 19 more buying 3 through 21 units, one platform unit.
     jdbc.update("UPDATE plant SET total_issued_units=231");
@@ -98,23 +168,26 @@ class SettlementBatchTest {
     return fixture;
   }
 
-  @Test
-  void failedChunkRollsBackAndRestartMatchesSingleAndChunkedPayments() throws Exception {
+  @ParameterizedTest
+  @ValueSource(strings = {"single", "accounts", "cash", "bulk"})
+  void failedChunkRollsBackAndRestartMatchesSingleAndChunkedPayments(String mode) throws Exception {
     var args = new DefaultApplicationArguments();
-    var single = twentyOneRecipients(1);
+    var single = twentyOneRecipients(1, "single");
     single.runner.run(args);
     assertEquals("COMPLETED", status(single.jdbc, 1));
-    var chunked = twentyOneRecipients(10);
+    var chunked = twentyOneRecipients(10, mode);
     chunked.runner.run(args);
     assertEquivalentPayments(single.jdbc, chunked.jdbc, 1);
 
-    var interrupted = twentyOneRecipients(10);
+    var interrupted = twentyOneRecipients(10, mode);
     var jdbc = interrupted.jdbc;
     jdbc.update("ALTER TABLE cash_entry ADD CONSTRAINT fail_fifteenth CHECK (account_id<>17)");
     interrupted.runner.run(args);
     assertEquals("PARTIAL_FAILED", status(jdbc, 1));
+    // A multi-row statement cannot reliably identify which recipient caused a failure.
+    boolean individual = mode.equals("single") || mode.equals("accounts");
     for (int user = 3; user <= 23; user++) {
-      String expected = user <= 12 ? "PAID" : user == 17 ? "FAILED" : "PENDING";
+      String expected = user <= 12 ? "PAID" : individual && user == 17 ? "FAILED" : "PENDING";
       assertEquals(
           expected,
           jdbc.queryForObject(
@@ -122,7 +195,7 @@ class SettlementBatchTest {
       assertEquals(user <= 12 ? balance(single.jdbc, user) : 0L, balance(jdbc, user));
     }
     assertEquals(
-        List.of(17L),
+        individual ? List.of(17L) : List.of(),
         jdbc.queryForList(
             "SELECT account_id FROM dividend WHERE failure_code='DIVIDEND_PAYMENT_FAILED'",
             Long.class));
@@ -139,6 +212,8 @@ class SettlementBatchTest {
     interrupted.runner.run(args);
     assertEquals(1L, count(jdbc, "SELECT COUNT(*) FROM BATCH_JOB_INSTANCE"));
     assertEquals(2L, count(jdbc, "SELECT COUNT(*) FROM BATCH_JOB_EXECUTION"));
+    assertEquivalentPayments(single.jdbc, jdbc, 2);
+    interrupted.worker.pay(1);
     assertEquivalentPayments(single.jdbc, jdbc, 2);
   }
 
@@ -161,7 +236,7 @@ class SettlementBatchTest {
         SELECT e.kind,d.account_id AS recipient,c.account_id,c.delta_krw,c.balance_after_krw
         FROM cash_entry c JOIN ledger_event e ON c.event_id=e.id
         LEFT JOIN dividend d ON d.id=e.dividend_id
-        ORDER BY e.kind,d.account_id,c.account_id
+        ORDER BY c.id
         """)) {
       assertEquals(single.queryForList(sql), actual.queryForList(sql));
     }
@@ -208,9 +283,35 @@ class SettlementBatchTest {
     }
   }
 
-  @Test
-  void zeroGenerationLeavesNoPayoutOrPaidTotal() throws Exception {
-    var fixture = fixture();
+  @ParameterizedTest
+  @ValueSource(strings = {"single", "accounts", "cash", "bulk"})
+  void orderedEntriesWhenBusinessAccountIdFallsBetweenRecipients(String mode) throws Exception {
+    var fixture = fixture(SettlementWorker.DEFAULT_BATCH_SIZE, 10, mode);
+    var jdbc = fixture.jdbc;
+    // Trade order is 5 then 3. Pay in ascending recipient order with business account 4.
+    jdbc.update("UPDATE account SET id=5 WHERE id=4");
+    jdbc.update("UPDATE account SET id=4 WHERE id=2");
+    jdbc.update("UPDATE trade SET account_id=CASE id WHEN 1 THEN 5 ELSE 3 END");
+    jdbc.update(
+        "UPDATE unit_entry SET account_id=CASE event_id WHEN 11 THEN 5 ELSE 3 END WHERE account_id IN (3,4)");
+    jdbc.update("UPDATE account SET balance_krw=id*10");
+    fixture.runner.run(new DefaultApplicationArguments());
+    assertEquals("COMPLETED", status(jdbc, 1));
+    assertEquals(
+        List.of(4L, 4L, 3L, 4L, 5L),
+        jdbc.queryForList("SELECT account_id FROM cash_entry ORDER BY id", Long.class));
+    assertEquals(
+        List.of(340L, 240L, 130L, 140L, 150L),
+        jdbc.queryForList("SELECT balance_after_krw FROM cash_entry ORDER BY id", Long.class));
+    assertEquals(
+        List.of(130L, 140L, 150L),
+        jdbc.queryForList("SELECT balance_krw FROM account WHERE id>=3 ORDER BY id", Long.class));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"single", "accounts", "cash", "bulk"})
+  void zeroGenerationLeavesNoPayoutOrPaidTotal(String mode) throws Exception {
+    var fixture = fixture(SettlementWorker.DEFAULT_BATCH_SIZE, 10, mode);
     var jdbc = fixture.jdbc;
     jdbc.update("UPDATE generation_hourly SET generation_kwh=0");
     fixture.runner.run(new DefaultApplicationArguments());
@@ -256,9 +357,10 @@ class SettlementBatchTest {
     assertEquals(3L, count(jdbc, "SELECT COUNT(*) FROM cash_entry"));
   }
 
-  @Test
-  void paidTotalWriteFailureRollsBackBothRecipients() throws Exception {
-    var fixture = fixture(SettlementWorker.DEFAULT_BATCH_SIZE, 10);
+  @ParameterizedTest
+  @ValueSource(strings = {"single", "accounts", "cash", "bulk"})
+  void paidTotalWriteFailureRollsBackBothRecipients(String mode) throws Exception {
+    var fixture = fixture(SettlementWorker.DEFAULT_BATCH_SIZE, 10, mode);
     var jdbc = fixture.jdbc;
     jdbc.update("ALTER TABLE settlement ADD CONSTRAINT block_total CHECK (paid_total_krw=0)");
     fixture.runner.run(new DefaultApplicationArguments());

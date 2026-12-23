@@ -5,13 +5,22 @@ import { Counter, Trend } from 'k6/metrics';
 const api = 'http://api:8080/api/v1';
 const run = __ENV.RUN_ID;
 const members = 16;
+const contention = __ENV.CONTENTION;
+if (contention && !['hot', 'spread'].includes(contention)) {
+  throw new Error('Unknown contention scenario');
+}
 if (!__ENV.PERF_MEMBER_PASSWORD || !/^[\w-]{1,80}$/.test(run || '')) {
   throw new Error('Set PERF_MEMBER_PASSWORD and a unique RUN_ID');
 }
 
 export const options = {
   scenarios: {
-    trade: {
+    trade: contention ? {
+      executor: 'per-vu-iterations',
+      vus: members,
+      iterations: Number(__ENV.PAIRS_PER_VU),
+      maxDuration: '3m',
+    } : {
       executor: 'constant-arrival-rate',
       rate: Number(__ENV.RATE || 40),
       timeUnit: '1s',
@@ -45,7 +54,7 @@ export function setup() {
     const sid = jar.cookiesForURL(api).JSESSIONID?.[0];
     if (!sid || !token || sessions.some(s => s.sid === sid)) throw new Error('Invalid session');
     // seed 140, four plants, one seeded trade per member.
-    sessions.push({ token, sid, plantId: 1 + (id - 1) % 4 });
+    sessions.push({ token, sid, plantId: contention === 'hot' ? 1 : 1 + (id - 1) % 4 });
   }
   console.log('READY');
   return sessions;
@@ -82,7 +91,7 @@ function trade(session, side, iteration) {
 export default function (sessions) {
   clock.add(Date.now());
   const iteration = exec.scenario.iterationInTest;
-  const session = sessions[iteration % members];
+  const session = sessions[contention ? exec.vu.idInTest - 1 : iteration % members];
   // A dividend may arrive between these orders. Check net balances in MySQL.
   if (trade(session, 'BUY', iteration)) trade(session, 'REDEEM', iteration);
   clock.add(Date.now());

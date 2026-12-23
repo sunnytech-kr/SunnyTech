@@ -2,6 +2,7 @@ name: sunnytech-perf
 services:
   mysql:
     image: mysql:8.4
+    command: ["--log-bin-trust-function-creators=1"]
     environment:
       MYSQL_DATABASE: sunnytech_perf
       MYSQL_USER: perf

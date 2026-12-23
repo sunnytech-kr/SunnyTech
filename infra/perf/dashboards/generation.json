@@ -1,0 +1,124 @@
+{
+  "uid": "sunnytech-generation",
+  "title": "SunnyTech 발전량 사전 집계",
+  "schemaVersion": 39,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "재집계 대기 월 수",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "perf"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(generation_rollup_pending)",
+          "legendFormat": "공유 대기열"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "월별 재집계 평균 처리 시간",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "perf"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (outcome) (rate(generation_rollup_refresh_seconds_sum[1m])) / sum by (outcome) (rate(generation_rollup_refresh_seconds_count[1m]))",
+          "legendFormat": "{{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "재집계 성공·실패 처리율",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "perf"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (outcome) (rate(generation_rollup_refresh_seconds_count[1m]))",
+          "legendFormat": "{{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "일별·월별 원본 조회 비율 (전체 raw / 일부 mixed)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "perf"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (granularity, source) (rate(generation_rollup_reads_total{source=~\"raw|mixed\"}[1m])) / on(granularity) group_left sum by (granularity) (rate(generation_rollup_reads_total[1m]))",
+          "legendFormat": "{{granularity}} · {{source}}"
+        }
+      ]
+    }
+  ]
+}

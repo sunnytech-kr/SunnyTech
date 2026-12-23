@@ -9,6 +9,7 @@ public record ValuationResponse(
     long plantId,
     String valuationStatus,
     String analysisStatus,
+    boolean issued,
     boolean priceChanged,
     Long previousUnitPriceKrw,
     Long newUnitPriceKrw,

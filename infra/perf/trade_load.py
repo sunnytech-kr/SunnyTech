@@ -8,7 +8,7 @@ from functools import partial
 from pathlib import Path
 from statistics import median
 
-from payment import experiment
+from payment import experiment, run_batch
 from seed import HERE, compose
 
 
@@ -20,7 +20,7 @@ def k6(project, rate, seconds):
             "k6", "run", "--quiet", "/scripts/concurrent.js"]
 
 
-def workload(project, size, docker, sql, metrics, *, pilot):
+def workload(project, size, docker, sql, metrics, *, pilot, batch=run_batch):
     command = k6(project, 40, 30) if pilot else k6(project, 25, 45)
     warm = 0
     if not pilot:
@@ -35,10 +35,7 @@ def workload(project, size, docker, sql, metrics, *, pilot):
         else:
             raise RuntimeError("k6 setup failed")
         if size:
-            docker("run", "--rm", "--no-deps", "-T", "-v",
-                   "../../backend/batch/build/libs/batch.jar:/app/batch.jar:ro",
-                   "api", "java", "-jar", "/app/batch.jar", "--settlement.run.enabled=true",
-                   f"--settlement.payment.chunk-size={size}")
+            batch(docker, size)
         out, err = proc.communicate(timeout=90)
         if proc.returncode not in (0, 99):
             raise RuntimeError(err[-500:])

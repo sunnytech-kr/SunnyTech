@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.sunnytech.api.member.dto.MemberLoginResult;
 import org.junit.jupiter.api.Test;
+import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -36,6 +37,7 @@ class SettlementRunStatusIntegrationTest {
 
   @Autowired private JdbcTemplate db;
   @Autowired private MockMvc mvc;
+  @Autowired private SqlSessionTemplate mybatis;
 
   @Test
   void oldRunKeepsItsOwnStatusWhilePaymentProgressIsCumulative() throws Exception {
@@ -48,6 +50,7 @@ class SettlementRunStatusIntegrationTest {
                (41,1,'SETTLEMENT_RUN','COMPLETED',NULL,
                 TIMESTAMP '2026-12-02 01:05:00', TIMESTAMP '2026-12-02 01:05:05')
         """);
+    db.update("UPDATE settlement SET paid_total_krw=600");
     seedDividend(1, 400, 400, 100, "PAID");
     seedDividend(2, 200, 200, 80, "PAID");
     seedDividend(3, 0, 0, 20, "SKIPPED");
@@ -114,6 +117,58 @@ class SettlementRunStatusIntegrationTest {
         .andExpect(jsonPath("$.settlementDurationSeconds").value(nullValue()))
         .andExpect(jsonPath("$.startedAt").value(nullValue()))
         .andExpect(jsonPath("$.reconciliationResult").value(nullValue()));
+  }
+
+  @Test
+  void treatsMissingDividendsAsZero() throws Exception {
+    seedSettlement("NO_DIVIDEND", true);
+    db.update("UPDATE settlement SET platform_amount_krw=899,platform_unit_seconds=7200");
+    db.update(
+        "INSERT INTO operation_log(id,settlement_id,operation_type,status) VALUES(1,1,'SETTLEMENT_RUN','COMPLETED')");
+    checkTotals(0, 0, "PASS");
+    db.update("UPDATE settlement SET paid_total_krw=1");
+    checkTotals(0, 1, "FAIL");
+  }
+
+  @Test
+  void comparesPaidTotalAcrossPartialPaymentRestartAndCompletion() throws Exception {
+    seedSettlement("PROCESSING", true);
+    db.update(
+        "INSERT INTO operation_log(id,settlement_id,operation_type,status) VALUES(1,1,'SETTLEMENT_RUN','PROCESSING')");
+    seedDividend(1, 400, 400, 100, "PAID");
+    seedDividend(2, 200, 0, 100, "PENDING");
+    db.update("UPDATE dividend SET paid_at=CURRENT_TIMESTAMP WHERE status='PAID'");
+    db.update("UPDATE settlement SET paid_total_krw=400");
+    checkTotals(400, 0, null);
+    db.update("UPDATE settlement SET paid_total_krw=401");
+    checkTotals(400, 1, "FAIL");
+
+    db.update("UPDATE operation_log SET status='PARTIAL_FAILED'");
+    db.update(
+        "INSERT INTO operation_log(id,settlement_id,operation_type,status) VALUES(2,1,'SETTLEMENT_RUN','COMPLETED')");
+    db.update(
+        "UPDATE dividend SET status='PAID',paid_at=CURRENT_TIMESTAMP,paid_amount_krw=scheduled_amount_krw");
+    db.update("UPDATE settlement SET status='COMPLETED',paid_total_krw=600");
+    checkTotals(600, 0, "PASS");
+    db.update("UPDATE settlement SET paid_total_krw=599");
+    checkTotals(600, 1, "FAIL");
+    mvc.perform(get(PATH, 2).session(session("ADMIN")))
+        .andExpect(jsonPath("$.reconciliationResult").value("FAIL"));
+  }
+
+  private void checkTotals(long paid, int mismatches, String result) throws Exception {
+    mybatis.clearCache();
+    mvc.perform(
+            get("/api/v1/admin/reconciliation")
+                .session(session("ADMIN"))
+                .param("plantId", "1")
+                .param("settlementMonth", "2026-11"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.checks.dividendAmountMismatchCount").value(mismatches));
+    mvc.perform(get(PATH, 1).session(session("ADMIN")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalPaidAmountKrw").value(paid))
+        .andExpect(jsonPath("$.reconciliationResult").value(result));
   }
 
   @Test

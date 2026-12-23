@@ -29,9 +29,11 @@ export async function search(
   sort: string,
   page: number,
   signal: AbortSignal,
+  region = "",
 ) {
   const params = new URLSearchParams({ page: String(page), size: "20" });
   if (keyword) params.set("keyword", keyword);
+  if (!ai && region) params.set("region", region);
   if (Object.hasOwn(sorts, sort)) {
     const split = sort.lastIndexOf("_");
     params.set("sortBy", sort.slice(0, split));
@@ -53,18 +55,33 @@ export async function search(
     throw new Error("상품 정보를 확인할 수 없어요.");
   return data as Catalog;
 }
+export const regions: Record<string, string> = {
+  JEONNAM: "전남",
+  JEJU: "제주",
+  SEOUL: "서울",
+  BUSAN: "부산",
+  DAEGU: "대구",
+  INCHEON: "인천",
+  GWANGJU: "광주",
+  DAEJEON: "대전",
+  ULSAN: "울산",
+  SEJONG: "세종",
+  JEONBUK: "전북",
+  GYEONGBUK: "경북",
+  GYEONGNAM: "경남",
+  CHUNGNAM: "충남",
+  CHUNGBUK: "충북",
+  GYEONGGI: "경기",
+  GANGWON: "강원",
+};
+const codes = new Map(
+  Object.entries(regions).map(([code, label]) => [label, code]),
+);
+export function regionCode(region: string) {
+  const code = region.toUpperCase();
+  return Object.hasOwn(regions, code) ? code : (codes.get(region) ?? region);
+}
 export function regionLabel(region: string) {
-  const map: Record<string, string> = {
-    JEONNAM: "전남",
-    JEJU: "제주",
-    MAINLAND: "육지",
-    JEONBUK: "전북",
-    GYEONGBUK: "경북",
-    GYEONGNAM: "경남",
-    CHUNGNAM: "충남",
-    CHUNGBUK: "충북",
-    GYEONGGI: "경기",
-    GANGWON: "강원",
-  };
-  return map[region] ?? region;
+  if (region === "LAND" || region === "MAINLAND") return "육지";
+  return Object.hasOwn(regions, region) ? regions[region] : region;
 }
