@@ -63,7 +63,7 @@ for (const width of [360, 390]) {
     await page.getByRole("button", { name: "6개월" }).click();
     await page.getByLabel("가정 매도가", { exact: false }).fill("10500");
     await page.getByLabel("투자 금액", { exact: false }).fill("1000000");
-    await expect(page.getByText("9.8%")).toBeVisible();
+    await expect(page.getByText("9.80%")).toBeVisible();
     await snap("amount");
   });
 }

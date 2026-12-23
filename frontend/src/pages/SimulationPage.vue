@@ -3,7 +3,7 @@ import PlantPhoto from "@/shared/ui/PlantPhoto.vue";
 import { computed, ref, watch, onMounted, onUnmounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api, ApiError } from "@/shared/api/client";
-import { won, shares, percent, kst } from "@/shared/format";
+import { won, shares, returnRate, kst } from "@/shared/format";
 import StField from "@/shared/ui/StField.vue";
 import StRow from "@/shared/ui/StRow.vue";
 import StButton from "@/shared/ui/StButton.vue";
@@ -239,7 +239,7 @@ function trade() {
           />
           <StRow
             label="보유 기간 수익률"
-            :value="percent(result.estimatedReturnPct)"
+            :value="returnRate(result.estimatedReturnPct)"
           />
         </div>
         <small

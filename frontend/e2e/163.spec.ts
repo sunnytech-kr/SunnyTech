@@ -58,7 +58,7 @@ for (const width of [320, 360, 390, 768, 1440]) {
       .click();
     const sell = page.getByRole("link", { name: "매도하기" });
     await expect(sell).toBeVisible();
-    await expect(page.getByText("-400원 (-2%)")).toBeVisible();
+    await expect(page.getByText("-400원 (-2.00%)")).toBeVisible();
     await capture("portfolio");
     const summary = await page.locator(".overview").boundingBox();
     const holdings = await page.locator(".positions").boundingBox();

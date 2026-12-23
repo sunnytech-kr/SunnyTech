@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { energy, kst, percent, won } from "@/shared/format";
+import {
+  energy,
+  kst,
+  percent,
+  formatReturnExplanation,
+  returnRate,
+  won,
+} from "@/shared/format";
 import StState from "@/shared/ui/StState.vue";
 import StBadge from "@/shared/ui/StBadge.vue";
 import StRow from "@/shared/ui/StRow.vue";
@@ -43,7 +50,7 @@ const risk = { LOW: "낮음", MEDIUM: "보통", HIGH: "높음" };
       <p>산출 {{ kst(analysis.value.asOf) }}</p>
       <h3>향후 {{ analysis.value.horizonMonths }}개월 예상 배당수익률</h3>
       <strong>{{
-        percent(analysis.value.expectedAnnualDividendYieldPct)
+        returnRate(analysis.value.expectedAnnualDividendYieldPct)
       }}</strong>
       <p>
         조각당 예상 배당 {{ won(analysis.value.estimatedDividendKrw) }} · 기준가
@@ -53,7 +60,14 @@ const risk = { LOW: "낮음", MEDIUM: "보통", HIGH: "높음" };
         <b v-if="analysis.value.analysisStatus === 'FALLBACK'"
           >기본 설명 · AI 설명을 대신해 제공해요</b
         >
-        <p>{{ analysis.value.explanation }}</p>
+        <p>
+          {{
+            formatReturnExplanation(
+              analysis.value.explanation,
+              analysis.value.expectedAnnualDividendYieldPct,
+            )
+          }}
+        </p>
         <p>기준가 변동에 따른 매매 손익은 별도예요.</p>
       </div>
       <template v-if="expanded">

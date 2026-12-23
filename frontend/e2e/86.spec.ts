@@ -112,7 +112,7 @@ for (const width of [320, 360, 390]) {
     await expect
       .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
       .toBeGreaterThan(0);
-    await expect(page.getByText("9.8%", { exact: true })).toBeVisible();
+    await expect(page.getByText("9.80%", { exact: true })).toBeVisible();
     await expect(page.locator("main li")).toHaveCount(4);
     const buy = page.getByRole("button", { name: "조각 매수하기" });
     const sell = page.getByRole("button", { name: "매도하기" });

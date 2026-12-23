@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { won, percent } from "@/shared/format";
+import { won, returnRate } from "@/shared/format";
 const props = defineProps<{ value: number | null; rate?: boolean }>();
 const display = computed(() => {
-  const format = props.rate ? percent : won;
+  const format = props.rate ? returnRate : won;
   const text = format(props.value);
   const zero = format(0);
   if (text === zero || text === "-" + zero) return { text: zero };

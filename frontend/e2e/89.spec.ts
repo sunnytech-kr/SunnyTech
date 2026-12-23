@@ -45,7 +45,7 @@ for (const width of [320, 360, 390]) {
         }),
       );
       await page.goto("/portfolio");
-      await expect(page.getByText("-400원 (-2%)")).toBeVisible();
+      await expect(page.getByText("-400원 (-2.00%)")).toBeVisible();
       const blue = "rgb(22, 86, 189)";
       const red = "rgb(189, 37, 48)";
       await expect(page.getByText("+500원", { exact: true })).toHaveCSS(
@@ -62,7 +62,7 @@ for (const width of [320, 360, 390]) {
       );
       await page.locator("summary").click();
       const summary = page.locator("details .pnl");
-      await expect(summary).toHaveText(["-400원", "0원", "+800원", "+0.008%"]);
+      await expect(summary).toHaveText(["-400원", "0원", "+800원", "+0.01%"]);
       await expect(summary.nth(0)).toHaveCSS("color", blue);
       await expect(summary.nth(1)).toHaveCSS(
         "color",

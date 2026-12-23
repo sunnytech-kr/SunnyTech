@@ -92,7 +92,7 @@ for (const width of [360, 390]) {
       "false",
     );
     await expect(balance).toBeVisible();
-    await expect(page.getByText("0%", { exact: true })).toBeVisible();
+    await expect(page.getByText("0.00%", { exact: true })).toBeVisible();
     expect(await page.evaluate(() => window.scrollY)).toBe(120);
     await page.setViewportSize({ width, height: 812 });
     const input = page.getByRole("searchbox");
@@ -105,7 +105,7 @@ for (const width of [360, 390]) {
     await expect(page.getByText("미산출", { exact: true })).toBeVisible();
     await page.goBack();
     await expect(input).toHaveValue("써니");
-    await expect(page.getByText("0%", { exact: true })).toBeVisible();
+    await expect(page.getByText("0.00%", { exact: true })).toBeVisible();
     await input.fill("없음");
     await input.press("Enter");
     await expect(page.getByText("검색 결과가 없어요")).toBeVisible();
