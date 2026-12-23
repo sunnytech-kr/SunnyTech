@@ -178,7 +178,12 @@ public class SessionSecurityConfiguration {
                     .permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/market/rec")
                     .permitAll()
-                    .requestMatchers(HttpMethod.POST, "/api/v1/members", "/api/v1/sessions")
+                    .requestMatchers(
+                        HttpMethod.POST,
+                        "/api/v1/members",
+                        "/api/v1/sessions",
+                        "/api/v1/passkeys/login/options",
+                        "/api/v1/passkeys/login/verify")
                     .permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/members/me")
                     .hasAnyRole("USER", "ADMIN")
