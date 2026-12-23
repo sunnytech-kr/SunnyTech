@@ -3,7 +3,8 @@ import PlantPhoto from "@/shared/ui/PlantPhoto.vue";
 import { onUnmounted, ref, shallowRef } from "vue";
 import { ChevronRight, Sun } from "@lucide/vue";
 import { portfolio, trades } from "@/features/portfolio/api";
-import { won, percent, kst, shares } from "@/shared/format";
+import PnlValue from "@/features/portfolio/PnlValue.vue";
+import { won, kst, shares } from "@/shared/format";
 import StState from "@/shared/ui/StState.vue";
 import StRow from "@/shared/ui/StRow.vue";
 import StButton from "@/shared/ui/StButton.vue";
@@ -95,23 +96,22 @@ loadHistory();
             label="조각 평가액"
             :value="won(account.summary.totalHoldingValueKrw)"
           />
-          <StRow
-            label="평가 손익"
-            :value="won(account.summary.unrealizedPnlKrw)"
-          />
-          <StRow
-            label="실현 손익"
-            :value="won(account.summary.realizedPnlKrw)"
-          />
+          <StRow label="평가 손익"
+            ><PnlValue :value="account.summary.unrealizedPnlKrw"
+          /></StRow>
+          <StRow label="실현 손익"
+            ><PnlValue :value="account.summary.realizedPnlKrw"
+          /></StRow>
           <StRow
             label="누적 배당금"
             :value="won(account.summary.paidDividendsKrw)"
           />
-          <StRow label="총손익" :value="won(account.summary.totalPnlKrw)" />
-          <StRow
-            label="총수익률"
-            :value="percent(account.summary.totalReturnPct)"
-          />
+          <StRow label="총손익"
+            ><PnlValue :value="account.summary.totalPnlKrw"
+          /></StRow>
+          <StRow label="총수익률"
+            ><PnlValue :value="account.summary.totalReturnPct" rate
+          /></StRow>
         </details>
       </div>
       <div class="positions">
@@ -141,15 +141,12 @@ loadHistory();
               {{ won(item.currentUnitPriceKrw) }}
             </p>
             <StRow label="모의 평가액" :value="won(item.marketValueKrw)" />
-            <StRow
-              label="평가 손익"
-              :value="
-                won(item.unrealizedPnlKrw) +
-                ' (' +
-                percent(item.returnPct) +
-                ')'
-              "
-            />
+            <StRow label="평가 손익">
+              <PnlValue :value="item.unrealizedPnlKrw" /> (<PnlValue
+                rate
+                :value="item.returnPct"
+              />)</StRow
+            >
             <p
               v-if="
                 item.priceExpired ||
@@ -208,11 +205,9 @@ loadHistory();
                 "
                 :value="won(trade.amountKrw)"
               />
-              <StRow
-                v-if="trade.side === 'REDEEM'"
-                label="실현 손익"
-                :value="won(trade.realizedPnlKrw)"
-              />
+              <StRow v-if="trade.side === 'REDEEM'" label="실현 손익"
+                ><PnlValue :value="trade.realizedPnlKrw"
+              /></StRow>
             </div>
             <div v-if="page || history.hasNext" class="buttons">
               <StButton
@@ -249,7 +244,8 @@ h2 {
   margin-top: 8px;
   font-size: 18px;
 }
-span,
+h2 span,
+.plant-label,
 .total,
 .title,
 summary {

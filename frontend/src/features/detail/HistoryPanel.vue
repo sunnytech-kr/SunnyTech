@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { computed, ref } from "vue";
 import { kst, won } from "@/shared/format";
 import StState from "@/shared/ui/StState.vue";
 import OutputChart from "./OutputChart.vue";
 import {
+  type Forecast,
   type Plant,
   type Generation,
   type usePriceHistory,
@@ -16,17 +18,33 @@ const { plant } = defineProps<{
   prices: ReturnType<typeof usePriceHistory>;
 }>();
 const last = plant.dataAsOf ?? todayKst();
-const first = shift(last.slice(0, 7) + "-01", 0, -5);
+const daily = ref(false);
+const first = computed(() =>
+  daily.value ? shift(last, -13) : shift(last.slice(0, 7) + "-01", 0, -5),
+);
+const forecast = useDetail<Forecast>(
+  () => `/plants/${plant.plantId}/analysis?horizonMonths=1&units=1`,
+  (v) =>
+    v.horizonMonths === 1 &&
+    v.dataAsOf === last &&
+    Number.isFinite(v.forecastGenerationKwh),
+);
 
 const past = useDetail<Generation>(
   () =>
-    `/plants/${plant.plantId}/generation?from=${first}&to=${shift(last, 1)}&granularity=MONTHLY`,
+    `/plants/${plant.plantId}/generation?from=${first.value}&to=${shift(last, 1)}&granularity=${daily.value ? "DAILY" : "MONTHLY"}`,
   (v) => Array.isArray(v.items),
 );
 </script>
 <template>
   <section>
-    <h2>월별 발전 실적 · kWh</h2>
+    <header>
+      <h2>발전량 · kWh</h2>
+      <div>
+        <button :aria-pressed="!daily" @click="daily = false">월별</button
+        ><button :aria-pressed="daily" @click="daily = true">일별</button>
+      </div>
+    </header>
     <p>{{ first }} ~ {{ last }}</p>
     <StState v-if="past.error" status="error" @retry="past.retry" />
     <StState v-else-if="!past.value" status="loading" />
@@ -37,7 +55,12 @@ const past = useDetail<Generation>(
       status="empty"
       title="수집된 실적이 없어요"
     />
-    <OutputChart v-else :items="past.value.items" />
+    <OutputChart
+      v-else
+      :daily="daily"
+      :forecast="daily ? undefined : forecast.value?.forecastGenerationKwh"
+      :items="past.value.items"
+    />
     <RouterLink :to="{ name: 'generation', params: { plantId: plant.plantId } }"
       >시간별 실적 보기 →</RouterLink
     >
@@ -65,6 +88,26 @@ const past = useDetail<Generation>(
   </section>
 </template>
 <style scoped>
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+button {
+  min-width: 44px;
+  min-height: 44px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  border-radius: 12px;
+  border: 0;
+}
+button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--brand);
+  font-weight: 700;
+}
 p,
 span {
   font-size: 13px;

@@ -8,11 +8,9 @@ import {
 } from "@lucide/vue";
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { useSessionStore } from "@/features/auth/session";
 import logo from "@/shared/assets/sunnytech-horizontal.webp";
 const route = useRoute();
 const router = useRouter();
-const session = useSessionStore();
 // Only the summary and expanded analysis share a page lifetime.
 const pageKey = computed(() =>
   route.name === "plant" || route.name === "analysis"
@@ -47,22 +45,11 @@ function back() {
       /></RouterLink>
       <template v-else>
         <button type="button" aria-label="뒤로 가기" @click="back">
-          <ChevronLeft :size="22" />
+          <ChevronLeft :size="28" />
         </button>
         <strong>{{ route.meta.title }}</strong>
-        <RouterLink
-          class="close"
-          :to="tabs.find((t) => t.key === route.meta.tab)?.to ?? '/'"
-          replace
-          >닫기</RouterLink
-        >
       </template>
-      <RouterLink
-        v-if="route.name === 'home'"
-        class="account-link"
-        :to="session.member ? '/account' : '/login'"
-        >{{ session.member ? "마이" : "로그인" }}</RouterLink
-      ><span v-else-if="branded">모의투자</span>
+      <span v-if="branded">모의투자</span>
     </header>
     <main><RouterView :key="pageKey" /></main>
     <nav v-if="route.name !== 'trade'" aria-label="주요 메뉴">
@@ -119,13 +106,6 @@ main {
   min-height: 44px;
   color: var(--brand);
 }
-.bar .account-link {
-  font-weight: 700;
-  font-size: 15px;
-  padding-inline: 16px;
-  border-radius: 12px;
-  background: var(--tint);
-}
 .bar span {
   color: var(--brand);
   background: var(--tint);
@@ -140,18 +120,16 @@ main {
   height: auto;
 }
 .detail {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
   min-height: calc(44px + env(safe-area-inset-top, 0px));
   padding-block: env(safe-area-inset-top, 0px) 0;
-  padding-inline: var(--space-4);
+  padding-inline: calc(var(--gutter) - 16px);
 }
-.detail button,
-.close {
-  flex: none;
+.detail button {
   width: 44px;
-  border-radius: var(--radius-md);
-  background: var(--canvas);
-  font-size: 13px;
-  font-weight: 600;
+  background: transparent;
+  padding: 0;
 }
 .detail strong {
   text-align: center;

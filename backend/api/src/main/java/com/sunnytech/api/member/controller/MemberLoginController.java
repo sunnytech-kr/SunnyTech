@@ -10,11 +10,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.AuthorityUtils;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
-import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,18 +21,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class MemberLoginController {
   private final MemberLoginService loginService;
   private final LoginAttemptLimiter attempts;
-  private final SessionAuthenticationStrategy sessions;
-  private final HttpSessionSecurityContextRepository contexts;
+  private final SessionLogin sessionLogin;
 
   MemberLoginController(
-      MemberLoginService loginService,
-      LoginAttemptLimiter attempts,
-      SessionAuthenticationStrategy sessions,
-      HttpSessionSecurityContextRepository contexts) {
+      MemberLoginService loginService, LoginAttemptLimiter attempts, SessionLogin sessionLogin) {
     this.loginService = loginService;
     this.attempts = attempts;
-    this.sessions = sessions;
-    this.contexts = contexts;
+    this.sessionLogin = sessionLogin;
   }
 
   @GetMapping("/api/v1/csrf")
@@ -69,14 +59,7 @@ public class MemberLoginController {
       return invalidCredentials();
     }
 
-    var authentication =
-        UsernamePasswordAuthenticationToken.authenticated(
-            member, null, AuthorityUtils.createAuthorityList("ROLE_" + member.role()));
-    sessions.onAuthentication(authentication, request, response);
-    var context = SecurityContextHolder.createEmptyContext();
-    context.setAuthentication(authentication);
-    SecurityContextHolder.setContext(context);
-    contexts.saveContext(context, request, response);
+    sessionLogin.establish(member, request, response);
     attempts.clear(key);
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(member);
   }

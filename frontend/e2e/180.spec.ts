@@ -13,11 +13,14 @@ for (const retry of [false, true]) {
         release = resolve;
       });
       await page.route("**/api/v1/plants/1**", async (route) => {
-        const suffix = new URL(route.request().url()).pathname.slice(
-          "/api/v1/plants/1".length,
-        );
+        const url = new URL(route.request().url());
+        const suffix = url.pathname.slice("/api/v1/plants/1".length);
         if (suffix === "/photo") return route.fulfill({ status: 204 });
-        const key = suffix.slice(1) || "detail";
+        const key =
+          suffix === "/analysis" &&
+          url.searchParams.get("horizonMonths") === "1"
+            ? "monthlyForecast"
+            : suffix.slice(1) || "detail";
         counts[key] = (counts[key] ?? 0) + 1;
         const data = example("/plants/{plantId}" + suffix);
         data.plantId = 1;
@@ -25,8 +28,8 @@ for (const retry of [false, true]) {
           await held;
           data.validUntilAt = null;
         }
-        if (key === "analysis") {
-          if (retry && counts.analysis === 1)
+        if (key === "analysis" || key === "monthlyForecast") {
+          if (key === "analysis" && retry && counts.analysis === 1)
             return route.fulfill({
               status: 503,
               json: { code: "UNAVAILABLE" },
@@ -34,7 +37,7 @@ for (const retry of [false, true]) {
           Object.assign(data, {
             analysisStatus: "COMPLETED",
             units: 1,
-            horizonMonths: 12,
+            horizonMonths: Number(url.searchParams.get("horizonMonths")),
           });
         }
         return route.fulfill({ json: data });
@@ -65,6 +68,7 @@ for (const retry of [false, true]) {
         analysis: retry ? 2 : 1,
         prices: 1,
         generation: 1,
+        monthlyForecast: 1,
       });
     },
   );

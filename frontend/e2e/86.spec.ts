@@ -2,7 +2,7 @@ import { fullScreen } from "./screen";
 import { test, expect } from "@playwright/test";
 import { example } from "./contract";
 
-for (const width of [360, 390]) {
+for (const width of [320, 360, 390]) {
   test("plant analysis, source data and expiry " + width, async ({ page }) => {
     const jeju = width === 390;
     const id = jeju ? 2 : 1;
@@ -41,7 +41,8 @@ for (const width of [360, 390]) {
       if (contract.endsWith("/analysis")) {
         Object.assign(data, {
           units: 1,
-          horizonMonths: 12,
+          horizonMonths: Number(query.get("horizonMonths")),
+          dataAsOf: plant.dataAsOf,
           estimatedDividendKrw: 980,
           riskLevel: jeju ? "MEDIUM" : "LOW",
           analysisStatus: jeju ? "FALLBACK" : "COMPLETED",
@@ -56,7 +57,11 @@ for (const width of [360, 390]) {
         data.dataStatus = hourly ? "PARTIAL" : "COMPLETE";
         data.totalGenerationKwh = hourly ? 294 : 52900;
         data.items = points.map((generationKwh, i) => ({
-          period: hourly ? period(7 + i) : "2026-0" + (3 + i),
+          period: hourly
+            ? period(7 + i)
+            : data.granularity === "DAILY"
+              ? "2026-08-" + (26 + i)
+              : "2026-0" + (3 + i),
           generationKwh,
           dataStatus: generationKwh == null ? "UNAVAILABLE" : "COMPLETE",
         }));
@@ -83,6 +88,17 @@ for (const width of [360, 390]) {
     };
     await page.goto(path);
     await expect(page.locator("h1")).toHaveText(plant.name);
+    const header = page.getByRole("banner");
+    const back = header.getByRole("button", { name: "뒤로 가기" });
+    const close = header.getByRole("link", { name: "닫기" });
+    await expect(close).toHaveCount(0);
+    await expect(back).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(back.locator("svg")).toHaveAttribute("width", "28");
+    const area = await back.boundingBox();
+    expect(area?.width).toBeGreaterThanOrEqual(44);
+    expect(area?.height).toBeGreaterThanOrEqual(44);
+    const title = await header.locator("strong").boundingBox();
+    expect(title!.x + title!.width / 2).toBeCloseTo(width / 2);
     const photo = page.locator(".intro .plant-photo img");
     await expect(photo).toHaveAttribute("loading", "lazy");
     await expect(photo).toHaveAttribute("fetchpriority", "auto");
@@ -96,15 +112,33 @@ for (const width of [360, 390]) {
     await expect
       .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
       .toBeGreaterThan(0);
-    await expect(page.getByText("9.8%", { exact: true })).toBeVisible();
+    await expect(page.getByText("9.80%", { exact: true })).toBeVisible();
     await expect(page.locator("main li")).toHaveCount(4);
     const buy = page.getByRole("button", { name: "조각 매수하기" });
-    const sell = page.getByRole("button", { name: "매도" });
+    const sell = page.getByRole("button", { name: "매도하기" });
     await expect(buy).toBeEnabled({ enabled: !jeju });
     await expect(sell).toBeEnabled();
+    const buyBox = await buy.boundingBox();
+    const sellBox = await sell.boundingBox();
+    expect(buyBox?.width).toBe(sellBox?.width);
+    expect(buyBox?.height).toBe(sellBox?.height);
+    expect(buyBox?.y).toBe(sellBox?.y);
+    expect(await buy.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    );
     if (jeju) await expect(page.getByText(/기본 설명/)).toBeVisible();
+    await expect(page.locator(".legend")).toContainText("1개월 AI 예측");
     await capture("plant");
+    const chart = page.getByRole("slider", { name: "발전량" });
+    await chart.click();
+    await expect(chart.locator("output")).toContainText("kWh");
+    await page.getByRole("button", { name: "일별" }).click();
+    await expect(page.getByText("일별 수치 확인")).toBeVisible();
+    await expect(page.locator(".legend")).not.toContainText("AI 예측");
+    await capture("daily");
     await page.getByText("AI 분석 근거 보기", { exact: false }).click();
+    await expect(close).toHaveCount(0);
+    await expect(back.locator("svg")).toHaveAttribute("width", "28");
     await expect(page.getByText("조각당 추정 가치")).toBeVisible();
     await expect(page.locator("main li")).toHaveCount(4);
     await capture("analysis");
@@ -126,6 +160,9 @@ for (const width of [360, 390]) {
           : "시간별 발전량과 육지 전력 가격",
       }),
     ).toBeVisible();
+    await expect(chart.locator("i.missing")).toHaveCount(1);
+    await chart.press("ArrowRight");
+    await expect(chart.locator("output")).toContainText("결측");
     await capture("generation");
     Object.assign(plant, { region: "JEJU", marketRegion: null });
     await page.reload();
@@ -146,3 +183,10 @@ for (const width of [360, 390]) {
     await expect(sell).toBeDisabled();
   });
 }
+
+test("direct plant entry returns to the catalog", async ({ page }) => {
+  await page.route("**/api/v1/**", (r) => r.fulfill({ status: 404 }));
+  await page.goto("/plants/1");
+  await page.getByRole("button", { name: "뒤로 가기" }).click();
+  await expect(page).toHaveURL("/");
+});

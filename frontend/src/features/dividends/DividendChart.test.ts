@@ -18,6 +18,7 @@ const paid = {
 it("uses Korean payout months, counts confirmed payments only and distinguishes zero from absent data", async () => {
   const html = await renderToString(
     h(DividendChart, {
+      modelValue: "",
       list: {
         items: [
           paid,
@@ -29,8 +30,8 @@ it("uses Korean payout months, counts confirmed payments only and distinguishes 
           },
           { ...paid, dividendId: 3, status: "PENDING" },
         ],
-        totalPages: 2,
-        hasNext: true,
+        totalPages: 1,
+        hasNext: false,
       },
     }),
   );
@@ -38,5 +39,16 @@ it("uses Korean payout months, counts confirmed payments only and distinguishes 
   expect(html).toContain("7월 0원");
   expect(html).toContain("11월 미제공");
   expect(html).toContain("지급 완료 2건");
-  expect(html).toContain("현재 페이지 기준");
+  expect(html).toContain("가상 계좌 기준");
+});
+
+it("does not treat a legacy partial page as an annual total", async () => {
+  const html = await renderToString(
+    h(DividendChart, {
+      modelValue: "",
+      list: { items: [paid], totalPages: 2, hasNext: true },
+    }),
+  );
+  expect(html).toContain("연도별 합계를 불러올 수 없어요");
+  expect(html).not.toContain("1,296원");
 });

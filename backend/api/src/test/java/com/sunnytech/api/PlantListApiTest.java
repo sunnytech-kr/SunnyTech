@@ -46,6 +46,20 @@ class PlantListApiTest {
   }
 
   @Test
+  void closedPlantExcludedFromSearchAndPageCountWhileSuspendedRemains() throws Exception {
+    db.update("UPDATE plant_price SET trading_status='CLOSED' WHERE plant_id=1");
+    mvc.perform(get("/api/v1/plants?size=1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.totalPages").value(1))
+        .andExpect(jsonPath("$.hasNext").value(false))
+        .andExpect(jsonPath("$.items[0].plantId").value(2));
+    mvc.perform(get("/api/v1/plants?keyword=Alpha"))
+        .andExpect(jsonPath("$.totalElements").value(0))
+        .andExpect(jsonPath("$.items").isEmpty());
+  }
+
+  @Test
   void publishedAndFiltered() throws Exception {
     mvc.perform(get("/api/v1/plants?keyword=ALP&region=A&riskLevel=LOW&minDividendYieldPct=9.8"))
         .andExpect(status().isOk())

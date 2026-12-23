@@ -5,6 +5,8 @@ import { useRouter } from "vue-router";
 import { useSessionStore } from "@/features/auth/session";
 import { describeError } from "@/features/auth/errors";
 import { onMounted, ref } from "vue";
+import PasskeySettings from "@/features/auth/PasskeySettings.vue";
+import { passkeysEnabled } from "@/features/auth/passkeys";
 import AccountLedger from "@/features/auth/AccountLedger.vue";
 import StState from "@/shared/ui/StState.vue";
 import StRow from "@/shared/ui/StRow.vue";
@@ -96,6 +98,11 @@ onMounted(loadAccount);
         >
       </template>
     </div>
+    <PasskeySettings
+      v-if="passkeysEnabled && !checking && session.member"
+      :key="'passkeys-' + session.member.memberId"
+      @expired="session.clear()"
+    />
     <InstallApp />
     <AccountLedger
       v-if="!checking && session.member?.role === 'USER'"

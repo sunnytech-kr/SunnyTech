@@ -59,8 +59,19 @@ export function createAppRouter(
   let stopRestore: (() => void) | undefined;
   const router = createRouter({
     history,
-    scrollBehavior(to, _from, saved) {
+    scrollBehavior(to, from, saved) {
       stopRestore?.();
+      // Filtering the same catalog should keep the controls in place.
+      if (
+        !saved &&
+        from.name === "home" &&
+        to.name === "home" &&
+        (to.query.page === from.query.page ||
+          ["keyword", "region", "sort", "ai"].some(
+            (key) => to.query[key] !== from.query[key],
+          ))
+      )
+        return false;
       if (
         !saved ||
         !saved.top ||
