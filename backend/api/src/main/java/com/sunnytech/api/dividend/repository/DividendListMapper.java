@@ -26,6 +26,10 @@ public interface DividendListMapper {
 
   long count(@Param("filter") Filter filter);
 
+  record MonthlyTotal(int paidYear, int paidMonth, long paidAmountKrw, long paymentCount) {}
+
+  List<MonthlyTotal> monthlyTotals(@Param("filter") Filter filter);
+
   List<Row> findPage(
       @Param("filter") Filter filter, @Param("offset") long offset, @Param("size") int size);
 }
