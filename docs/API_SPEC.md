@@ -41,7 +41,8 @@ Spring과 FastAPI에 동일한 `AI_SERVICE_TOKEN`을 주입하고 Spring의 `AI_
 | POST /internal/v1/risk-analysis | 위험도 분석 |
 | POST /internal/v1/search-conditions | 자연어 검색 조건 추출 |
 
-Spring이 배당과 DCF를 계산한다. 설명 생성 실패 시 계산값을 유지하고 기본 설명을 제공한다.
+Spring이 배당과 DCF를 계산한다. 발전소 분석의 `explanation`은 연간 추정치를 해설하는 일반 텍스트다. 조회 기간과 보유 수량에 따른 값은 별도 응답 필드로 표시한다.
+검증된 LLM 설명이면 `analysisStatus=COMPLETED`, 미설정·호출 실패·응답 검증 실패 시 계산값을 유지하고 `analysisStatus=FALLBACK`으로 기본 설명을 제공한다. 예측 자료가 없는 경우의 `FORECAST_UNAVAILABLE` 오류는 그대로 유지한다.
 실제 배당 지급에는 확정 월 자료만 사용한다.
 
 ## 발전 실적 조회

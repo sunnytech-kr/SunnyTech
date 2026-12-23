@@ -5,6 +5,10 @@ import { example } from "./contract";
 for (const width of [320, 360, 390]) {
   test("plant analysis, source data and expiry " + width, async ({ page }) => {
     const jeju = width === 390;
+    const report =
+      "전력 판매와 REC 판매로 얻는 수익에서 운영비를 뺀 금액이 배당의 기준이 됩니다.\n발전량이나 판매 단가가 달라지면 배당금도 달라질 수 있습니다.";
+    const basic =
+      "저장된 예측과 현재 기준가격으로 계산한 연간 모의 배당률은 9.8%입니다.";
     const id = jeju ? 2 : 1;
     const path = "/plants/" + id;
     const source = "/plants/{plantId}";
@@ -45,6 +49,7 @@ for (const width of [320, 360, 390]) {
           dataAsOf: plant.dataAsOf,
           estimatedDividendKrw: 980,
           riskLevel: jeju ? "MEDIUM" : "LOW",
+          explanation: jeju ? basic : report,
           analysisStatus: jeju ? "FALLBACK" : "COMPLETED",
         });
       }
@@ -126,7 +131,14 @@ for (const width of [320, 360, 390]) {
     expect(await buy.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
       true,
     );
-    if (jeju) await expect(page.getByText(/기본 설명/)).toBeVisible();
+    const heading = jeju ? "기본 설명" : "AI 발전소 분석 리포트";
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+    await expect(
+      page.getByText(jeju ? basic.replace("9.8%", "9.80%") : report),
+    ).toBeVisible();
+    await expect(page.getByText(/모의 배당은 예상치/)).toBeVisible();
+    if (jeju)
+      await expect(page.getByText("AI 발전소 분석 리포트")).toHaveCount(0);
     await expect(page.locator(".legend")).toContainText("1개월 AI 예측");
     await capture("plant");
     const chart = page.getByRole("slider", { name: "발전량" });
@@ -136,11 +148,12 @@ for (const width of [320, 360, 390]) {
     await expect(page.getByText("일별 수치 확인")).toBeVisible();
     await expect(page.locator(".legend")).not.toContainText("AI 예측");
     await capture("daily");
-    await page.getByText("AI 분석 근거 보기", { exact: false }).click();
+    await page.getByText("배당 산출 근거 보기", { exact: false }).click();
     await expect(close).toHaveCount(0);
     await expect(back.locator("svg")).toHaveAttribute("width", "28");
     await expect(page.getByText("조각당 추정 가치")).toBeVisible();
     await expect(page.locator("main li")).toHaveCount(4);
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
     await capture("analysis");
     await page.getByText("시간별 실적 보기", { exact: false }).click();
     await expect(page.locator("tbody tr").first().locator("td")).toHaveText([

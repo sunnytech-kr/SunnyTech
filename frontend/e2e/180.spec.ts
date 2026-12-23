@@ -56,7 +56,7 @@ for (const retry of [false, true]) {
         ).toBeVisible();
         await page.getByRole("button", { name: "다시 시도" }).click();
       }
-      const link = page.getByText("AI 분석 근거 보기", { exact: false });
+      const link = page.getByText("배당 산출 근거 보기", { exact: false });
       await expect.poll(() => counts.generation).toBe(1);
       await link.click();
       await expect(page.getByText("배당과 기준가 산출 근거")).toBeVisible();

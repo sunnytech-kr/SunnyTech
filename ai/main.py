@@ -1,7 +1,11 @@
 import hmac
 import os
+import re
+from collections import OrderedDict
 from datetime import date, datetime
 from decimal import Decimal
+from threading import BoundedSemaphore, Lock
+from time import monotonic
 from typing import Annotated, Literal
 
 import httpx
@@ -9,7 +13,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import Field, ValidationError, model_validator
+from pydantic import Field, model_validator
 
 from .forecast import KST, Amount, Input, Plant, Signed, forecast, risk
 from .responses import Analysis, Failure, Forecast, Health, Risk, Search
@@ -92,42 +96,78 @@ class AnalysisRequest(Plant):
         return self
 
 
-class Emphasis(Input):
-    firstRisk: Literal["MARKET", "SEASONAL"]
+LOCAL_CHAT = "http://127.0.0.1:11434/v1/chat/completions"
+GMS_CHAT = "https://gms.ssafy.io/gmsapi/api.openai.com/v1/chat/completions"
+PROMPT = """태양광 발전소의 연간 모의 배당 전망을 읽는 사용자를 위한 해설을 작성하세요.
+입력은 연간 예상 발전량, 매출, 운영비, 배당 가능 소득과 예측 가정입니다.
+가장 관련 있는 변수 하나를 골라 발전량 감소, 전력 판매 단가 하락, 운영비 증가 중 하나가
+배당 가능 소득을 줄이는 이유를 쉬운 한국어 조건문 한 문장으로 설명하세요.
+실제 추세나 특정 계절의 실적을 단정하지 마세요. 숫자, 투자 조언, 등급, 수익 보장,
+외국어, 기호를 쓰지 마세요. '발전량이', '전력 판매 단가가', '운영비가' 중 하나로 시작해
+150자 이내로 '배당 가능 소득이 줄어들 수 있습니다.'로 끝내세요.
+JSON 형식으로만 반환하세요. 예시 {"summary":"발전량이 예상보다 적으면 전력 판매 수입이 줄어 배당 가능 소득이 줄어들 수 있습니다."}"""
 
 
-def emphasis(req: AnalysisRequest):
-    endpoint = os.getenv("AI_CHAT_COMPLETIONS_URL", "")
-    model = os.getenv("AI_CHAT_MODEL", "")
-    key = os.getenv("AI_CHAT_API_KEY", "")
-    if not endpoint.startswith("https://") or not model or not key:
-        return None
-    # Let the model select the order only. Never return raw generated text or numbers.
-    facts = req.model_dump_json(exclude={"plantId", "asOf"})
+# Only conditional explanations of downside are admissible. Reject statements
+# about realized trends, advice, fabricated amounts and reversed causal direction.
+_DOWNSIDE = re.compile(
+    r"(?:예상보다|예측보다|실제|연간|예상|태양광){0,2}"
+    r"(?:(?:발전량|전력판매단가|전력가격|판매단가|전력판매가격)[이가은는]"
+    r"(?:예상보다|예측보다|예상치보다|줄어들어|크게|더)*"
+    r"(?:감소하|줄어들|줄|낮아지|떨어지|적으|하락하|줄어드)"
+    r"|(?:운영비|운영비용)[이가은는](?:예상보다|예측보다|예상치보다|크게|더)*"
+    r"(?:늘|늘어나|증가하|오르|커지|높아지|상승하|많으))"
+    r"(?:면|는경우|경우|때|할경우|할때|들경우|들때),?"
+    r"(?:(?:전력|판매|예상|연간){0,3}(?:매출|수입|수익)[이도가은는]?"
+    r"(?:감소해|감소하여|줄어|줄어들어|낮아져|감소하고|줄고),?)?"
+    r"(?:이에따라|그만큼|연간|예상|모의|전력판매)*"
+    r"(?:배당가능(?:소득|금액|수익|이익|재원)|배당금|배당|매출|순수익|수익|소득)[이도가은는]?"
+    r"(?:함께|더|크게|그만큼|예상보다)*(?:감소할|줄어들|줄|적어질|낮아질|축소될)수있습니다\."
+)
+
+
+class Report(Input):
+    summary: str = Field(min_length=20, max_length=150)
+
+    @model_validator(mode="after")
+    def check_content(self):
+        if not _DOWNSIDE.fullmatch(self.summary.replace(" ", "")):
+            raise ValueError("Unsupported report")
+        return self
+
+
+# Share identical requests across repeated detail views without storing credentials.
+_report_slots = BoundedSemaphore(2)
+_reports = OrderedDict()
+_pending = set()
+_cache_lock = Lock()
+
+
+def generate_report(endpoint, model, key, facts):
+    headers = {} if endpoint == LOCAL_CHAT else {"Authorization": f"Bearer {key}"}
     try:
         response = httpx.post(
             endpoint,
-            timeout=3,
-            headers={"Authorization": f"Bearer {key}"},
+            timeout=httpx.Timeout(7, connect=1),
+            trust_env=False,
+            follow_redirects=False,
+            headers=headers,
             json={
                 "model": model,
+                "max_tokens": 200,
                 "response_format": {"type": "json_object"},
                 "messages": [
-                    {
-                        "role": "system",
-                        "content": "Choose which risk to describe first. Return only a JSON object "
-                        "with firstRisk equal to MARKET or SEASONAL.",
-                    },
+                    {"role": "system", "content": PROMPT},
                     {"role": "user", "content": facts},
                 ],
             },
         )
         response.raise_for_status()
         content = response.json()["choices"][0]["message"]["content"]
-        return Emphasis.model_validate_json(content).firstRisk
+        return Report.model_validate_json(content).summary
     except (
         httpx.HTTPError,
-        ValidationError,
+        httpx.InvalidURL,
         ValueError,
         KeyError,
         TypeError,
@@ -136,18 +176,70 @@ def emphasis(req: AnalysisRequest):
         return None
 
 
+def report(req: AnalysisRequest):
+    key = os.getenv("GMS_KEY", "").strip()
+    if key:
+        # Never send a GMS credential to a configurable destination.
+        endpoint = GMS_CHAT
+        model = os.getenv("GMS_MODEL", "").strip() or "gpt-4.1"
+    else:
+        endpoint = os.getenv("AI_CHAT_COMPLETIONS_URL", "").strip()
+        model = os.getenv("AI_CHAT_MODEL", "").strip()
+        key = os.getenv("AI_CHAT_API_KEY", "").strip()
+    if not model or (
+        endpoint != LOCAL_CHAT and not (endpoint.startswith("https://") and key)
+    ):
+        return None
+    facts = req.model_dump_json(
+        include={
+            "forecastAnnualGenerationKwh": True,
+            "estimatedAnnualRevenueKrw": True,
+            "annualOperatingCostKrw": True,
+            "estimatedAnnualDistributableIncomeKrw": True,
+            "assumptions": {"discountRatePct", "recWeight"},
+        }
+    )
+    cache_key = (endpoint, model, facts)
+    with _cache_lock:
+        cached = _reports.get(cache_key)
+        if cached and cached[0] > monotonic():
+            return cached[1]
+        if cache_key in _pending or not _report_slots.acquire(blocking=False):
+            return None
+        _pending.add(cache_key)
+    try:
+        summary = generate_report(endpoint, model, key, facts)
+        with _cache_lock:
+            _reports[cache_key] = (monotonic() + (1800 if summary else 15), summary)
+            _reports.move_to_end(cache_key)
+            if len(_reports) > 256:
+                _reports.popitem(last=False)
+        return summary
+    finally:
+        with _cache_lock:
+            _pending.remove(cache_key)
+            _report_slots.release()
+
+
 @app.post("/internal/v1/plant-analysis", response_model=Analysis)
 def analysis(req: AnalysisRequest):
-    first = emphasis(req)
-    risks = ["SMP 및 REC 가격 변동", "계절별 발전량 편차"]
-    if first == "SEASONAL":
-        risks.reverse()
+    insight = report(req)
+    rate = format(req.expectedAnnualDividendYieldPct, "f")
+    if "." in rate:
+        rate = rate.rstrip("0").rstrip(".")
+    summary = f"연간 예상 모의 배당수익률은 {rate}%입니다."
+    if insight:
+        if req.estimatedAnnualRevenueKrw > req.annualOperatingCostKrw:
+            summary += " 연간 예상 매출이 운영비보다 큽니다."
+        else:
+            summary += " 연간 예상 매출이 운영비를 넘지 않습니다."
+        summary += f" {insight}"
     return {
         "plantId": req.plantId,
-        "status": "COMPLETED" if first else "FALLBACK",
-        "summary": f"제공된 가정에 따른 연간 모의 배당률은 {req.expectedAnnualDividendYieldPct:f}%입니다.",
+        "status": "COMPLETED" if insight else "FALLBACK",
+        "summary": summary,
         "strengths": ["과거 발전실적 활용"],
-        "risks": risks,
+        "risks": ["SMP 및 REC 가격 변동", "계절별 발전량 편차"],
         "limitations": [
             f"원천 데이터 기준일 {req.dataAsOf:%Y년 %m월}",
             "미래 수익은 확정값이 아님",

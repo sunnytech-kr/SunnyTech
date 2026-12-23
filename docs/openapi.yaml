@@ -8862,6 +8862,7 @@
                       "type": "string"
                     },
                     "analysisStatus": {
+                      "description": "COMPLETED는 검증을 통과한 LLM 설명, FALLBACK은 서버가 계산한 값에 따른 기본 설명입니다.",
                       "type": "string"
                     },
                     "assumptions": {
@@ -8888,6 +8889,8 @@
                       }
                     },
                     "explanation": {
+                      "description": "연간 모의 배당 추정에 대한 한국어 일반 텍스트입니다. 수치 표시는 별도 계산 필드를 사용합니다.",
+                      "maxLength": 500,
                       "type": "string"
                     },
                     "warnings": {
@@ -8922,7 +8925,7 @@
                     "generationModel": "HISTORICAL_SAME_MONTH_MEAN",
                     "marketPriceModel": "RECENT_COMPLETED_MONTHS"
                   },
-                  "explanation": "과거 동월 발전실적과 시장가격 기반 추정",
+                  "explanation": "연간 예상 모의 배당수익률은 9.8%입니다. 연간 예상 매출이 운영비보다 큽니다. 발전량이 예상보다 적으면 전력 판매 수입이 줄어 배당 가능 소득이 줄어들 수 있습니다.",
                   "warnings": [
                     "미래 수익은 확정값이 아닙니다."
                   ]

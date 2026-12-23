@@ -24,6 +24,22 @@ frontend/vercel.ts가 /api/ 요청을 HTTPS로 전달하고 Vue 직접 경로는
 
 digest 값은 sha256: 접두사와 64자리 해시다. 운영 DB sunnytech에 런타임과 마이그레이션 계정을 분리해 미리 생성한다. 마스터 암호는 주입하지 않는다.
 
+### 선택 기능 · 발전소 분석 리포트
+
+SSAFY GMS는 AI 호스트의 `/etc/sunnytech/ai.env`에만 `GMS_KEY`를 설정한다. 기본 모델은 `gpt-4.1`이며 교육 계정에서 지원하는 모델이 다르면 `GMS_MODEL`을 지정한다. GMS 키가 있으면 고정된 GMS 주소로만 호출한다. 키는 Git, 채팅, 명령행 인수에 넣지 않는다.
+
+이미 설치된 호스트의 Compose 파일에도 저장소의 `ai.yaml`과 동일하게 AI 서비스의 `environment`에 `GMS_KEY`, `GMS_MODEL` 전달 설정이 있어야 한다. 이미지 digest만 바꾸면 기존 Compose 파일은 갱신되지 않는다.
+
+다른 제공자를 사용하려면 `GMS_KEY`를 제거하고 아래 세 항목을 AI 호스트에 설정한다.
+
+- `AI_CHAT_COMPLETIONS_URL`에 신뢰하는 제공자의 HTTPS Chat Completions 전체 주소를 설정한다.
+- `AI_CHAT_MODEL`에 JSON 객체 출력을 지원하는 모델 이름을 설정한다.
+- `AI_CHAT_API_KEY`에 해당 제공자의 전용 키를 설정한다. Spring과 통신하는 `AI_SERVICE_TOKEN`과 구분한다.
+
+연간 발전량·매출·운영비·배당 가능 소득 추정치와 할인율·REC 가중치가 제공자에게 전송되며 호출 비용이 발생할 수 있다. 설정 후 3절에 따라 AI 컨테이너를 재생성한다. 새 AI 이미지를 먼저 적용하고 앱과 화면을 갱신한다.
+
+예측 자료가 있는 발전소의 상세 화면에서 `GET /api/v1/plants/{plantId}/analysis?horizonMonths=12&units=1` 응답이 `COMPLETED`이고 화면의 AI 발전소 분석 리포트가 `explanation`과 일치하는지 확인한다. 헬스 체크만으로는 모델 호출 성공을 확인할 수 없다. 설정을 제거하고 재생성하면 `FALLBACK`과 기본 설명으로 돌아간다.
+
 ### 발전소 대표 사진
 
 인프라 담당자가 준비한 비공개 버킷 이름과 리전을 앱 서버의 `app.env`에 각각 `PLANT_PHOTO_S3_BUCKET`, `PLANT_PHOTO_S3_REGION`으로 지정한다. API 컨테이너의 AWS SDK 기본 자격 증명 체인에서 사용할 수 있는 역할에 해당 버킷의 `plant-photos/*` 객체에 대한 `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` 권한을 부여한다. 앱에서 S3로 HTTPS 연결이 가능해야 한다. 웹 클라이언트는 API를 통해 사진을 읽는다.

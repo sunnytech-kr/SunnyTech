@@ -9,6 +9,7 @@ Docker Desktop 또는 Docker Engine과 Compose v2, Bash, OpenSSL, Python 3가 �
 ```
 
 첫 실행은 DB 암호와 내부 AI 인증값을 생성해 이 디렉터리의 .env에 저장한다.
+SSAFY GMS를 쓰려면 이 파일에 `GMS_KEY`를 추가한다. [운영 가이드의 리포트 설정](../production/README.md#선택-기능--발전소-분석-리포트)과 같은 형식이며 미설정 시 기본 설명이 표시된다.
 이 파일은 Git과 Docker 빌드에서 제외한다. 데이터 볼륨을 재사용하려면 파일도 유지한다.
 공개 포트는 기본 http://127.0.0.1:18080 하나다. 충돌 시 LOCAL_WEB_PORT=18090 ./scripts/local-release.sh up 으로 바꿀 수 있다.
 

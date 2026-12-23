@@ -1,3 +1,4 @@
+import json
 import os
 import unittest
 from unittest.mock import patch
@@ -6,7 +7,7 @@ import httpx
 from fastapi.testclient import TestClient
 
 from .forecast import backtest, shift
-from .main import app
+from .main import LOCAL_CHAT, _reports, app
 
 PLANT = {"plantId": 1, "asOf": "2026-12-02T09:00:00+09:00"}
 
@@ -68,7 +69,13 @@ def analysis_body():
 class InternalTests(unittest.TestCase):
     def setUp(self):
         env = patch.dict(
-            os.environ, {"AI_SERVICE_TOKEN": "test", "AI_CHAT_COMPLETIONS_URL": ""}
+            os.environ,
+            {
+                "AI_SERVICE_TOKEN": "test",
+                "AI_CHAT_COMPLETIONS_URL": "",
+                "GMS_KEY": "",
+                "GMS_MODEL": "",
+            },
         )
         env.start()
         self.addCleanup(env.stop)
@@ -208,32 +215,144 @@ class InternalTests(unittest.TestCase):
         self.assertEqual(result["riskScore"], 0)
         self.assertEqual(result["riskLevel"], "LOW")
 
-    def test_explanation_never_accepts_generated_numbers(self):
+    def test_analysis_without_credentials(self):
         body = analysis_body()
-        fallback = self.post("plant-analysis", body)
-        self.assertEqual(fallback["status"], "FALLBACK")
-        self.assertIn("9.8%", fallback["summary"])
-        self.post("plant-analysis", {**body, "accountId": 123}, 422)
-        with (
-            patch.dict(
+        with patch("ai.main.httpx.post") as chat:
+            fallback = self.post("plant-analysis", body)
+            self.assertEqual(fallback["status"], "FALLBACK")
+            self.assertIn("9.8%", fallback["summary"])
+            self.post("plant-analysis", {**body, "accountId": 123}, 422)
+            for url in (
+                "https://example.invalid/chat",
+                "http://example.invalid/chat",
+                LOCAL_CHAT + "?x",
+            ):
+                with patch.dict(
+                    os.environ,
+                    {
+                        "AI_CHAT_COMPLETIONS_URL": url,
+                        "AI_CHAT_MODEL": "model",
+                        "AI_CHAT_API_KEY": "",
+                    },
+                ):
+                    self.assertEqual(
+                        self.post("plant-analysis", body)["status"], "FALLBACK"
+                    )
+            chat.assert_not_called()
+
+    def test_gms_key_pins_endpoint_and_uses_only_gms_model(self):
+        text = "운영비가 증가하면 배당 가능 소득이 줄어들 수 있습니다."
+        for settings, expected in (
+            ({}, "gpt-4.1"),
+            (
+                {
+                    "GMS_MODEL": "gpt-4.1-mini",
+                    "AI_CHAT_COMPLETIONS_URL": "https://example.invalid/chat",
+                    "AI_CHAT_MODEL": "custom",
+                    "AI_CHAT_API_KEY": "custom-key",
+                },
+                "gpt-4.1-mini",
+            ),
+        ):
+            with patch.dict(os.environ, {"GMS_KEY": "test-gms", **settings}), patch(
+                "ai.main.httpx.post"
+            ) as chat, patch.dict(_reports, clear=True):
+                chat.return_value.json.return_value = {
+                    "choices": [{"message": {"content": json.dumps({"summary": text})}}]
+                }
+                result = self.post("plant-analysis", analysis_body())
+                self.assertEqual(result["status"], "COMPLETED")
+                chat.assert_called_once()
+                self.assertEqual(
+                    chat.call_args.args[0],
+                    "https://gms.ssafy.io/gmsapi/api.openai.com/v1/chat/completions",
+                )
+                call = chat.call_args.kwargs
+                self.assertFalse(call["follow_redirects"])
+                self.assertEqual(call["headers"], {"Authorization": "Bearer test-gms"})
+                self.assertEqual(call["json"]["model"], expected)
+                self.assertNotIn("test-gms", json.dumps(call["json"]))
+
+    def test_analysis_exposes_validated_text_and_reuses_only_matching_inputs(self):
+        body = analysis_body()
+        text = "예상보다 운영비가 늘면 배당 가능 소득이 줄어들 수 있습니다."
+        for endpoint, key in (
+            ("https://example.invalid/chat", "test"),
+            (LOCAL_CHAT, ""),
+            (LOCAL_CHAT, "private"),
+        ):
+            with patch.dict(
                 os.environ,
                 {
-                    "AI_CHAT_COMPLETIONS_URL": "https://example.invalid/chat",
+                    "AI_CHAT_COMPLETIONS_URL": endpoint,
                     "AI_CHAT_MODEL": "model",
-                    "AI_CHAT_API_KEY": "test",
+                    "AI_CHAT_API_KEY": key,
                 },
-            ),
-            patch("ai.main.httpx.post") as chat,
-        ):
-            for content, status in [
-                ('{"firstRisk":"SEASONAL","yield":99}', "FALLBACK"),
-                ('{"firstRisk":"SEASONAL"}', "COMPLETED"),
-            ]:
+            ), patch("ai.main.httpx.post") as chat, patch.dict(_reports, clear=True):
                 chat.return_value.json.return_value = {
-                    "choices": [{"message": {"content": content}}]
+                    "choices": [{"message": {"content": json.dumps({"summary": text})}}]
                 }
-                response = self.post("plant-analysis", body)
-                self.assertEqual(response["status"], status)
-                self.assertEqual(response["summary"], fallback["summary"])
+                result = self.post("plant-analysis", body)
+                self.assertEqual(result["status"], "COMPLETED")
+                self.assertIn(text, result["summary"])
+                self.assertIn("9.8%", result["summary"])
+                self.assertLessEqual(len(result["summary"]), 500)
+                call = chat.call_args.kwargs
+                self.assertEqual(
+                    call["headers"],
+                    {} if endpoint == LOCAL_CHAT else {"Authorization": "Bearer test"},
+                )
+                facts = json.loads(call["json"]["messages"][1]["content"])
+                self.assertEqual(
+                    set(facts),
+                    {
+                        "forecastAnnualGenerationKwh",
+                        "estimatedAnnualRevenueKrw",
+                        "annualOperatingCostKrw",
+                        "estimatedAnnualDistributableIncomeKrw",
+                        "assumptions",
+                    },
+                )
+                self.assertEqual(facts["annualOperatingCostKrw"], 4400000)
+                next_result = self.post(
+                    "plant-analysis", {**body, "expectedAnnualDividendYieldPct": 7}
+                )
+                self.assertIn("7%", next_result["summary"])
+                chat.assert_called_once()
+                changed = self.post(
+                    "plant-analysis", {**body, "annualOperatingCostKrw": 25000000}
+                )
+                self.assertIn("넘지 않습니다", changed["summary"])
+                self.assertEqual(chat.call_count, 2)
+
+    def test_analysis_rejects_unsafe_or_invalid_reports(self):
+        with patch.dict(
+            os.environ,
+            {
+                "AI_CHAT_COMPLETIONS_URL": "https://example.invalid/chat",
+                "AI_CHAT_MODEL": "model",
+                "AI_CHAT_API_KEY": "test",
+            },
+        ), patch("ai.main.httpx.post") as chat, patch.dict(_reports, clear=True):
+            for text in (
+                "발전량이 예상보다 적으면 배당금이 증가할 수 있습니다.",
+                "발전량이 늘면 배당률이 42%까지 오를 수 있습니다.",
+                "발전량이 늘면 배당금을 보장할 수 있습니다.",
+                "배당이 늘면 발전량이 많아 매수를 추천할 수 있습니다.",
+                "봄에는 발전량이 커지면 배당이 증가할 수 있습니다.",
+                "운영비가 크면 배당이 줄어들 수 있습니다." * 15,
+                "<script>alert(1)</script>",
+            ):
+                _reports.clear()
+                chat.return_value.json.return_value = {
+                    "choices": [{"message": {"content": json.dumps({"summary": text})}}]
+                }
+                result = self.post("plant-analysis", analysis_body())
+                self.assertEqual(result["status"], "FALLBACK")
+                self.assertIn("9.8%", result["summary"])
+                self.assertNotIn(text, result["summary"])
+            _reports.clear()
             chat.side_effect = httpx.ReadTimeout("timeout")
-            self.assertEqual(self.post("plant-analysis", body)["status"], "FALLBACK")
+            self.assertEqual(
+                self.post("plant-analysis", analysis_body())["status"], "FALLBACK"
+            )
