@@ -7,6 +7,8 @@ import org.apache.ibatis.annotations.*;
 
 @Mapper
 public interface PasskeyMapper {
+  record BinaryField(byte[] value) {}
+
   record Key(
       byte[] handle, byte[] publicKey, long count, boolean backupEligible, boolean backedUp) {}
 
@@ -16,13 +18,13 @@ public interface PasskeyMapper {
   void ensureUser(@Param("member") long member, @Param("handle") byte[] handle);
 
   @Select("SELECT user_handle FROM passkey_user WHERE member_id=#{member}")
-  byte[] handle(long member);
+  BinaryField handle(long member);
 
   @Select("SELECT member_id FROM passkey_user WHERE user_handle=#{handle}")
   Long owner(byte[] handle);
 
   @Select("SELECT user_handle FROM passkey_user JOIN `member` ON member_id=id WHERE email=#{email}")
-  byte[] handleForEmail(String email);
+  BinaryField handleForEmail(String email);
 
   @Select(
       "SELECT email FROM passkey_user JOIN `member` ON member_id=id WHERE user_handle=#{handle}")
@@ -31,7 +33,7 @@ public interface PasskeyMapper {
   @Select(
       "SELECT credential_id FROM member_passkey k JOIN `member` m ON k.member_id=m.id WHERE"
           + " m.email=#{email} AND k.revoked_at IS NULL")
-  List<byte[]> ids(String email);
+  List<BinaryField> ids(String email);
 
   @Select(
       """

@@ -82,7 +82,7 @@ public class PasskeyService {
         UserIdentity.builder()
             .name(member.email())
             .displayName(member.email())
-            .id(new ByteArray(mapper.handle(member.memberId())))
+            .id(new ByteArray(mapper.handle(member.memberId()).value()))
             .build();
     var selection =
         AuthenticatorSelectionCriteria.builder()
@@ -116,7 +116,7 @@ public class PasskeyService {
         PublicKeyCredentialCreationOptions.fromJson(
             consume(session, "register:" + member.memberId(), challenge, credential));
     long id = member.memberId();
-    if (!options.getUser().getId().equals(new ByteArray(mapper.handle(id)))
+    if (!options.getUser().getId().equals(new ByteArray(mapper.handle(id).value()))
         || mapper.active(id) == null) throw invalid();
     var response = PublicKeyCredential.parseRegistrationResponseJson(credential.toString());
     var result =

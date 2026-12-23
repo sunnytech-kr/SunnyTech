@@ -20,13 +20,14 @@ public class CredentialDirectory implements CredentialRepository {
   @Override
   public Set<PublicKeyCredentialDescriptor> getCredentialIdsForUsername(String username) {
     return mapper.ids(username).stream()
-        .map(id -> PublicKeyCredentialDescriptor.builder().id(new ByteArray(id)).build())
+        .map(id -> PublicKeyCredentialDescriptor.builder().id(new ByteArray(id.value())).build())
         .collect(Collectors.toSet());
   }
 
   @Override
   public Optional<ByteArray> getUserHandleForUsername(String username) {
-    return Optional.ofNullable(mapper.handleForEmail(username)).map(ByteArray::new);
+    return Optional.ofNullable(mapper.handleForEmail(username))
+        .map(field -> new ByteArray(field.value()));
   }
 
   @Override
