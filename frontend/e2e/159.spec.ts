@@ -4,7 +4,7 @@ import { noPlantPhoto } from "./plantPhoto";
 
 test.beforeEach(noPlantPhoto);
 
-for (const width of [360, 390]) {
+for (const width of [320, 360, 390]) {
   test(`지역 조건과 페이지를 URL 및 뒤로 가기에 반영한다 ${width}px`, async ({
     page,
   }) => {

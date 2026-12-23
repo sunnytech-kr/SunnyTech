@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, computed, onMounted } from "vue";
-import { useSessionStore } from "@/features/auth/session";
+import { ref, watch, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Search, Sparkles } from "@lucide/vue";
 import { ApiError } from "@/shared/api/client";
@@ -19,11 +18,6 @@ import {
 
 const route = useRoute(),
   router = useRouter();
-const session = useSessionStore();
-onMounted(() => {
-  // The unfiltered home already restores the session in HomeBalance.
-  if (route.fullPath !== "/") void session.refresh().catch(() => undefined);
-});
 const keyword = ref(""),
   ai = ref(false),
   retry = ref(0);
@@ -42,7 +36,7 @@ const regionOptions = computed(() => {
   if (region.value) options.add(region.value);
   return [...options];
 });
-const loading = computed(() => !result.value && !error.value);
+const loading = ref(false);
 const sameSearch = computed(
   () =>
     keyword.value.trim() === (route.query.keyword ?? "") &&
@@ -91,7 +85,7 @@ watch(
       return;
     }
     error.value = "";
-    result.value = undefined;
+    loading.value = true;
     search(
       keyword.value,
       ai.value,
@@ -111,9 +105,12 @@ watch(
           if (item.region) seenRegions.value.add(regionCode(item.region));
         }
         result.value = data;
+        loading.value = false;
       })
       .catch((e) => {
         if (controller.signal.aborted) return;
+        loading.value = false;
+        result.value = undefined;
         error.value =
           e instanceof ApiError && e.code === "UNSUPPORTED_SEARCH_CONDITION"
             ? "지원하지 않는 조건이에요. 지역, 배당률 또는 위험도로 검색해 주세요."
@@ -127,9 +124,9 @@ watch(
 </script>
 <template>
   <section class="intro">
-    <HomeBalance v-if="route.fullPath === '/'" />
+    <HomeBalance />
     <div class="search-panel">
-      <h1>태양광에 투자하기</h1>
+      <h1>태양광 발전소 둘러보기</h1>
       <form role="search" @submit.prevent="submit()">
         <div class="mode">
           <button type="button" :aria-pressed="!ai" @click="ai = false">
@@ -172,10 +169,13 @@ watch(
       </form>
     </div>
   </section>
-  <section class="products" aria-label="투자상품 목록">
+  <section class="products" aria-label="투자상품 목록" :aria-busy="loading">
     <div class="heading">
       <h2>
-        투자상품 <span v-if="result">{{ result.totalElements }}</span>
+        투자상품
+        <span v-if="result?.totalElements != null">{{
+          result.totalElements
+        }}</span>
       </h2>
       <RouterLink v-if="route.fullPath !== '/'" to="/">초기화</RouterLink>
       <select
@@ -200,10 +200,19 @@ watch(
       :description="error"
       @retry="retry++"
     />
-    <StState v-else-if="!result" status="loading" />
+    <StState
+      v-else-if="!result || (loading && !result.items.length)"
+      status="loading"
+    />
     <template v-else>
+      <StState
+        v-if="!result.items.length && result.totalPages > 1"
+        status="empty"
+        title="이 페이지에는 표시할 상품이 없어요"
+        description="다른 페이지를 확인해 주세요."
+      />
       <div
-        v-if="!result.items.length && route.fullPath === '/'"
+        v-else-if="!result.items.length && route.fullPath === '/'"
         class="empty-list"
       >
         <PlantPhoto />
@@ -216,7 +225,7 @@ watch(
         title="검색 결과가 없어요"
         description="다른 이름이나 조건으로 검색해 주세요."
       />
-      <div v-else class="cards">
+      <div v-else class="cards" :inert="loading">
         <PlantCard
           v-for="(item, index) in result.items"
           :key="item.plantId"
@@ -226,14 +235,14 @@ watch(
       </div>
       <div v-if="result.totalPages > 1" class="pages">
         <button
-          :disabled="!result.page"
+          :disabled="loading || !result.page"
           @click="update({ page: String(result.page - 1) })"
         >
           이전
         </button>
         <span>{{ result.page + 1 }} / {{ result.totalPages }}</span>
         <button
-          :disabled="!result.hasNext"
+          :disabled="loading || !result.hasNext"
           @click="update({ page: String(result.page + 1) })"
         >
           다음
@@ -269,8 +278,21 @@ button,
 }
 .mode select {
   margin-left: auto;
-  max-width: 36%;
+  width: 96px;
+  flex-shrink: 0;
+  padding-inline: 0;
   text-overflow: ellipsis;
+}
+.mode {
+  flex-wrap: wrap;
+}
+@media (max-width: 359px) {
+  .mode {
+    gap: 2px;
+  }
+  .mode button[type="button"] {
+    padding-inline: 4px;
+  }
 }
 .mode button {
   font-weight: 700;
@@ -350,12 +372,15 @@ p {
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
+.cards[inert] {
+  opacity: 0.6;
+}
 @media (min-width: 768px) {
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px;
   }
-  .intro:has(.balance) {
+  .intro {
     display: grid;
     grid-template-columns: minmax(300px, 35%) minmax(0, 1fr);
     align-items: center;
