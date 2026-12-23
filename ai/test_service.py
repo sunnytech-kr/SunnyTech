@@ -60,7 +60,7 @@ def analysis_body():
         "assumptions": {
             "discountRatePct": 8,
             "recWeight": 1,
-            "generationModel": "PREVIOUS_YEAR_SAME_MONTH",
+            "generationModel": "HISTORICAL_SAME_MONTH_MEAN",
         },
     }
 
@@ -107,8 +107,31 @@ class InternalTests(unittest.TestCase):
             },
         )
         self.assertEqual(months[-1]["month"], "2027-12")
-        self.assertIn("HISTORICAL_SAME_MONTH_MEAN:2027-12", result["warnings"])
+        self.assertEqual(months[-1]["estimatedGenerationKwh"], 0)
         self.assertIn("MARKET_HISTORY_MONTHS:2/3", result["warnings"])
+
+    def test_seasonal_mean_uses_only_complete_same_month_actuals(self):
+        body = forecast_body()
+        for month, value, status in [
+            ("2022-12", 150, "COMPLETE"),
+            ("2024-12", 90, "COMPLETE"),
+            ("2023-12", 999, "PARTIAL"),
+            ("2021-12", None, "COMPLETE"),
+        ]:
+            body["generationHistory"].append(
+                {"month": month, "generationKwh": value, "dataStatus": status}
+            )
+        result = self.post("forecasts", body)
+        self.assertEqual(result["modelVersion"], "seasonal-mean-v1")
+        self.assertEqual(
+            result["assumptions"]["generationModel"], "HISTORICAL_SAME_MONTH_MEAN"
+        )
+        months = result["forecastMonths"]
+        # Include the measured zero in December 2025, even for the 13th month.
+        for i in (0, 12):
+            self.assertEqual(months[i]["estimatedGenerationKwh"], 80)
+        self.assertEqual(months[1]["estimatedGenerationKwh"], 100)
+        self.assertFalse(any("SAME_MONTH" in w for w in result["warnings"]))
 
     def test_forecast_refuses_incomplete_inputs(self):
         body = forecast_body()
@@ -129,7 +152,7 @@ class InternalTests(unittest.TestCase):
     def test_backtest_observes_only_earlier_months(self):
         self.assertEqual(
             backtest({"2025-01": 7, "2023-01": 0, "2024-01": 3}),
-            {"mae": 3.5, "rmse": 12.5**0.5},
+            {"mae": 4.25, "rmse": 19.625**0.5},
         )
 
     def test_region_codes(self):

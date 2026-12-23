@@ -88,14 +88,12 @@ def weighted(rows, field, weight):
     return sum(v * w for v, w in pairs) / sum(w for _, w in pairs)
 
 
-def seasonal(observed, month):
-    previous = shift(month, -12)
-    if previous in observed:
-        return observed[previous], False
+def seasonal_mean(observed, month):
+    """Mean of prior observations for the same calendar month."""
     available = [v for m, v in observed.items() if m < month and m[-2:] == month[-2:]]
     if not available:
         raise HTTPException(503, "FORECAST_UNAVAILABLE")
-    return fmean(available), True
+    return fmean(available)
 
 
 def backtest(observed):
@@ -104,7 +102,7 @@ def backtest(observed):
     past = {}
     for month, value in sorted(observed.items()):
         if any(m[-2:] == month[-2:] for m in past):
-            prediction, _ = seasonal(past, month)
+            prediction = seasonal_mean(past, month)
             errors.append(prediction - value)
         past[month] = value
     if not errors:
@@ -137,9 +135,7 @@ def forecast(req: ForecastRequest):
     months = []
     for index in range(req.horizonMonths):
         month = shift(req.forecastStartMonth, index)
-        generation, used_average = seasonal(observed, month)
-        if used_average:
-            warnings.append(f"HISTORICAL_SAME_MONTH_MEAN:{month}")
+        generation = seasonal_mean(observed, month)
         months.append(
             {
                 "month": month,
@@ -151,11 +147,11 @@ def forecast(req: ForecastRequest):
     return {
         "plantId": req.plantId,
         "asOf": req.asOf,
-        "modelVersion": "seasonal-baseline-v1",
+        "modelVersion": "seasonal-mean-v1",
         "forecastMonths": months,
         "warnings": warnings,
         "assumptions": {
-            "generationModel": "PREVIOUS_YEAR_SAME_MONTH",
+            "generationModel": "HISTORICAL_SAME_MONTH_MEAN",
             "marketPriceModel": "RECENT_COMPLETED_MONTHS",
             "marketPriceLookbackMonths": 3,
         },
