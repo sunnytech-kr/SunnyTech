@@ -89,7 +89,7 @@ function trade(side: "BUY" | "REDEEM") {
       <template v-if="route.name === 'generation'">
         <GenerationPanel :plant="plant" />
         <RouterLink
-          class="link"
+          class="link detail-link"
           :to="{ name: 'plant', params: { plantId: id } }"
           >발전소 상세로</RouterLink
         >
@@ -132,7 +132,7 @@ function trade(side: "BUY" | "REDEEM") {
               variant="secondary"
               :disabled="!allowed('REDEEM')"
               @click="trade('REDEEM')"
-              >매도</StButton
+              >매도하기</StButton
             >
             <StButton :disabled="!allowed('BUY')" @click="trade('BUY')"
               >조각 매수하기</StButton
@@ -171,6 +171,13 @@ function trade(side: "BUY" | "REDEEM") {
   border-radius: var(--radius-md);
   margin-bottom: 4px;
 }
+.detail-link {
+  display: grid;
+  place-items: center;
+  min-height: 52px;
+  padding-block: 10px;
+  margin-bottom: 14px;
+}
 aside {
   position: sticky;
   bottom: var(--tab-height);
@@ -195,8 +202,12 @@ aside {
 }
 .actions {
   display: grid;
-  grid-template-columns: 1fr 2fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+.actions button {
+  padding-inline: 8px;
+  white-space: nowrap;
 }
 @media (max-height: 600px) {
   aside {

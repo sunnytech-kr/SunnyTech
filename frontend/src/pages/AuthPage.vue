@@ -209,14 +209,16 @@ form,
   gap: var(--space-3);
 }
 form {
-  margin-top: clamp(24px, 8dvh, 68px);
+  margin-top: 24px;
 }
 .signup {
   margin-top: var(--space-5);
 }
 .actions {
-  margin-top: 20px;
   gap: var(--space-4);
+}
+.signup .actions {
+  margin-top: 20px;
 }
 [role="alert"] {
   color: var(--danger);

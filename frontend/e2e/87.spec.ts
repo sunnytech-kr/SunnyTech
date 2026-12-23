@@ -38,6 +38,10 @@ for (const width of [360, 390]) {
       });
     });
     await page.goto("/plants/1/simulation");
+    const header = page.getByRole("banner");
+    await expect(header.getByText("닫기")).toHaveCount(0);
+    const back = header.getByRole("button", { name: "뒤로 가기" });
+    await expect(back.locator("svg")).toHaveAttribute("width", "28");
     const snap = async (label: string) => {
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),

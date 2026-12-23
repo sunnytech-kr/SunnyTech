@@ -165,11 +165,15 @@ for (const width of [360, 390]) {
       await expect(protectedTab.getByRole("dialog")).toBeHidden();
       await expect(protectedTab.getByText(/예수금 9,981,200원/)).toBeVisible();
       expect(orders).toBe(0);
-      await page.goto("/?keyword=Perf&sort=PRICE_ASC&region=JEJU");
-      const my = page.getByRole("link", { name: "마이", exact: true });
-      await expect(my).toHaveAttribute("href", "/account");
-      await page.reload();
-      await expect(my).toHaveAttribute("href", "/account");
+      for (const reload of [false, true]) {
+        const member = page.waitForResponse("**/api/v1/members/me");
+        if (reload) await page.reload();
+        else await page.goto("/?keyword=Perf&sort=PRICE_ASC&region=JEJU");
+        expect((await member).status()).toBe(200);
+        const header = page.getByRole("banner");
+        await expect(header.getByText("모의투자")).toBeVisible();
+        await expect(header.getByRole("link")).toHaveCount(1);
+      }
       await page.screenshot({
         path: "test-results/screens/session-" + width + ".png",
       });

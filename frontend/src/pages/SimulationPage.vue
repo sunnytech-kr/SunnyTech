@@ -149,7 +149,7 @@ function trade() {
       </div>
       <div class="summary" aria-live="polite">
         <span>향후 {{ months }}개월 예상 배당금</span>
-        <strong>{{ result ? won(result.estimatedDividendKrw) : "—" }}</strong>
+        <strong>{{ result ? won(result.estimatedDividendKrw) : "" }}</strong>
         <small>현재 기준가 {{ won(currentPrice) }} · 조각당</small>
       </div>
       <div class="card">
