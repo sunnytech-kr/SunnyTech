@@ -325,6 +325,24 @@ class InternalTests(unittest.TestCase):
                 self.assertIn("넘지 않습니다", changed["summary"])
                 self.assertEqual(chat.call_count, 2)
 
+    def test_report_handles_gms_explanations_in_one_call(self):
+        for text in (
+            "운영비가 예상보다 늘어나면 전체 비용이 증가해 배당 가능 소득이 줄어들 수 있습니다.",
+            "발전량이 예상보다 적으면 전력 판매 수입이 줄어 배당 가능 소득이 줄어들 수 있습니다.",
+            "전력 판매 단가가 하락하면 매출이 감소해 배당 가능 소득이 줄어들 수 있습니다.",
+        ):
+            with self.subTest(text=text), patch.dict(
+                os.environ, {"GMS_KEY": "test-gms"}
+            ), patch("ai.main.httpx.post") as chat, patch.dict(_reports, clear=True):
+                chat.return_value.json.return_value = {
+                    "choices": [{"message": {"content": json.dumps({"summary": text})}}]
+                }
+                result = self.post("plant-analysis", analysis_body())
+                self.assertEqual(result["status"], "COMPLETED")
+                self.assertIn(text, result["summary"])
+                self.assertIn("9.8%", result["summary"])
+                chat.assert_called_once()
+
     def test_analysis_rejects_unsafe_or_invalid_reports(self):
         with patch.dict(
             os.environ,
@@ -335,6 +353,10 @@ class InternalTests(unittest.TestCase):
             },
         ), patch("ai.main.httpx.post") as chat, patch.dict(_reports, clear=True):
             for text in (
+                "운영비가 예상보다 늘어나면 매출이 감소해 배당 가능 소득이 줄어들 수 있습니다.",
+                "발전량이 감소하면 전체 비용이 증가해 배당 가능 소득이 줄어들 수 있습니다.",
+                "운영비가 줄어들면 배당 가능 소득이 줄어들 수 있습니다.",
+                "운영비가 증가하면 매도를 추천해 배당 가능 소득이 줄어들 수 있습니다.",
                 "발전량이 예상보다 적으면 배당금이 증가할 수 있습니다.",
                 "발전량이 늘면 배당률이 42%까지 오를 수 있습니다.",
                 "발전량이 늘면 배당금을 보장할 수 있습니다.",
