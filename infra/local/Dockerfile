@@ -29,6 +29,7 @@ WORKDIR /app
 COPY frontend/package*.json ./
 RUN npm ci
 COPY frontend/ ./
+ARG VITE_PASSKEYS_ENABLED=false
 RUN npm run build
 
 FROM nginx:stable-alpine AS web
