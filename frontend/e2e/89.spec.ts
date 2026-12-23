@@ -9,7 +9,7 @@ const { paths } = JSON.parse(readFileSync("../docs/openapi.yaml", "utf8"));
 const example = (path: string) =>
   paths["/api/v1/" + path].get.responses[200].content["application/json"]
     .example;
-for (const width of [360, 390]) {
+for (const width of [320, 360, 390]) {
   test(
     "portfolio, refreshed holdings and first purchase " + width,
     async ({ page }) => {
@@ -46,7 +46,36 @@ for (const width of [360, 390]) {
       );
       await page.goto("/portfolio");
       await expect(page.getByText("-400원 (-2%)")).toBeVisible();
-      await expect(page.getByText("500원", { exact: true })).toBeVisible();
+      const blue = "rgb(22, 86, 189)";
+      const red = "rgb(189, 37, 48)";
+      await expect(page.getByText("+500원", { exact: true })).toHaveCSS(
+        "color",
+        red,
+      );
+      await expect(page.locator("article .pnl").first()).toHaveCSS(
+        "color",
+        blue,
+      );
+      await expect(page.locator("article .pnl").last()).toHaveCSS(
+        "color",
+        blue,
+      );
+      await page.locator("summary").click();
+      const summary = page.locator("details .pnl");
+      await expect(summary).toHaveText(["-400원", "0원", "+800원", "+0.008%"]);
+      await expect(summary.nth(0)).toHaveCSS("color", blue);
+      await expect(summary.nth(1)).toHaveCSS(
+        "color",
+        await summary
+          .nth(1)
+          .locator("..")
+          .evaluate((el) => getComputedStyle(el).color),
+      );
+      await expect(summary.nth(2)).toHaveCSS("color", red);
+      await expect(summary.nth(3)).toHaveCSS("color", red);
+      await expect(
+        page.locator("details").getByText("1,200원", { exact: true }),
+      ).toBeVisible();
       await expect(
         page.getByRole("link", { name: "써니솔라 1호" }),
       ).toHaveAttribute("href", "/plants/1");
