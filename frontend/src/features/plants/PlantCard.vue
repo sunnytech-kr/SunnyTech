@@ -124,4 +124,13 @@ h3 {
     font-size: 12px;
   }
 }
+@media (min-width: 768px) {
+  .plant {
+    display: flex;
+    flex-direction: column;
+  }
+  .head {
+    flex: 1;
+  }
+}
 </style>

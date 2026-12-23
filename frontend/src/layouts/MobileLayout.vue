@@ -37,7 +37,10 @@ function back() {
 }
 </script>
 <template>
-  <div class="mobile">
+  <div
+    class="mobile"
+    :class="{ wide: route.name === 'home' || route.name === 'portfolio' }"
+  >
     <header class="bar" :class="{ detail: !branded }">
       <RouterLink v-if="branded" to="/" aria-label="SunnyTech 상품 홈"
         ><img :src="logo" alt="SunnyTech" width="165" height="34"
@@ -191,5 +194,41 @@ nav [aria-current]::before {
 nav a:active {
   background: var(--tint);
   border-radius: var(--radius-md);
+}
+@media (min-width: 768px) {
+  .mobile.wide {
+    max-width: 960px;
+  }
+}
+@media (min-width: 1024px) {
+  .mobile.wide {
+    max-width: 1200px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .wide .bar,
+  .wide nav {
+    grid-area: 1 / 1;
+  }
+  .wide nav {
+    position: static;
+    justify-self: center;
+    width: 50%;
+    background: transparent;
+    border: none;
+    padding: env(safe-area-inset-top, 0px) 0 0;
+  }
+  .wide nav a {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    font-size: 16px;
+  }
+  .wide nav [aria-current]::before {
+    top: auto;
+    bottom: 0;
+  }
 }
 </style>
