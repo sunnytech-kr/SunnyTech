@@ -7,6 +7,7 @@ import com.sunnytech.api.analysis.repository.AnalysisMapper;
 import com.sunnytech.api.analysis.repository.AnalysisMapper.Row;
 import com.sunnytech.api.forecast.AiClient;
 import com.sunnytech.api.forecast.MonthlyIncome;
+import com.sunnytech.api.forecast.service.ForecastService;
 import com.sunnytech.api.global.exception.BusinessException;
 import com.sunnytech.api.global.exception.ErrorCode;
 import com.sunnytech.api.global.time.KoreanTime;
@@ -70,7 +71,7 @@ public class AnalysisService {
             "recWeight",
             first.weight(),
             "generationModel",
-            "PREVIOUS_YEAR_SAME_MONTH",
+            ForecastService.generationModel(first.model()),
             "marketPriceModel",
             "RECENT_COMPLETED_MONTHS");
     var warnings = warnings(first.warnings());

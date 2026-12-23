@@ -27,7 +27,7 @@ class ForecastMonth(Response):
 
 
 class ForecastAssumptions(Response):
-    generationModel: Literal["PREVIOUS_YEAR_SAME_MONTH"]
+    generationModel: Literal["HISTORICAL_SAME_MONTH_MEAN"]
     marketPriceModel: Literal["RECENT_COMPLETED_MONTHS"]
     marketPriceLookbackMonths: Literal[3]
 
@@ -35,7 +35,7 @@ class ForecastAssumptions(Response):
 class Forecast(Response):
     plantId: int
     asOf: AwareDatetime
-    modelVersion: Literal["seasonal-baseline-v1"]
+    modelVersion: Literal["seasonal-mean-v1"]
     forecastMonths: list[ForecastMonth] = Field(min_length=1, max_length=13)
     assumptions: ForecastAssumptions
     warnings: list[str]

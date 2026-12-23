@@ -80,7 +80,8 @@ class ForecastServiceTest {
     response
         .put("plantId", 1)
         .put("asOf", CUTOFF.toString())
-        .put("modelVersion", "seasonal-baseline-v1");
+        .put("modelVersion", "seasonal-mean-v1");
+    response.putObject("assumptions").put("generationModel", "HISTORICAL_SAME_MONTH_MEAN");
     response.putArray("warnings").add("MARKET_HISTORY_MONTHS:1/3");
     response
         .putArray("forecastMonths")
@@ -89,6 +90,16 @@ class ForecastServiceTest {
         .put("estimatedGenerationKwh", 1344)
         .put("estimatedSmpPriceKrwPerKwh", 175)
         .put("estimatedRecPriceKrwPerRec", 62500);
+  }
+
+  @Test
+  void preservesPreviousForecastsAndRejectsMismatchedModelMetadata() {
+    assertThat(ForecastService.generationModel("seasonal-baseline-v1"))
+        .isEqualTo("PREVIOUS_YEAR_SAME_MONTH");
+    loadTradingDays();
+    response.put("modelVersion", "seasonal-baseline-v1");
+    assertThatThrownBy(() -> service.forecast(1, CUTOFF, START, 1))
+        .isInstanceOf(IllegalStateException.class);
   }
 
   private void loadTradingDays() {

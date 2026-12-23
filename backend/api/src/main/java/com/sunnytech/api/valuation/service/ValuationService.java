@@ -207,7 +207,7 @@ public class ValuationService {
         serialize(
             Map.of(
                 "generationModel",
-                "PREVIOUS_YEAR_SAME_MONTH",
+                ForecastService.generationModel(result.modelVersion()),
                 "marketPriceModel",
                 "RECENT_COMPLETED_MONTHS",
                 "marketPriceLookbackMonths",
